@@ -567,3 +567,80 @@
     animation:none !important;opacity:1;transform:none;
   }
 }
+
+/* Portrait-first arena: all opponents are visible at once, even with 20 seats. */
+.uno-game{overflow:hidden; max-width:100vw;}
+.uno-opponents.uno-seat-grid{
+  display:grid;grid-template-columns:repeat(var(--seat-columns,3),minmax(0,1fr));
+  gap:3px;width:100%;max-height:min(35dvh,250px);
+  min-height:0;overflow:hidden;padding:2px 0 4px;
+  flex-shrink:0;
+}
+.uno-seat{min-height:0;max-height:72px;overflow:hidden;isolation:isolate;}
+.uno-seat-avatar{flex:0 0 auto;}
+.uno-seat-active{box-shadow:0 0 17px rgba(34,211,238,.65),inset 0 0 15px rgba(34,211,238,.12);}
+.uno-turn-ring{filter:drop-shadow(0 0 5px #22d3ee);transition:background .3s ease;}
+.uno-seat-blocked{animation:uno-block-flash .4s ease both;box-shadow:0 0 20px #ef4444bb;}
+@keyframes uno-block-flash{from{opacity:0;transform:scale(1.8)}to{opacity:1;transform:scale(1)}}
+.uno-opponents.uno-seat-grid-dense{
+  gap:2px;height:min(32dvh,215px);grid-auto-rows:minmax(0,1fr);
+}
+.uno-opponents.uno-seat-grid-dense .uno-seat{max-height:none;}
+.uno-seat-grid-dense .uno-seat{padding:1px 0;max-height:58px;}
+.uno-seat-grid-dense .uno-seat-avatar >span >span:first-child{width:26px;height:26px;font-size:11px;}
+.uno-seat-grid-dense .uno-seat-name{margin-top:1px;font-size:9px;}
+.uno-seat-grid-dense [data-seat-cards]{font-size:10px;height:13px;}
+.uno-seat-grid-dense .uno-seat-blocked svg{width:21px;height:21px;}
+.uno-seat-grid-dense .uno-turn-ring{inset:-3px;}
+.uno-table{position:relative;isolation:isolate;min-height:0;}
+.uno-table::before{
+  content:"";position:absolute;pointer-events:none;inset:5% 1%;
+  border-radius:50%;border:2px solid rgba(162,219,88,.12);
+  background:radial-gradient(ellipse at center,rgba(85,147,38,.36),rgba(34,90,42,.15) 60%,transparent 80%);
+  box-shadow:inset 0 0 50px #142d1a44;
+}
+.uno-direction-orbit{
+  animation:uno-direction-spin 9s linear infinite,uno-direction-glow 1.1s ease-out both;
+  filter:drop-shadow(0 0 8px #22d3ee);
+}
+.uno-direction-ccw{animation-direction:reverse,normal;}
+@keyframes uno-direction-spin{to{transform:rotate(360deg)}}
+@keyframes uno-direction-glow{from{opacity:1;filter:brightness(2.5) drop-shadow(0 0 20px #22d3ee)}to{opacity:.85;filter:brightness(1) drop-shadow(0 0 5px #22d3ee)}}
+.uno-debt-badge{white-space:nowrap;animation:uno-debt-enter .25s ease-out;}
+@keyframes uno-debt-enter{from{transform:translateX(-50%) scale(1.3);opacity:.3}to{transform:translateX(-50%) scale(1);opacity:1}}
+.uno-auto-callout{animation:uno-callout-in .24s cubic-bezier(.2,.8,.2,1);}
+@keyframes uno-callout-in{from{opacity:0;scale:.85}to{opacity:1;scale:1}}
+/* Challenge 9 deliberately appears ABOVE the player's hand, away from End Turn. */
+.uno-nine-panel{
+  position:fixed!important;top:auto!important;bottom:clamp(98px,28dvh,265px);
+  left:50%;transform:translateX(-50%)!important;
+  z-index:85!important;max-height:min(60dvh,320px);overflow:hidden!important;
+  pointer-events:auto;
+}
+.uno-nine-press{transition:transform .1s ease,box-shadow .1s ease;touch-action:manipulation;}
+/* Default cards unchanged. Fan mode is entirely opt-in and avoids horizontal scrolling. */
+.uno-hand-fan{height:100%;min-height:calc(var(--uno-hand-col) * 1.7);overflow:visible;}
+.uno-fan-card{width:var(--uno-hand-col);height:calc(var(--uno-hand-col) * 1.5);touch-action:manipulation;}
+.uno-fan-card:focus-visible,.uno-fan-card:hover{filter:brightness(1.13);}
+.uno-hand-toolbar{min-width:0;}
+.uno-hand-toolbar button{min-width:0;}
+@media(max-height:700px){
+  .uno-opponents.uno-seat-grid{max-height:min(32dvh,185px);}
+  .uno-seat{max-height:58px;}
+  .uno-seat-name{font-size:10px;}
+  .uno-seat-avatar >span >span:first-child{width:27px;height:27px;font-size:11px;}
+  .uno-game .uno-turn-controls{gap:4px;}
+  .uno-table{gap:2px!important;}
+  .uno-hand.uno-hand-single{height:min(28dvh,calc(var(--uno-hand-col)*1.5 + 54px));}
+}
+@media(max-height:580px){
+  .uno-opponents.uno-seat-grid{max-height:31dvh;}
+  .uno-seat{max-height:45px;}
+  .uno-seat-avatar >span >span:first-child{width:22px;height:22px;font-size:10px;}
+  .uno-seat-name{font-size:9px;margin-top:0;}
+  .uno-nine-panel{bottom:24dvh;}
+}
+@media(prefers-reduced-motion:reduce){
+  .uno-direction-orbit{animation:none;}
+  .uno-auto-callout,.uno-debt-badge,.uno-seat-blocked{animation:none;}
+}

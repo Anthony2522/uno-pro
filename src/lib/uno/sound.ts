@@ -142,3 +142,13 @@ export function sfx(kind: Sfx) {
       break;
   }
 }
+/** The user's recorded UNO voice clip is stored locally in the game assets.
+ * Only a confirmed server-side UNO shout triggers it on every connected screen. */
+export function playUnoVoice(){
+  if(typeof window==="undefined"||isMuted())return;
+  try{
+    const audio=new Audio("/sounds/uno-call.ogg");
+    audio.volume=.9;
+    void audio.play().catch(()=>sfx("uno")); // Mobile autoplay restrictions fallback.
+  }catch{sfx("uno");}
+}

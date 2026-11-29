@@ -31,6 +31,8 @@ const MESSAGES: Record<string, string> = {
   ROUND_ENDING: "A rodada já terminou. Aguarde a exibição da última carta.",
   INVALID_COMBO: "Essa carta não continua a sequência.",
   CUT_NOT_ALLOWED: "Não é possível cortar agora.",
+  CUT_TOO_EARLY: "Aguarde três segundos depois da carta aparecer para cortar.",
+  CUT_COOLDOWN: "Aguarde quatro segundos antes de tentar outro corte.",
   NINE_ACTIVE: "Aguarde a rodada do 9 terminar.",
   SKIP_DECISION_PENDING: "Escolha aceitar o bloqueio ou usar Negação antes de jogar.",
   SKIP_NOT_PENDING: "Não há bloqueio pendente para você.",

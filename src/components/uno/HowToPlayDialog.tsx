@@ -17,8 +17,8 @@ export type ManualEntry={
 // One source of truth for the full manual and the hand-only quick reference.
 export const RULES:ManualEntry[]=[
   {key:"win",group:"basics",pt:"Como vencer",en:"How to win",icon:Trophy,
-    descPt:"Você vence ao descartar todas as cartas. O anfitrião escolhe quantos jogadores serão classificados como vencedores (até N−1); a rodada acaba ao atingir esse número.",
-    descEn:"Get rid of all your cards to win. The host chooses how many players can finish as winners (up to N−1)."},
+    descPt:"Vence quem fica sem cartas. Livrou-se de todas? Você conquistou sua colocação!",
+    descEn:"Get rid of every card in your hand to win!"},
   {key:"uno",group:"basics",pt:"Gritar UNO e denunciar DESUNO",en:"Call UNO and catch DESUNO",icon:ShieldAlert,
     descPt:"Quando estiver com uma carta, aperte UNO, no botão próximo ao seu baralho. Se alguém ficar com uma carta e não gritar, após quatro segundos aperte DESUNO para denunciar: a punição é comprar duas cartas.",
     descEn:"When you have one card, press UNO near your hand/deck. If someone forgets UNO, wait four seconds and press DESUNO to catch them: they draw two cards."},
@@ -26,17 +26,17 @@ export const RULES:ManualEntry[]=[
     descPt:"Com pelo menos três jogadores e uma jogada terminando em 9, todos os adversários precisam apertar 9; o último compra uma carta por cada 9 consecutivo lançado.",
     descEn:"With at least three players and a turn ending in 9, opponents race to press 9. The last to press draws one card per consecutive 9."},
   {key:"cut",group:"basics",pt:"Corte de turno",en:"Jump-in",icon:MousePointer2,
-    descPt:"Se possuir uma carta idêntica à carta visível no descarte, pode lançá-la mesmo fora da vez e roubar o turno. O jogo não avisa quando o corte está disponível.",
-    descEn:"If you have a card identical to the one on the discard pile, you can play it out of turn. The game does not highlight jump-ins."},
+    descPt:"Jogue uma carta idêntica à do descarte mesmo fora da sua vez para roubar o turno. O corte abre 3 segundos após a carta aparecer.",
+    descEn:"Match the exact discard card to jump in out of turn, after a 3-second window."},
   {key:"repeat",group:"basics",pt:"Cartas repetidas",en:"Repeated cards",card:"b1",
-    descPt:"Na mesma vez, jogue várias cartas do mesmo número ou símbolo, mesmo que sejam de cores diferentes. Depende da configuração da sala.",
-    descEn:"Play several cards sharing the same number or symbol, even across colors. This can be disabled in room settings."},
+    descPt:"Jogue cartas do mesmo número ou símbolo juntas, mesmo que tenham cores diferentes.",
+    descEn:"Play cards of the same number or symbol together, even in different colors."},
   {key:"sequence",group:"basics",pt:"Sequências numéricas",en:"Number sequences",card:"g5",
-    descPt:"Na mesma vez, jogue números consecutivos da mesma cor em ordem crescente ou decrescente, como 3–4–5 ou 5–4–3. Depende da configuração da sala.",
+    descPt:"Jogue sequências da mesma cor, como 3–4–5 ou 5–4–3.",
     descEn:"Play consecutive numbers of one color in ascending or descending order, such as 3–4–5 or 5–4–3."},
   {key:"draws",group:"basics",pt:"Compras e rebatidas",en:"Draws and counters",icon:Layers3,
-    descPt:"Quando não puder jogar, compre uma carta; se ela for válida, poderá jogá-la. Compras +2, +4 e +2 Volta podem ser rebatidas por compras permitidas, acumulando a dívida. O +5 só pode ser rebatido por outro +5. Você também pode aceitar a dívida e passar.",
-    descEn:"Draw one card if you cannot play; you may play it if valid. Draw penalties (+2, +4 and +2 Reverse) can be countered with allowed draw cards, stacking the debt. +5 can only be countered by +5. You may accept the debt instead."},
+    descPt:"Cartas de come podem ser rebatidas, somando o total. +5 só pode ser rebatido com +5 ou Coringa Dobro. Quem aceita come todas e passa a vez.",
+    descEn:"Draw cards can be countered, adding to the total. +5 can only be countered by +5 or Double Wild. Accepting means drawing the whole total and passing."},
   {key:"R",group:"colored",pt:"Volta",en:"Reverse",card:"bR",
     descPt:"Inverte o sentido de jogo. Em partidas de dois jogadores, funciona como um bloqueio e você joga novamente.",
     descEn:"Reverses the turn direction. With two players, it skips the opponent and gives you another turn."},
@@ -44,11 +44,11 @@ export const RULES:ManualEntry[]=[
     descPt:"Faz o próximo jogador perder a vez. Bloqueios lançados em sequência somam seus efeitos.",
     descEn:"Skips the next player. Consecutive Skip cards stack their effects."},
   {key:"D",group:"colored",pt:"Compra +2",en:"Draw +2",card:"rD",
-    descPt:"Adiciona duas cartas à dívida do próximo jogador, que pode aceitar ou revidar com outra compra permitida.",
-    descEn:"Adds two cards to the next player's draw debt. They may accept it or counter with an allowed draw card."},
+    descPt:"Faz o próximo jogador comer duas cartas.",
+    descEn:"Makes the next player draw two cards."},
   {key:"T",group:"colored",pt:"Compra +2 Volta",en:"Draw +2 Reverse",card:"bT",
-    descPt:"Acrescenta duas cartas à dívida e inverte o sentido do jogo. Também pode revidar uma compra compatível.",
-    descEn:"Adds two cards to the debt and reverses direction. It can also counter a compatible draw penalty."},
+    descPt:"Faz o próximo jogador comer duas cartas e inverte o sentido.",
+    descEn:"Makes the next player draw two cards and reverses direction."},
   {key:"H",group:"colored",pt:"Escudo",en:"Shield",card:"bH",
     descPt:"Protege uma única vez contra Bloqueio, compra, Bomba ou Detetive. Não acumula: mesmo jogando duas cartas, só fica com um Escudo ativo.",
     descEn:"Protects once against Skip, draw penalties, Bomb or Detective. It does not stack: multiple cards still grant one active shield."},
@@ -71,14 +71,14 @@ export const RULES:ManualEntry[]=[
     descPt:"Pode ser jogado sobre qualquer cor ou número. A carta entra no descarte imediatamente e você escolhe a próxima cor.",
     descEn:"Can be played on any color or number. It enters the discard pile immediately, then you choose the new color."},
   {key:"W4",group:"wild",pt:"Coringa +4",en:"Wild +4",card:"W4",
-    descPt:"Escolhe uma cor e adiciona quatro cartas à dívida. Pode ser rebatido com outra compra permitida.",
-    descEn:"Chooses a color and adds four cards to the draw debt. It can be countered by another allowed draw card."},
+    descPt:"Escolhe a cor e faz o próximo jogador comer quatro cartas.",
+    descEn:"Choose a color and make the next player draw four cards."},
   {key:"W5",group:"wild",pt:"Coringa +5",en:"Wild +5",card:"W5",
-    descPt:"Escolhe uma cor e adiciona cinco cartas à dívida. Só pode ser rebatido com outro +5 ou Coringa Dobro.",
-    descEn:"Chooses a color and adds five cards to the debt. Only another +5 or Double Wild may counter it."},
+    descPt:"Escolhe a cor e faz o próximo jogador comer cinco cartas. Só +5 ou Coringa Dobro podem rebater.",
+    descEn:"Choose a color and make the next player draw five cards. Only +5 or Double Wild can counter."},
   {key:"WD",group:"wild",pt:"Coringa Dobro",en:"Double Wild",card:"WD",
-    descPt:"Uma carta por baralho, habilitada por padrão. Novas cópias podem surgir após o reabastecimento. Pode rebater qualquer dívida de compra, inclusive +5: dobra o total acumulado e passa imediatamente após escolher a cor. Sem dívida, funciona como coringa comum.",
-    descEn:"One card per deck, enabled by default. More copies may appear when the deck refills. Counters any draw debt including +5, doubles the current total and automatically passes after a color is chosen. Without a debt, acts as a regular wild."},
+    descPt:"Dobra o total acumulado na batalha de comes e passa a vez. Você escolhe a cor. Sem batalha, funciona como coringa comum.",
+    descEn:"Double the accumulated draw total and pass your turn. Choose the color. Without a draw battle, acts as a regular wild."},
   {key:"X",group:"wild",pt:"Coringa Detetive",en:"Detective Wild",card:"X",
     descPt:"Escolhe um adversário, vê sua mão por até dez segundos e depois seleciona uma cor. Você pode encerrar a inspeção antes.",
     descEn:"Choose an opponent, inspect their hand for up to ten seconds, then pick a color. You may end inspection early."},
@@ -95,8 +95,8 @@ export const RULES:ManualEntry[]=[
     descPt:"Revela uma especial de cada adversário e devolve essas cartas ao baralho, embaralhadas. Cada alvo recebe uma carta numérica nova.",
     descEn:"Reveals one special card from each opponent and shuffles those cards back into the deck. Each target gets a replacement number card."},
   {key:"Q",group:"wild",pt:"Coringa Espelho",en:"Mirror Wild",card:"Q",
-    descPt:"Copia a arte e os poderes do último coringa real jogado por qualquer pessoa, inclusive você. Sua borda branca e o brilho reflexivo permanecem. Antes do primeiro coringa, tem a aparência própria de Espelho e age como Coringa comum.",
-    descEn:"Copies the last real wild card's artwork and effect, even if you played it yourself. Its reflective sheen and white glowing edge remain. Before the first wild, it shows its own Mirror design and acts as a regular Wild."}
+    descPt:"Copia a arte e os poderes do último coringa jogado, por qualquer jogador.",
+    descEn:"Copies the artwork and powers of the last wild card played by anyone."}
 ];
 /** Room manual: show only enabled optional rules and available card types.
  * The home page continues using the complete RULES list unfiltered. */
@@ -117,8 +117,8 @@ export function rulesForRoom(roomRules:RuleSettings,roomCards:Partial<CardSettin
     // The buy-a-card rule is always in force, but debt stacking is optional.
     if(entry.key==="draws"){
       if(!roomRules.stack)return {...entry,pt:"Compras",en:"Drawing cards",
-        descPt:"Se não tiver uma carta válida, compre uma. Se ela puder ser jogada, você pode usá-la. Dívidas de compra não podem ser rebatidas ou acumuladas nesta sala; o jogador atingido compra as cartas e passa.",
-        descEn:"If you have no playable card, draw one. If it is playable, you may use it. Draw debts cannot be countered or stacked in this room; the affected player draws and passes."};
+        descPt:"Nesta sala, cartas de come não podem ser rebatidas: quem recebe o ataque come o total e passa a vez.",
+        descEn:"Draw attacks cannot be countered here. Whoever receives them draws the whole amount and passes."};
       const extraPt=[
         enabled.W5?(enabled.WD?"O +5 só pode ser rebatido com outro +5 ou Coringa Dobro.":"O +5 só pode ser rebatido com outro +5."):null,
         enabled.WD?"O Coringa Dobro dobra o total acumulado da dívida.":null
@@ -128,8 +128,8 @@ export function rulesForRoom(roomRules:RuleSettings,roomCards:Partial<CardSettin
         enabled.WD?"Double Wild doubles the entire accumulated debt.":null
       ].filter(Boolean).join(" ");
       return {...entry,
-        descPt:`Se não tiver carta válida, compre uma; se for possível, jogue-a. As dívidas de compra podem ser rebatidas por cartas permitidas, somando o saldo. ${extraPt} Você também pode aceitar a dívida e passar.`,
-        descEn:`If you have no playable card, draw one; you may play it if valid. Draw debts can be countered by permitted cards, stacking the balance. ${extraEn} You may also accept the debt and pass.`};
+        descPt:`Cartas de come podem ser rebatidas, somando o total. ${extraPt} Quem aceita come tudo e passa a vez.`,
+        descEn:`Draw cards can be countered, adding to the total. ${extraEn} Whoever accepts draws the total and passes.`};
     }
     if(entry.key==="D"&&!roomRules.stack)return {...entry,
       descPt:"Obriga o próximo jogador a comprar duas cartas. Nesta sala, não é possível rebater.",
@@ -145,12 +145,12 @@ export function rulesForRoom(roomRules:RuleSettings,roomCards:Partial<CardSettin
         descPt:"Escolhe uma cor e obriga o próximo jogador a comprar cinco cartas. Nesta sala, não é possível rebater.",
         descEn:"Chooses a color and forces the next player to draw five cards. Countering is disabled in this room."};
       if(!enabled.WD)return {...entry,
-        descPt:"Escolhe uma cor e adiciona cinco cartas à dívida. Só pode ser rebatido com outro +5.",
-        descEn:"Chooses a color and adds five cards to the debt. Only another +5 can counter it."};
+        descPt:"Escolhe a cor e faz o próximo jogador comer cinco cartas. Só +5 pode rebater.",
+        descEn:"Choose the color and make the next player draw five. Only +5 can counter."};
     }
     if(entry.key==="WD"&&!roomRules.stack)return {...entry,
-      descPt:"Uma por baralho, podendo aparecer novamente após reabastecimentos. Com rebatidas desativadas nesta sala, funciona apenas como coringa comum para escolher a cor.",
-      descEn:"One per deck; more may appear after refills. With countering disabled in this room, it works only as a regular wild to choose the color."};
+      descPt:"Nesta sala não há rebatidas, então funciona como coringa comum para escolher a cor.",
+      descEn:"Countering is off, so this acts as a regular color-changing wild."};
     if(entry.key==="E"&&!roomRules.stack)return {...entry,
       descPt:"Ativa uma carga ofensiva não acumulativa: seu próximo ataque de compra acrescenta +3 à dívida. O golpe é exibido quando a dívida é paga. Rebatidas estão desativadas.",
       descEn:"Activates a non-stacking offensive charge: your next draw attack adds +3 to the debt. The strike appears when the debt is paid. Countering is disabled."};

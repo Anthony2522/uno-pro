@@ -73,23 +73,21 @@ test("padrão offline e limite de 30 cartas permanecem sincronizados no formulá
   assert.match(i18n,/From 2 to 30 cards; default is 8\./);
 });
 
-test("indicador fixo da direção permanece; avisos temporários de Volta e cor são ocultados",()=>{
+test("direção animada no descarte e avisos de cor/volta ocultos",()=>{
   const board=read("src/components/uno/GameTable.tsx");
   const route=read("src/routes/sala.$code.tsx");
   const describe=read("src/lib/uno/describe.ts");
   const server=read("server/pro.js");
-  for(const icon of ["RotateCw","RotateCcw"])assert.ok(board.includes(icon),icon);
-  assert.match(board,/Sentido horário/);
-  assert.match(board,/Sentido anti-horário/);
-  assert.match(board,/Clockwise/);
-  assert.match(board,/Counterclockwise/);
+  assert.match(board,/uno-direction-orbit/);
+  assert.match(board,/uno-direction-cw/);
+  assert.match(board,/uno-direction-ccw/);
+  assert.match(board,/visualTurnProgress/);
   assert.match(board,/game\.direction===1/);
-  assert.match(route,/\["shield_defense","roach","reverse","color_wave","shield_armed","roach_end","sword_armed","sword_boost","double"\]\.includes\(e\.type\)/);
+  assert.match(route,/\["shield_defense","roach","reverse","color_wave","shield_armed","roach_end","sword_armed","sword_boost","double","uno","skip"\]\.includes\(e\.type\)/);
   assert.match(route,/event\.type==="reverse"\|\|event\.type==="color_wave"/);
   assert.doesNotMatch(route,/Nova cor escolhida/);
   assert.doesNotMatch(route,/Repeat2/);
   assert.doesNotMatch(describe,/sentido invertido/);
-  // Gameplay/server events continue unchanged; only presentation is suppressed.
   assert.match(server,/effect\(r,"reverse"/);
   assert.match(server,/effect\(r,"color_wave"/);
   assert.match(route,/top-\[11rem\] sm:top-\[12rem\]/);
@@ -127,7 +125,7 @@ test("avisos 6, 8, 12 e 13 não aparecem abaixo dos adversários; denúncia indi
   const route=read("src/routes/sala.$code.tsx");
   const engine=read("server/pro.js");
   const hidden=["shield_armed","roach_end","sword_armed","sword_boost"];
-  assert.match(route,/\["shield_defense","roach","reverse","color_wave","shield_armed","roach_end","sword_armed","sword_boost","double"\]\.includes\(e\.type\)/);
+  assert.match(route,/\["shield_defense","roach","reverse","color_wave","shield_armed","roach_end","sword_armed","sword_boost","double","uno","skip"\]\.includes\(e\.type\)/);
   assert.match(route,/e\.type==="catch"\?language==="en"\?/);
   assert.match(route,/\$\{e\.name\} denunciou \$\{e\.target_name\?\?"um jogador"\}/);
   assert.match(route,/\$\{e\.name\} reported \$\{e\.target_name\?\?"a player"\}/);
@@ -166,4 +164,38 @@ test("clicar na tela dispensa avisos temporários, sem remover os efeitos do ser
   assert.match(page,/toast\.dismiss\(\)/);
   assert.match(page,/!dismissedEffects\.has\(effectId/);
   assert.match(engine,/durationMs=kind==="double"\?3000:5000/);
+});
+
+test("reforma da mesa mantém todos os adversários, controles de mão e áudio UNO",()=>{
+  const board=read("src/components/uno/GameTable.tsx");
+  const styles=read("src/styles.css");
+  const route=read("src/routes/sala.$code.tsx");
+  const sound=read("src/lib/uno/sound.ts");
+  assert.match(board,/uno-seat-grid/);
+  assert.doesNotMatch(board,/overflow-x-auto px-2 pb-1 pt-1 sm:justify-center/);
+  assert.match(styles,/grid-template-columns:repeat\(var\(--seat-columns/);
+  assert.match(board,/uno-turn-ring/);
+  assert.match(board,/uno-debt-badge/);
+  assert.match(board,/uno-nine-press/);
+  assert.match(board,/uno-central-skip/);
+  assert.match(board,/uno-auto-callout/);
+  assert.match(board,/unopro\.hand\.order/);
+  assert.match(board,/unopro\.hand\.style/);
+  assert.match(board,/uno-hand-fan/);
+  assert.match(board,/setHandOrder\("color"\)/);
+  assert.match(board,/setHandStyle\("fan"\)/);
+  assert.match(board,/cutRetryUntil/);
+  assert.match(route,/unoEffects\.map/);
+  assert.match(route,/playUnoVoice\(\)/);
+  assert.match(sound,/\/sounds\/uno-call\.ogg/);
+});
+
+test("tela vertical: até 20 adversários sem barra horizontal, leque sem cartas cortadas",()=>{
+  const board=read("src/components/uno/GameTable.tsx");
+  const styles=read("src/styles.css");
+  assert.match(board,/opponents\.length<=12\?4:5/);
+  assert.match(styles,/uno-opponents\.uno-seat-grid-dense/);
+  assert.match(styles,/grid-auto-rows:minmax\(0,1fr\)/);
+  assert.match(board,/clamp\(calc\(var\(--uno-hand-col\) \/ 2\)/);
+  assert.match(styles,/overflow:hidden;padding:2px 0 4px/);
 });

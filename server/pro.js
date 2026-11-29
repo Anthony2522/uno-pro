@@ -8,9 +8,9 @@ export { BOT_NAMES, BOT_NAMES_EN } from "./botNames.js";
 import {rpc as originalRpc, RPC_NAMES as basicNames, store, newDeck, isRoach, roachChainId, CUSTOM_CARD_KEYS, normalizeCardsEnabled, LIMITS, isSoloHumanBotMatch, sweep as basicSweep, onBump as basicOnBump, RpcError} from "./game.js";
 const DEFAULT_RULES = Object.freeze({ repeat:true, sequence:true, nine:true, cut:true, stack:true });
 const BEER_DELAY_MS = 3000;
-// A legal draw defense offers 50 seconds; otherwise sample one 4–6s delay.
+// A legal human draw defense offers 20 seconds (bots act in 2s); otherwise 4–7s.
 export function chooseDrawReplyDelay(canRespond,random=Math.random,isBotPlayer=false){
-  return canRespond?(isBotPlayer?2000:50000):4000+Math.round(Math.max(0,Math.min(1,random()))*3000);
+  return canRespond?(isBotPlayer?2000:20000):4000+Math.round(Math.max(0,Math.min(1,random()))*3000);
 }
 const VORTEX_CARD_DELAY_MS = 1250;
 const SOLO_RECOVERY_MS = 5 * 60_000;
@@ -104,6 +104,7 @@ function planBotCut(r,source) {
     if(delay!==null)due[id]=start+delay;
   }
   g.bot_cut={top:topCard,source,at:start,due};
+  g.cut_open_at=start+3000;
 }
 function botCutTick(r) {
   const g=r.game,w=g?.bot_cut;
@@ -374,7 +375,7 @@ function rememberDraw(r,id,card){
 function finishNine(r){const g=r.game,n=g?.nine;if(!n)return;
   const missing=n.eligible.filter(id=>!n.pressed.includes(id));
   const expired=clock()>=n.deadline;
-  // The challenge itself is not deducted from the next player\u0027s 60 seconds.
+  // The challenge itself is not deducted from the next player\u0027s 20 seconds.
   g.turn_started_at+=Math.max(0,clock()-(n.started_at||clock()));
   // As soon as only one person hasn't pressed, they have already lost.
   if(missing.length>1 && !expired)return;
@@ -587,9 +588,19 @@ function play(r,id,card,color,targetId,options={}){
   const cutVictim=cutting?current(g):null;
   if(cutting){
     const debt=g.pending_draw>0;
+    g.cut_denied_until??={};
+    if(clock()<(g.cut_denied_until[id]||0))fail("CUT_COOLDOWN");
+    const eligible=rules.cut&&g.turn_order.includes(id)&&
+      sameCardFace(card,top(g))&&(!debt||(rules.stack&&canCounter(g,card)))&&
+      allowedDuringRestrictions(g,card,id);
+    if(!eligible){
+      g.cut_denied_until[id]=clock()+4000;
+      fail("CUT_NOT_ALLOWED");
+    }
+    // Three seconds after a new visible top card; early valid cuts are not penalized.
+    if(clock()<(g.cut_open_at??((g.card_moves?.at(-1)?.at??g.turn_started_at)+3000)))
+      fail("CUT_TOO_EARLY");
     if(g.skip_reaction)g.skip_reaction=null;
-    if(!rules.cut||!g.turn_order.includes(id)||!sameCardFace(card,top(g)))fail("CUT_NOT_ALLOWED");
-    if(debt && (!rules.stack || !canCounter(g,card)))fail("CUT_NOT_ALLOWED");
     if(series.length)finish(r,false,true);
     if(g.status!=="playing"||g.nine||(g.pending_draw && (!rules.stack || !canCounter(g,card))))fail("CUT_NOT_ALLOWED");
     nextTurn(r,g,g.turn_order.indexOf(id));series=[];
@@ -619,6 +630,7 @@ function play(r,id,card,color,targetId,options={}){
   g.discard_pile.push(card);g.current_color=wild(card)?(color||g.current_color):card[0];
   g.card_moves??=[];g.card_move_seq=(g.card_move_seq||0)+1;
   g.card_moves.push({id:g.card_move_seq,by:id,name:name(id),card,mirror_as:card==="Q"?effective:null,previous_top:previousTop,at:clock()});
+  g.cut_open_at=clock()+3000;
   // If this card achieves the winning threshold, skip every special effect.
   if(h.cards.length===0 && terminalCard(r,id)){
     if(card==="Q")g.mirror_played_as=effective;
@@ -1015,7 +1027,7 @@ function removeForTimeout(r,id){
   g.seq++;bump(r,true);
 }
 let lastBasicSweep=0;
-export function proSweep(){LIMITS.autoPassMs=50_000;const time=clock();
+export function proSweep(){LIMITS.autoPassMs=20_000;const time=clock();
   for(const r of store.rooms.values()){
     for(const m of r.members){const b=store.guestsById.get(m.guest_id);if(b?.bot)b.last_seen=time;}
     const g=r.game;
@@ -1061,7 +1073,7 @@ export function proSweep(){LIMITS.autoPassMs=50_000;const time=clock();
       }
       continue;
     }
-    if(g.detective_pending_color && time>=g.turn_started_at+50000 &&
+    if(g.detective_pending_color && time>=g.turn_started_at+20000 &&
       g.detective_pending_color===current(g))resolveDetective(r,current(g),g.current_color);
     if(g.nine){
       for(const [id,due] of Object.entries(g.nine.botTimes||{})){
@@ -1118,7 +1130,7 @@ export function proSweep(){LIMITS.autoPassMs=50_000;const time=clock();
       const online=!!guest && (isBot(player) || guest.last_seen>=time-LIMITS.onlineMs);
       if(online)g.offline_since=null;
       else if(!g.offline_since)g.offline_since=Math.max(g.turn_started_at,(guest?.last_seen||g.turn_started_at)+LIMITS.onlineMs);
-      const normalDeadline=g.turn_started_at+50000;
+      const normalDeadline=g.turn_started_at+20000;
       const disconnectedDeadline=!online && g.offline_since
         ?Math.min(normalDeadline,g.offline_since+30000):normalDeadline;
       if(time>=disconnectedDeadline){
@@ -1341,8 +1353,10 @@ export function proRpc(fn,args={}){
       result.game.last_wild=g.last_wild||null;
       result.game.mirror_played_as=g.mirror_played_as||null;
       result.game.card_moves=[...(g.card_moves||[])];
+      result.game.cut_available_at=stamp(g.cut_open_at??((g.card_moves?.at(-1)?.at??g.turn_started_at)+3000));
+      result.game.cut_retry_at=g.cut_denied_until?.[result.me]?stamp(g.cut_denied_until[result.me]):null;
       result.game.offline_deadline_at=g.solo_paused_at?null:g.offline_since && current(g)===result.game.current_player
-        ?stamp(Math.min(g.turn_started_at+50000,g.offline_since+30000)):null;
+        ?stamp(Math.min(g.turn_started_at+20000,g.offline_since+30000)):null;
       result.game.detective=g.detective?.viewer===result.me&&clock()<g.detective.until
         ?{target:g.detective.target,target_name:name(g.detective.target),cards:[...(r.hands.get(g.detective.target)?.cards??[])],expires_at:stamp(g.detective.until)}:null;
       result.members=result.members.map(m=>({...m,bot_name_en:isBot(m.id)?BOT_NAMES_EN[BOT_NAMES.indexOf(m.nickname)]??m.nickname:null}));
