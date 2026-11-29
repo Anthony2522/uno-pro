@@ -4,7 +4,14 @@ import {store, newDeck, isRoach, roachChainId, makeRoach, CUSTOM_CARD_KEYS, norm
 import {serializeState,hydrateState} from "../server/persistence.js";
 import {proRpc,proSweep,chooseNineDelay,chooseCutDelay,chooseDrawReplyDelay,chooseBotMoveDelay,chooseBotUnoDelay,BOT_NAMES} from "../server/pro.js";
 import { inferColorGaps,chooseHardPlan } from "../server/hardBotStrategy.js";
-const call=(fn,args)=>proRpc(fn,args);
+// Legacy tests exercise cut mechanics independently of the new 3s entry gate.
+const call=(fn,args)=>{
+  if(fn==="play_card"){
+    const g=store.roomsByCode.get(args?.p_code)?.game;
+    if(g)g.cut_open_at=Date.now()-1;
+  }
+  return proRpc(fn,args);
+};
 function setup(rules) {
   const a=call("register_guest",{p_nickname:"Alice"}),b=call("register_guest",{p_nickname:"Bruno"});
   const {code}=call("create_room",{p_token:a.token,p_name:"Regras",p_max_players:4,p_rules:rules});
@@ -291,8 +298,8 @@ test("probabilidades exatas dos bots no desafio do 9 e no corte",()=>{
   assert.equal(chooseDrawReplyDelay(false,()=>0.5),5500);
   assert.equal(chooseDrawReplyDelay(false,()=>1),7000);
   assert.equal(chooseDrawReplyDelay(false,()=>.75),6250);
-  assert.equal(chooseDrawReplyDelay(true,()=>0),50000);
-  assert.equal(chooseDrawReplyDelay(true,()=>1),50000);
+  assert.equal(chooseDrawReplyDelay(true,()=>0),20000);
+  assert.equal(chooseDrawReplyDelay(true,()=>1),20000);
   assert.equal(chooseDrawReplyDelay(true,()=>0,true),2000);
   assert.equal(chooseDrawReplyDelay(false,()=>1,true),7000);
 });
@@ -662,9 +669,9 @@ test("somente mudanças de cor geram onda, não anúncio de carta +2/+4 jogada",
 });
 
 
-test("o limite é de 50 segundos, não 60",()=>{
+test("o limite é de 20 segundos, não 60",()=>{
   const s=setup(),{g,a,room}=s;
-  s.setTurn(a.guest_id);g.turn_started_at=Date.now()-51_000;
+  s.setTurn(a.guest_id);g.turn_started_at=Date.now()-21_000;
   room.hands.get(a.guest_id).cards=["b7","r5","y2"];
   proSweep();
   assert.notEqual(g.turn_order[g.turn_idx],a.guest_id);
@@ -954,18 +961,18 @@ test("animação de carta inclui jogador, topo anterior e sequência para todos"
   assert.equal(publicState.game.card_moves.at(-1).id,e.id);
 });
 
-test("desconectado tem trinta segundos de tolerância sem avanço antecipado, reconexão mantém relógio",()=>{
+test("desconectado tem trinta segundos de tolerância sem avanço antecipado, reconexão mantém o tempo restante",()=>{
   const s=setup(),{g,room,a}=s;s.setTurn(a.guest_id);
   g.discard_pile=["b4"];g.current_color="b";
   room.hands.get(a.guest_id).cards=["b4","y7","r9"];
   const guest=store.guestsById.get(a.guest_id);
   guest.last_seen=Date.now()-28000;
-  g.turn_started_at=Date.now()-26000;
+  g.turn_started_at=Date.now()-15000;
   proSweep();
   assert.equal(g.turn_order[g.turn_idx],a.guest_id,"não avança assim que fica offline");
   assert.ok(g.offline_since,"marca início do período de desconexão");
   assert.ok(call("get_room_state",{p_token:a.token,p_code:s.code}).game.offline_deadline_at);
-  // whoami/get_room_state refreshed presence, so next sweep restores 50s total.
+  // whoami/get_room_state refreshed presence, so next sweep restores 20s total.
   proSweep();
   assert.equal(g.offline_since,null);
   assert.equal(g.turn_order[g.turn_idx],a.guest_id);
@@ -979,7 +986,7 @@ test("offline com compra acumulada aguarda o limite reduzido antes de passar",()
   g.pending_draw=4;g.pending_source=s.bot;
   const guest=store.guestsById.get(a.guest_id);
   guest.last_seen=Date.now()-60000;
-  g.turn_started_at=Date.now()-26000;
+  g.turn_started_at=Date.now()-15000;
   g.offline_since=Date.now()-5000;
   proSweep();
   assert.equal(g.turn_order[g.turn_idx],a.guest_id);
@@ -2254,7 +2261,7 @@ test("Cerveja, Barata, Espada e Metralhadora começam desligadas, mas podem ser 
   for(const key of ["C","A","E","M"])assert.equal(room.cards_enabled[key],true,key);
 });
 
-test("dívida recebe 4–6s sem defesa e 50s com resposta válida",()=>{
+test("dívida recebe 4–6s sem defesa e 20s com resposta válida",()=>{
   for(const hasCounter of [false,true]){
     const s=setup(),{room,g,a,b}=s;
     s.setTurn(a.guest_id);g.discard_pile=["b3"];g.current_color="b";
@@ -2265,7 +2272,7 @@ test("dívida recebe 4–6s sem defesa e 50s com resposta válida",()=>{
     assert.equal(g.pending_draw,4);
     const before=room.hands.get(b.guest_id).cards.length;
     const ms=g.pending_draw_deadline-Date.now();
-    assert.ok(hasCounter ? ms>49000&&ms<=50000 : ms>3800&&ms<=7000,
+    assert.ok(hasCounter ? ms>19000&&ms<=20000 : ms>3800&&ms<=7000,
       `wrong response time: ${ms}ms; counter=${hasCounter}`);
     proSweep();assert.equal(g.pending_draw,4);
     assert.equal(room.hands.get(b.guest_id).cards.length,before);
@@ -2318,14 +2325,14 @@ test("+5 e regra sem empilhamento impedem resposta de +2 Volta ou +4",()=>{
   }
 });
 
-test("Negação também preserva 50 segundos para reagir contra dívida",()=>{
+test("Negação também preserva 20 segundos para reagir contra dívida",()=>{
   const s=setup(),{room,g,a,b}=s;
   s.setTurn(a.guest_id);g.discard_pile=["b3"];g.current_color="b";
   room.hands.get(a.guest_id).cards=["W5","r1"];
   room.hands.get(b.guest_id).cards=["N","b1"];
   s.play(a,"W5","g");s.end(a);
   assert.equal(g.pending_draw,5);
-  assert.ok(g.pending_draw_deadline-Date.now()>49000);
+  assert.ok(g.pending_draw_deadline-Date.now()>19000);
   const before=room.hands.get(b.guest_id).cards.length;
   g.pending_draw_deadline=Date.now()+10000;proSweep();
   assert.equal(room.hands.get(b.guest_id).cards.length,before);
@@ -2345,7 +2352,7 @@ test("+5 só abre o turno completo se houver +5 ou Negação que possa defendê-
     room.hands.get(b.guest_id).cards=cards;
     s.play(a,"W5","r");s.end(a);
     const delay=g.pending_draw_deadline-Date.now();
-    assert.ok(long ? delay>49000 : delay>=3800&&delay<=7000,JSON.stringify({cards,delay}));
+    assert.ok(long ? delay>19000 : delay>=3800&&delay<=7000,JSON.stringify({cards,delay}));
   }
 });
 
@@ -2464,7 +2471,7 @@ test("matriz de 24 combinações: Cadeado, +2, +2 Volta, +4, +5, Negação e emp
     assert.equal(own.legal_draw_counters.includes(defense),canAnswer&&defense!=="N",label);
     assert.deepEqual(outsider.legal_draw_counters,[],"não revelar defesa de adversário");
     const delay=g.pending_draw_deadline-Date.now();
-    assert.ok(canAnswer?delay>49000&&delay<=50000:delay>3700&&delay<=7000,
+    assert.ok(canAnswer?delay>19000&&delay<=20000:delay>3700&&delay<=7000,
       label+" prazo "+delay);
     const before=room.hands.get(b.guest_id).cards.length;
     if(defense==="N"&&canAnswer){
@@ -2489,7 +2496,7 @@ test("matriz de 24 combinações: Cadeado, +2, +2 Volta, +4, +5, Negação e emp
   }
 });
 
-test("Cadeado aplicado em jogada real preserva 50 segundos apenas para +2 da cor",()=>{
+test("Cadeado aplicado em jogada real preserva 20 segundos apenas para +2 da cor",()=>{
   const [a,c,b]=["Aplicador","Intermediário","Defensor"].map(p_nickname=>call("register_guest",{p_nickname}));
   const code=call("create_room",{p_token:a.token,p_name:"Cadeado em cadeia",p_max_players:3}).code;
   call("join_room",{p_token:c.token,p_code:code});
@@ -2511,7 +2518,7 @@ test("Cadeado aplicado em jogada real preserva 50 segundos apenas para +2 da cor
   const view=call("get_room_state",{p_token:b.token,p_code:code}).game;
   assert.deepEqual(view.legal_draw_counters,["bT"]);
   assert.equal(view.can_answer_draw,true);
-  assert.ok(g.pending_draw_deadline-Date.now()>49000);
+  assert.ok(g.pending_draw_deadline-Date.now()>19000);
   assert.throws(()=>call("play_card",{p_token:b.token,p_code:code,p_card:"rD"}),/LOCK_COLOR_ONLY/);
   assert.throws(()=>call("play_card",{p_token:b.token,p_code:code,p_card:"W4",p_color:"b"}),/LOCK_COLOR_ONLY/);
   assert.equal(g.pending_draw,2);
@@ -2540,7 +2547,7 @@ test("Sem Poderes e +5 ignoram comes incompatíveis, mas Negação é resposta v
     const state=call("get_room_state",{p_token:b.token,p_code:s.code}).game;
     assert.equal(state.can_answer_draw,valid,JSON.stringify({attack,defense,powerless,stack}));
     const ms=g.pending_draw_deadline-Date.now();
-    assert.ok(valid?ms>49000:ms>=3700&&ms<=7000);
+    assert.ok(valid?ms>19000:ms>=3700&&ms<=7000);
   }
 });
 
@@ -2592,7 +2599,7 @@ test("Coringa Dobro dobra de +2, +4 e +5; cor é escolhida antes de passar",()=>
     const bState=call("get_room_state",{p_token:b.token,p_code:s.code}).game;
     assert.equal(bState.can_answer_draw,true);
     assert.deepEqual(bState.legal_draw_counters,["WD"]);
-    assert.ok(g.pending_draw_deadline-Date.now()>49000);
+    assert.ok(g.pending_draw_deadline-Date.now()>19000);
     const result=s.play(b,"WD");
     assert.equal(result.pending_color,true);
     assert.equal(g.pending_draw,amount,"a dívida não dobra antes da escolha de cor");
@@ -2617,7 +2624,7 @@ test("Coringa Dobro sobre dívida acumulada dobra o saldo, mesmo com +5",()=>{
     g.turn_idx=g.turn_order.indexOf(b.guest_id);
     g.turn_cards=[];g.discard_pile=["bD"];g.current_color="b";
     g.pending_draw=owed;g.pending_uncounterable=uncounterable;
-    g.pending_source=a.guest_id;g.pending_draw_deadline=Date.now()+50000;
+    g.pending_source=a.guest_id;g.pending_draw_deadline=Date.now()+20000;
     room.hands.get(b.guest_id).cards=["WD","r7"];
     room.hands.get(bot).cards=["r1","g3"];
     const r=call("play_card",{p_token:b.token,p_code:s.code,p_card:"WD",p_color:"r"});
@@ -2632,7 +2639,7 @@ test("Espelho imita Coringa Dobro e dobra a dívida seguinte sem duplicar a cart
   const s=setup(),{g,room,a,b,bot}=s;
   g.turn_idx=g.turn_order.indexOf(b.guest_id);
   g.discard_pile=["WD"];g.current_color="g";
-  g.pending_draw=8;g.pending_source=a.guest_id;g.pending_draw_deadline=Date.now()+50000;
+  g.pending_draw=8;g.pending_source=a.guest_id;g.pending_draw_deadline=Date.now()+20000;
   g.last_wild="WD";
   room.hands.get(b.guest_id).cards=["Q","g3"];
   room.hands.get(bot).cards=["y7","r1"];
@@ -2649,7 +2656,7 @@ test("Cadeado e empilhamento desativado impedem dobrar; Negação permanece vál
   for(const [stack,lock,canAnswer] of [[false,false,false],[true,true,false],[true,false,true]]){
     const s=setup({stack,repeat:true,sequence:true,nine:true,cut:true}),{room,g,a,b}=s;
     g.turn_idx=g.turn_order.indexOf(b.guest_id);g.turn_cards=[];
-    g.pending_draw=4;g.pending_source=a.guest_id;g.pending_draw_deadline=Date.now()+50000;
+    g.pending_draw=4;g.pending_source=a.guest_id;g.pending_draw_deadline=Date.now()+20000;
     g.pending_uncounterable=false;g.discard_pile=["W4"];g.current_color="b";
     room.hands.get(b.guest_id).cards=["WD","g6"];
     if(lock){g.lock_remaining=[b.guest_id];g.lock_color="b";}
@@ -2716,3 +2723,40 @@ test("novo baralho pode trazer Coringa Dobro quando outro está na mão; desativ
   }
 });
 
+
+test("corte só abre após 3 segundos; tentativa inválida impede novos cortes por 4 segundos",()=>{
+  const s=setup(),{g,room,a,b}=s;
+  s.setTurn(a.guest_id);g.discard_pile=["b5"];g.current_color="b";
+  room.hands.get(a.guest_id).cards=["b2","r9"];
+  room.hands.get(b.guest_id).cards=["r3","b5","g0"];
+  g.cut_open_at=Date.now()+3000;
+  assert.throws(()=>proRpc("play_card",{p_token:b.token,p_code:s.code,p_card:"b5"}),/CUT_TOO_EARLY/);
+  assert.equal(g.turn_order[g.turn_idx],a.guest_id);
+  assert.equal(g.cut_denied_until?.[b.guest_id],undefined,"corte válido antecipado não gera punição");
+  g.cut_open_at=Date.now()-1;
+  assert.throws(()=>proRpc("play_card",{p_token:b.token,p_code:s.code,p_card:"r3"}),/CUT_NOT_ALLOWED/);
+  assert.ok(g.cut_denied_until[b.guest_id]>Date.now()+3800);
+  const v=call("get_room_state",{p_token:b.token,p_code:s.code}).game;
+  assert.ok(new Date(v.cut_retry_at).getTime()>Date.now()+3800);
+  assert.throws(()=>proRpc("play_card",{p_token:b.token,p_code:s.code,p_card:"b5"}),/CUT_COOLDOWN/);
+  g.cut_denied_until[b.guest_id]=Date.now()-1;
+  proRpc("play_card",{p_token:b.token,p_code:s.code,p_card:"b5"});
+  assert.equal(g.turn_order[g.turn_idx],b.guest_id);
+  assert.equal(g.discard_pile.at(-1),"b5");
+});
+test("tempo normal e para revidar: 20s, sem defesa mantém 4 a 7s",()=>{
+  const s=setup(),{g,room,a,b}=s;
+  s.setTurn(a.guest_id);g.discard_pile=["b3"];g.current_color="b";
+  room.hands.get(a.guest_id).cards=["b2","r6"];
+  g.turn_started_at=Date.now()-19000;
+  proSweep();assert.equal(g.turn_order[g.turn_idx],a.guest_id);
+  g.turn_started_at=Date.now()-21000;
+  proSweep();assert.notEqual(g.turn_order[g.turn_idx],a.guest_id);
+  const t=setup(),{g:bt,room:rr,a:aa,b:bb}=t;
+  t.setTurn(aa.guest_id);bt.discard_pile=["b3"];bt.current_color="b";
+  rr.hands.get(aa.guest_id).cards=["W4","r8"];
+  rr.hands.get(bb.guest_id).cards=["gD","y3"];
+  t.play(aa,"W4","r");t.end(aa);
+  const ms=bt.pending_draw_deadline-Date.now();
+  assert.ok(ms>19000&&ms<=20000,ms);
+});
