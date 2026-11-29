@@ -317,14 +317,18 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
                 state.room.sandbox&&"cursor-pointer focus-visible:ring-2 focus-visible:ring-cyan",
                 turn&&"uno-seat-active",
                 !p.online&&"opacity-60")} aria-current={turn?"true":undefined}>
+              <div className="uno-seat-portrait relative">
               <div className="uno-seat-avatar relative">
                 {turn&&<div className="uno-avatar-fire" aria-hidden="true">{Array.from({length:7},(_,i)=><i key={i} style={{"--flame-i":i,"--flame-delay":`${-(i*.23)}s`,"--flame-height":`${70+(i*19)%39}%`} as CSSProperties}/>)}</div>}
                 {turn&&<div className="uno-turn-ring absolute -inset-1.5 rounded-full"
                   style={{background:`conic-gradient(#71ddff ${visualTurnProgress}%, rgba(255,255,255,.12) ${visualTurnProgress}%)`}}/>}
-                <PlayerAvatar id={p.id} name={p.nickname} size="sm" online={p.online} className="relative z-10"/>
+                <PlayerAvatar id={p.id} name={p.nickname} size="sm" className="relative z-10"/>
                 {blocked&&<div className="uno-seat-blocked pointer-events-none absolute -inset-1 z-20 grid place-items-center rounded-full">
                   <Ban aria-label="Jogador bloqueado" className="size-7"/>
                 </div>}
+              </div>
+                {/* Presence lives outside the scaled portrait, including its glow. */}
+                <span className={cn("uno-table-presence-dot rounded-full ring-2 ring-navy",p.online?"bg-success":"bg-muted-foreground/60")} role="img" aria-label={p.online?"Online":"Offline"}/>
               </div>
               <p className="uno-seat-name mt-1 w-full truncate px-1 text-center text-[11px] font-black leading-tight" title={p.nickname}>{p.nickname}</p>
               <div data-seat-cards className="flex items-center justify-center gap-1" aria-label={`${p.card_count} ${language==="en"?"cards":"cartas"}`}>

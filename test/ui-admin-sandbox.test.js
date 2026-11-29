@@ -272,16 +272,19 @@ test("opponent turn flame is light blue; local turn hides profile and restores b
   assert.match(css,/uno-photo-arena\{z-index:1/);
   assert.match(css,/\.uno-hand > :not\(\.uno-local-flames\)\{position:relative;z-index:20/);
   assert.match(css,/uno-avatar-fire\{[^}]*z-index:-1/);
-  assert.match(css,/uno-seat-active \.uno-seat-avatar\{--uno-avatar-scale:1\.6/);
+  assert.match(css,/uno-seat-active \.uno-seat-avatar\{scale:1\.6/);
   assert.match(css,/uno-blue-fire/);
   assert.match(flame,/linearGradient/);
   assert.match(flame,/#46c8ff/);
 });
 
-test("presence dot retains size during avatar zoom",()=>{
+test("presence dot is outside the scaled avatar and has a fixed 10px size",()=>{
   const css=read("src/styles.css");
-  const avatar=read("src/components/uno/PlayerAvatar.tsx");
-  assert.match(avatar,/uno-presence-dot[^\n]*size-3\.5/);
-  assert.match(css,/\@property --uno-avatar-scale\{[^}]*inherits:true/);
-  assert.match(css,/uno-presence-dot\{scale:calc\(1 \/ var\(--uno-avatar-scale\)\)/);
+  const board=read("src/components/uno/GameTable.tsx");
+  assert.match(board,/<div className="uno-seat-portrait relative">\s*<div className="uno-seat-avatar relative">/);
+  assert.match(board,/<PlayerAvatar id=\{p\.id\} name=\{p\.nickname\} size="sm" className="relative z-10"\/>/);
+  assert.match(board,/<\/div>\s*\{\/\* Presence lives outside[^\n]*\*\/\}\s*<span className=\{cn\("uno-table-presence-dot/);
+  assert.match(css,/\.uno-table-presence-dot\{[^}]*width:10px;height:10px/);
+  assert.match(css,/\.uno-seat-active \.uno-table-presence-dot\{right:calc\(-30% - 2px\);\}/);
+  assert.doesNotMatch(css,/--uno-avatar-scale/);
 });
