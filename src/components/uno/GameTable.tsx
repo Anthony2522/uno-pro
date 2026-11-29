@@ -254,6 +254,20 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
     }
   },[game.card_moves,me]);
   function onCard(c: string) {
+    if(!myTurn&&!isSpectator&&state.room.rules.cut&&!nine&&!busy){
+      const retryAt=Math.max(cutRetryUntil,new Date(game.cut_retry_at||0).getTime());
+      const openAt=new Date(game.cut_available_at??game.turn_started_at).getTime();
+      if(clock<retryAt){toast.info(language==="en"?"Wait four seconds before another cut.":"Aguarde 4 segundos para tentar cortar novamente.",{duration:1600});return;}
+      if(sameCardFace(c,game.top_card)&&clock<openAt){
+        toast.info(language==="en"?"Cut opens three seconds after the card appears.":"O corte fica disponível 3 segundos após a carta aparecer.",{duration:1600});return;
+      }
+      if(!canPlay(c)){
+        setCutRetryUntil(clock+4000);
+        sfx("error");
+        toast.info(language==="en"?"Invalid cut. Retry in 4 seconds.":"Corte inválido. Tente de novo em 4 segundos.",{duration:1600});
+        return;
+      }
+    }
     if (!canPlay(c)) {sfx("error");toast.error(lockedColor?(language==="en"?`Lock: only ${({r:"red",y:"yellow",g:"green",b:"blue"} as Record<string,string>)[lockedColor]} cards, no wilds.`:`Cadeado: só cartas ${COLOR_NAMES[lockedColor]}, sem coringas.`):tr("Essa carta não pode ser jogada agora."),{duration:3000});return;}
     if(effectiveCard(c)==="X"){setDetectiveDismissed(false);setPendingDetective(c);return;}
     // A wild, even a jump-in, is placed on the discard pile before choosing its color.
@@ -269,48 +283,37 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
         <div className="flex items-center gap-2">{actions.sandboxToggleBot&&<Button variant="glass" size="sm" disabled={busy} onClick={actions.sandboxToggleBot} title="Alternar bot difícil no outro jogador" aria-label="Alternar bot difícil no outro jogador"><Bot className="size-4"/> {state.members.some(p=>p.bot)?"Desativar bot":"Bot difícil"}</Button>}{actions.sandboxGrant&&<SandboxCardPicker disabled={busy} onGrant={actions.sandboxGrant}/>}</div>
       </div>}
       {roundEnding&&<p role="status" className="mx-auto mb-2 w-fit rounded-xl border border-warning/50 bg-navy/95 px-4 py-2 text-center text-xs font-bold text-warning shadow-glow sm:text-sm">{language==="en"?`Final card on the table · Match ends in ${revealRemaining}s`:`Última carta na mesa · Partida termina em ${revealRemaining}s`}</p>}
-      {/* Opponents */}
-      <section aria-label="Adversários" className="uno-opponents no-scrollbar -mx-2 flex shrink-0 gap-2 overflow-x-auto px-2 pb-1 pt-1 sm:justify-center">
+      {/* Every opponent remains visible; compact responsive seat grid, no horizontal scrolling. */}
+      <section aria-label="Adversários" className={cn("uno-opponents uno-seat-grid shrink-0",opponents.length>10&&"uno-seat-grid-dense")}
+        style={{"--seat-columns":String(opponents.length<=3?Math.max(1,opponents.length):opponents.length<=8?4:opponents.length<=12?4:5)} as CSSProperties}>
         {opponents.map((p) => {
-          const turn = game.current_player === p.id;
-
+          const turn=game.current_player===p.id;
+          const blocked=activeSkips.some(e=>e.targets?.includes(p.id));
           return (
-            <div
-              key={p.id}
-              data-player-seat={p.id}
-              role={state.room.sandbox?"button":undefined}
+            <div key={p.id} data-player-seat={p.id} role={state.room.sandbox?"button":undefined}
               tabIndex={state.room.sandbox?0:undefined}
-              aria-label={state.room.sandbox?`Controlar ${p.nickname} no Sandbox`:undefined}
+              aria-label={state.room.sandbox?`Controlar ${p.nickname} no Sandbox`:`${p.nickname}, ${p.card_count} cartas`}
               onClick={()=>{if(state.room.sandbox)actions.sandboxSwitch?.(p.id)}}
               onKeyDown={e=>{if(state.room.sandbox&&(e.key==="Enter"||e.key===" ")){e.preventDefault();actions.sandboxSwitch?.(p.id)}}}
-              className={cn(
-                "glass relative flex min-w-[8.5rem] shrink-0 flex-col gap-2 rounded-2xl p-2.5 transition-all",
-                state.room.sandbox&&"cursor-pointer outline-none hover:border-cyan focus-visible:ring-2 focus-visible:ring-cyan",
-                turn && "shadow-glow-cyan",
-                !p.online && "opacity-70",
-              )}
-              aria-current={turn ? "true" : undefined}
-            >
-              <div className="flex items-center gap-2">
-                <PlayerAvatar id={p.id} name={p.nickname} size="sm" online={p.online} />
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-bold">{p.nickname}</p>
-                  <p className={cn("text-[0.7rem]", turn ? "font-semibold text-cyan" : "text-muted-foreground")}>
-                    {turn ? (language==="en"?"Playing…":"Jogando…") : p.online ? (language==="en"?`${p.card_count} ${p.card_count===1?"card":"cards"}`:`${p.card_count} carta${p.card_count === 1 ? "" : "s"}`) : (
-                      <span className="inline-flex items-center gap-1"><WifiOff className="size-3" /> offline</span>
-                    )}
-                  </p>
-                </div>
+              className={cn("uno-seat relative flex min-w-0 flex-col items-center justify-center rounded-xl border border-white/10 bg-navy/55 py-1 transition-all",
+                state.room.sandbox&&"cursor-pointer focus-visible:ring-2 focus-visible:ring-cyan",
+                turn&&"uno-seat-active border-cyan/70 bg-cyan/15 shadow-glow-cyan",
+                !p.online&&"opacity-60")} aria-current={turn?"true":undefined}>
+              <div className="uno-seat-avatar relative">
+                {turn&&<div className="uno-turn-ring absolute -inset-1.5 rounded-full"
+                  style={{background:`conic-gradient(#22d3ee ${visualTurnProgress}%, rgba(255,255,255,.12) ${visualTurnProgress}%)`}}/>}
+                <PlayerAvatar id={p.id} name={p.nickname} size="sm" online={p.online} className="relative z-10"/>
+                {blocked&&<div className="uno-seat-blocked pointer-events-none absolute -inset-1 z-20 grid place-items-center rounded-full bg-red-600/90">
+                  <Ban aria-label="Jogador bloqueado" className="size-7 text-white"/>
+                </div>}
               </div>
-              <div data-seat-cards className="flex h-9 items-center" aria-label={`${p.card_count} ${language==="en"?"cards":"cartas"}`}>
-                {Array.from({ length: Math.min(p.card_count, 8) }).map((_, i) => (
-                  <CardBack key={i} size="xs" className={cn(i > 0 && "-ml-4")} />
-                ))}
-                <span className="ml-2 inline-flex items-center gap-1 font-display text-sm font-bold tabular-nums">
-                  {p.card_count}
-                  {(game.shields?.[p.id]||0)>0 && <Shield aria-label="Escudo ativo" className="size-3.5 shrink-0 text-cyan" strokeWidth={2.7}/>}
-                  {(game.swords?.[p.id]||0)>0 && <Sword aria-label="Espada ativa" className="size-3.5 shrink-0 text-amber-300" strokeWidth={2.7}/>} 
-                </span>
+              <p className="uno-seat-name mt-1 w-full truncate px-1 text-center text-[11px] font-black leading-tight" title={p.nickname}>{p.nickname}</p>
+              <div data-seat-cards className="flex items-center justify-center gap-1" aria-label={`${p.card_count} ${language==="en"?"cards":"cartas"}`}>
+                <span className="relative flex h-4 w-3 items-center"><CardBack size="xs" className="!absolute !h-4 !w-2.5 !rounded-[2px] shadow-sm"/></span>
+                <span className="text-xs font-black tabular-nums text-white">{p.card_count}</span>
+                {(game.shields?.[p.id]||0)>0&&<Shield className="size-3 text-cyan" aria-label="Escudo ativo"/>}
+                {(game.swords?.[p.id]||0)>0&&<Sword className="size-3 text-amber-300" aria-label="Espada ativa"/>}
+                {!p.online&&<WifiOff className="size-3 text-white/50"/>}
               </div>
             </div>
           );
