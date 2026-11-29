@@ -17,7 +17,9 @@ import { Button } from "@/components/ui/button";
 import { api, type GameState, type RuleSettings } from "@/lib/uno/api";
 import type {CardSettings} from "@/lib/uno/cardSettings";
 import { errorMessage, toGameError } from "@/lib/uno/errors";
-import { sfx } from "@/lib/uno/sound";
+import { sfx,playUnoVoice } from "@/lib/uno/sound";
+import {PlayerAvatar} from "@/components/uno/PlayerAvatar";
+import {Logo} from "@/components/uno/Logo";
 import { useRoom } from "@/lib/uno/useRoom";
 import {offlineStorageError} from "@/lib/uno/offlineRuntime";
 
@@ -106,7 +108,8 @@ function RoomPage() {
     const next=events.filter(e=>e.id>(lastEffectId.current??0));
     if(events.length)lastEffectId.current=events.at(-1)?.id??0;
     for(const event of next){
-      if(event.type==="roach"||event.type==="reverse"||event.type==="color_wave")continue; // No extra reverse or color-choice announcement sound.
+      if(event.type==="roach"||event.type==="reverse"||event.type==="color_wave")continue;
+      if(event.type==="uno"){playUnoVoice();continue;} // confirmed UNO: recorded voice
       sfx(event.type==="double"?"draw4":event.type==="vortex"?"wild":event.type==="beer"||event.type==="beer_forced"||event.type==="lock"||event.type==="sword_armed"||event.type==="roach_end"?"play":event.type==="sword_boost"?"draw4":event.type);
     }
   },[state?.game?.effects,state?.game?.round]);
@@ -178,9 +181,12 @@ function RoomPage() {
   const g = state.game;
   const playing = state.room.status === "playing" && g?.status === "playing";
   const visibleEffects=playing?(g?.effects||[]).filter(e=>
-    !["shield_defense","roach","reverse","color_wave","shield_armed","roach_end","sword_armed","sword_boost","double"].includes(e.type) &&
+    !["shield_defense","roach","reverse","color_wave","shield_armed","roach_end","sword_armed","sword_boost","double","uno","skip"].includes(e.type) &&
     !dismissedEffects.has(effectId(g?.round??0,e.id)) &&
     effectsClock>=e.show_at&&effectsClock<e.show_at+5000).slice(-3):[];
+  const unoEffects=playing?(g?.effects||[]).filter(e=>e.type==="uno"&&
+    !dismissedEffects.has(effectId(g?.round??0,e.id))&&
+    effectsClock>=e.show_at&&effectsClock<e.show_at+3200).slice(-1):[];
   const doubleEffects=playing?(g?.effects||[]).filter(e=>e.type==="double"&&
     !dismissedEffects.has(effectId(g?.round??0,e.id)) &&
     effectsClock>=e.show_at&&effectsClock<e.show_at+3000).slice(-1):[];
@@ -251,6 +257,23 @@ function RoomPage() {
         </p>
       )}
 
+      {unoEffects.map(e=>(
+        <div key={effectId(g?.round??0,e.id)} role="status" aria-live="assertive" className="pointer-events-none fixed inset-0 z-[78] flex items-center justify-center px-4">
+          <div className="uno-voice-banner relative flex max-w-[92vw] items-center gap-3 rounded-3xl border-2 border-amber-400/70 bg-navy/95 p-4 shadow-[0_0_60px_#fbbf2488]">
+            <div className="rounded-full border-[4px] border-amber-400 p-1 shadow-[0_0_20px_#f59e0b]">
+              <PlayerAvatar id={e.by} name={e.name} size="lg"/>
+            </div>
+            <div className="min-w-0">
+              <p className="mb-1 max-w-[13rem] truncate text-sm font-black text-amber-200">{e.name}</p>
+              <div className="relative flex min-h-16 items-center justify-center rounded-3xl border-[3px] border-amber-200 bg-white px-4 py-2 shadow-xl">
+                <Logo size="sm" className="!h-12 !w-28"/>
+                <span className="absolute -bottom-2 left-3 size-4 rotate-45 border-b-[3px] border-r-[3px] border-amber-200 bg-white"/>
+              </div>
+              <p className="mt-3 text-center font-display text-xl font-black text-amber-300">UNO!</p>
+            </div>
+          </div>
+        </div>
+      ))}
       {doubleEffects.map(e=>(
         <div key={effectId(g?.round??0,e.id)} role="status" aria-live="assertive"
           className="pointer-events-none fixed inset-0 z-[76] flex items-center justify-center px-4">
