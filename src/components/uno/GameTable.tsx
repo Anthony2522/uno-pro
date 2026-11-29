@@ -275,7 +275,7 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
   }
 
   return (
-    <main className={cn("uno-game mx-auto flex w-full max-w-5xl min-h-0 flex-1 flex-col overflow-hidden px-2 sm:px-6",roundEnding&&"pointer-events-none")}>
+    <main data-current-color={game.current_color} className={cn("uno-game mx-auto flex w-full max-w-5xl min-h-0 flex-1 flex-col overflow-hidden px-2 sm:px-6",roundEnding&&"pointer-events-none")}>
       {state.room.sandbox&&<div className="relative z-30 mb-2 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-violet-400/45 bg-violet-500/15 px-3 py-2 text-xs">
         <p className="font-bold text-violet-100">SANDBOX · Você controla {byId.get(me)?.nickname??"Jogador"}.
           <span className="ml-1 font-normal">Toque no status do outro jogador para trocar de mão.</span>
@@ -303,8 +303,8 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
                 {turn&&<div className="uno-turn-ring absolute -inset-1.5 rounded-full"
                   style={{background:`conic-gradient(#22d3ee ${visualTurnProgress}%, rgba(255,255,255,.12) ${visualTurnProgress}%)`}}/>}
                 <PlayerAvatar id={p.id} name={p.nickname} size="sm" online={p.online} className="relative z-10"/>
-                {blocked&&<div className="uno-seat-blocked pointer-events-none absolute -inset-1 z-20 grid place-items-center rounded-full bg-red-600/90">
-                  <Ban aria-label="Jogador bloqueado" className="size-7 text-white"/>
+                {blocked&&<div className="uno-seat-blocked pointer-events-none absolute -inset-1 z-20 grid place-items-center rounded-full">
+                  <Ban aria-label="Jogador bloqueado" className="size-7"/>
                 </div>}
               </div>
               <p className="uno-seat-name mt-1 w-full truncate px-1 text-center text-[11px] font-black leading-tight" title={p.nickname}>{p.nickname}</p>
@@ -406,7 +406,7 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
           </div>
         )}
         {activeSkips.length>0&&<div className="uno-central-skip pointer-events-none absolute inset-0 z-30 flex items-center justify-center" aria-hidden>
-          <Ban className="size-24 animate-pop text-red-500 drop-shadow-[0_0_22px_#ef4444]"/>
+          <Ban className="uno-central-skip-icon size-24 animate-pop"/>
         </div>}
         {(showAutoNotice||autoDrawNotice)&&<div role="alert" className="uno-auto-callout pointer-events-none absolute inset-x-2 top-1/2 z-40 flex -translate-y-1/2 justify-center">
           <div className="flex max-w-[92vw] items-center gap-3 rounded-3xl border-2 border-amber-300/70 bg-navy/95 px-5 py-5 shadow-[0_0_45px_#f59e0b77]">
@@ -418,7 +418,7 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
           </div>
         </div>}
         <div className="uno-stack relative z-10 flex items-center gap-4 sm:gap-8">
-          {pending>0&&<div className="uno-debt-badge pointer-events-none absolute -top-11 left-1/2 z-20 -translate-x-1/2 rounded-2xl border-2 border-amber-300/70 bg-red-600/95 px-4 py-1 font-display text-3xl font-black tabular-nums text-white shadow-[0_0_28px_#fb923c66]" aria-label={`${pending} cartas de come acumuladas`}>+{pending}</div>}
+          {pending>0&&<div className="uno-debt-badge pointer-events-none absolute -top-11 left-1/2 z-20 -translate-x-1/2 rounded-2xl border-2 px-4 py-1 font-display text-3xl font-black tabular-nums text-white" aria-label={`${pending} cartas de come acumuladas`}>+{pending}</div>}
           <button
             type="button"
             onClick={actions.draw}
@@ -435,13 +435,13 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
           </button>
 
           <div data-discard-pile className={cn("relative rounded-[14%] ring-4 ring-offset-4 ring-offset-navy transition-all", RING[game.current_color])}>
-            <div key={game.direction} className={cn("uno-direction-orbit pointer-events-none absolute -inset-9 z-0",game.direction===1?"uno-direction-cw":"uno-direction-ccw")}
+            <div key={`${game.direction}-${game.current_color}`} className={cn("uno-direction-orbit pointer-events-none absolute -inset-9 z-0",game.direction===1?"uno-direction-cw":"uno-direction-ccw")}
                role="img" aria-label={game.direction===1?"Sentido horário":"Sentido anti-horário"}>
                <svg viewBox="0 0 160 160" className="h-full w-full" aria-hidden="true">
-                 <path d="M45 22 A65 65 0 0 1 137 68" fill="none" stroke="#22d3ee" strokeWidth="8" strokeLinecap="round"/>
-                 <path d="M119 57 L139 77 L147 49 Z" fill="#4ade80"/>
-                 <path d="M115 138 A65 65 0 0 1 23 92" fill="none" stroke="#4ade80" strokeWidth="8" strokeLinecap="round"/>
-                 <path d="M41 103 L21 83 L13 111 Z" fill="#22d3ee"/>
+                 <path d="M45 22 A65 65 0 0 1 137 68" fill="none" stroke="var(--uno-fx-main)" strokeWidth="8" strokeLinecap="round"/>
+                 <path d="M119 57 L139 77 L147 49 Z" fill="var(--uno-fx-soft)"/>
+                 <path d="M115 138 A65 65 0 0 1 23 92" fill="none" stroke="var(--uno-fx-main)" strokeWidth="8" strokeLinecap="round"/>
+                 <path d="M41 103 L21 83 L13 111 Z" fill="var(--uno-fx-soft)"/>
                </svg>
              </div>
              <UnoCard key={game.seq + game.top_card} card={game.top_card} mirrorAs={game.top_card==="Q"?(game.mirror_played_as||game.last_wild):undefined} size="lg" className="uno-center-card" rotate={((game.seq * 37) % 14) - 7} />
