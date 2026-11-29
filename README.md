@@ -29,7 +29,7 @@ Nas configurações avançadas, a **quantidade de cartas iniciais** é a primeir
 
 ## Regras recentes
 
-- Turno de **50 segundos**; nas batalhas de compra, quem tem defesa válida pode usar os 50 segundos, quem não tem compra automaticamente após um sorteio de **4 a 7 segundos**. Bots com resposta válida agem em aproximadamente **2 segundos**.
+- Turno normal de **20 segundos**, com indicador circular de tempo no avatar ativo; na batalha de comes, quem tem defesa válida dispõe de até **20 segundos**, quem não tem come automaticamente após um sorteio de **4 a 7 segundos**. Bots com revide agem em aproximadamente **2 segundos**.
 - 8 cartas iniciais, configuráveis de 2 a 30.
 - Coringa Detetive: revela privadamente as cartas do adversário selecionado por 10 segundos.
 - +2 Volta: inverte a direção e acumula duas compras; com dois jogadores, funciona como um +2 comum.
@@ -49,13 +49,22 @@ Nas configurações avançadas, a **quantidade de cartas iniciais** é a primeir
 - **Manual:** na tela inicial, permanece completo. Dentro de uma sala (antes, durante e após a rodada), apresenta somente as regras opcionais ativadas e as cartas habilitadas nas configurações da sala; explica compras conforme a opção de rebater dívidas. Atualiza automaticamente quando o anfitrião altera essas opções.
 - Desconexão não força o avanço imediato: enquanto o participante está offline, há até trinta segundos de tolerância, limitada também pelo relógio normal de cinquenta segundos. Reconectar não reinicia o tempo gasto. **Sair voluntariamente da sala** remove imediatamente o jogador da partida e libera sua vaga.
 
+## Mesa visual para celular (vertical)
+- Os adversários aparecem em uma **grade compacta e responsiva**, sempre visíveis na mesa, sem rolagem lateral; o jogador da vez recebe um anel de tempo em volta do avatar, inclusive quando é você.
+- O centro mostra o **total acumulado de cartas de come** (+2, +6, +12, ...). Bloqueios acendem um sinal grande no centro e sinais menores sobre os alvos. Inversão de direção aparece como setas giratórias, sem aviso escrito.
+- O botão da **Regra do 9** fica grande, vermelho e isolado acima da mão para reduzir toques involuntários em “Terminar vez”. Avisos de compra automática ou de vez passada tornam-se grandes e fáceis de perceber.
+- O botão de **engrenagem** à esquerda da barra da mão permite alternar a ordenação (número/sequência, por padrão; ou cor) e o formato (padrão atual, por padrão; ou leque). A escolha fica salva neste navegador.
+- O **corte** só pode acontecer três segundos após uma nova carta aparecer no descarte. Uma tentativa inválida fora da vez inicia **quatro segundos** de espera antes da próxima tentativa. Essas restrições também são conferidas pelo servidor.
+- Quando alguém grita **UNO** corretamente, todos veem seu avatar em um balão de fala com a logo e ouvem a gravação enviada para o jogo, respeitando a opção de silenciar. Navegadores que bloqueiam reprodução de áudio automática podem exigir interação prévia.
+- O texto do manual foi reduzido e prioriza **“carta de come”** em vez de detalhes internos do jogo.
+
 ## Configurações antes da partida e efeitos por sequência
 
 O anfitrião pode abrir **Configurações avançadas** também na sala de espera, inclusive após uma partida terminar, e alterar a quantidade inicial de cartas (2–30) ou as cinco regras opcionais. Configurações são somente leitura durante partidas em andamento. Os diálogos oferecem rolagem vertical no celular.
 
 O **Desuno** só pode ser acionado por participantes ainda ativos: vencedores e observadores não podem denunciar. A partida termina automaticamente quando somente bots continuam na disputa; se um humano foi o primeiro colocado, ele permanece em primeiro e um bot com menos cartas ocupa o segundo lugar para encerrar a classificação.
 
-Os avisos temporários de habilidades (como Bloqueio e Bomba) são agregados e reproduzidos **uma vez ao terminar a jogada**. **Volta, +2 Volta e mudança de cor não exibem notificações temporárias**; a mesa mantém visíveis os indicadores fixos de sentido (horário ou anti-horário) e cor atual. Se a última carta completar as colocações exigidas, nenhuma habilidade dessa carta é executada e sua imagem permanece na mesa por cinco segundos. As animações individuais das cartas viajando ao descarte continuam acontecendo ao jogá-las.
+Os avisos temporários de habilidades (como Bloqueio e Bomba) são agregados e reproduzidos **uma vez ao terminar a jogada**. **Volta, +2 Volta e mudança de cor não exibem notificações temporárias**; o sentido aparece como **setas animadas em torno do descarte** e a cor permanece no contorno luminoso, sem rótulos textuais. Se a última carta completar as colocações exigidas, nenhuma habilidade dessa carta é executada e sua imagem permanece na mesa por cinco segundos. As animações individuais das cartas viajando ao descarte continuam acontecendo ao jogá-las.
 
 ## Inteligência difícil (nova política)
 
