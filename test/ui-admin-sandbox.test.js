@@ -258,12 +258,19 @@ test("regra do 9 fica em camada independente acima dos avatares e da mesa",()=>{
   assert.match(styles,/\.uno-photo-game \.uno-direction-orbit\{[^}]*z-index:30/);
  });
 
-test("active turn flame has light-blue shaped tongues and stays behind avatar and hand",()=>{
+test("opponent turn flame is light blue; local turn hides profile and restores background-only fire",()=>{
   const board=read("src/components/uno/GameTable.tsx");
   const css=read("src/styles.css");
   const flame=read("public/turn-flame.svg");
   assert.match(board,/turn&&<div className="uno-avatar-fire"/);
-  assert.match(board,/myTurn&&<div className="uno-avatar-fire"/);
+  assert.doesNotMatch(board,/myTurn&&<div className="uno-avatar-fire"/);
+  assert.match(board,/myTurn&&"uno-local-seat-hidden"/);
+  assert.match(board,/myTurn&&<div className="uno-local-flames"/);
+  assert.match(css,/uno-local-seat-hidden\{visibility:hidden;pointer-events:none/);
+  assert.match(css,/uno-local-flames\{[^}]*z-index:0;pointer-events:none/);
+  assert.match(css,/uno-local-flames i\{[^}]*radial-gradient/);
+  assert.match(css,/uno-photo-arena\{z-index:1/);
+  assert.match(css,/\.uno-hand > :not\(\.uno-local-flames\)\{position:relative;z-index:20/);
   assert.match(css,/uno-avatar-fire\{[^}]*z-index:-1/);
   assert.match(css,/uno-seat-active \.uno-seat-avatar\{scale:1\.6/);
   assert.match(css,/uno-blue-fire/);

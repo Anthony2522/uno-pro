@@ -338,10 +338,8 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
           );
         })}
         {!isSpectator&&<div data-player-seat={me} style={{left:"50%",top:"90%"}} aria-current={myTurn?"true":undefined}
-          className={cn("uno-seat uno-local-seat",myTurn&&"uno-seat-active")}>
+          className={cn("uno-seat uno-local-seat",myTurn&&"uno-local-seat-hidden")} aria-hidden={myTurn?true:undefined}>
           <div className="uno-seat-avatar relative">
-            {myTurn&&<div className="uno-avatar-fire" aria-hidden="true">{Array.from({length:7},(_,i)=><i key={i} style={{"--flame-i":i,"--flame-delay":`${-(i*.23)}s`,"--flame-height":`${70+(i*19)%39}%`} as CSSProperties}/>)}</div>}
-            {myTurn&&<div className="uno-turn-ring absolute -inset-1.5 rounded-full" style={{background:`conic-gradient(#71ddff ${visualTurnProgress}%,#ffffff20 ${visualTurnProgress}%)`}}/>}
             <PlayerAvatar id={me} name={byId.get(me)?.nickname??"Você"} size="sm" className="relative z-10"/>
           </div>
           <p className="uno-seat-name w-full truncate text-center font-black" title={byId.get(me)?.nickname}>{byId.get(me)?.nickname??"Você"}</p>

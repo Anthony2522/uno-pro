@@ -729,6 +729,8 @@
 .uno-photo-game .uno-seat-ring [data-seat-cards] span{font-size:10px;}
 .uno-photo-game .uno-hand{background:linear-gradient(transparent,#101035b8 26%,#101035ea);border-color:transparent;backdrop-filter:none;}
 .uno-photo-game .uno-local-seat{z-index:5;}
+/* Keep the seat geometry for card and penalty flights, without showing the local profile during its own turn. */
+.uno-photo-game .uno-local-seat.uno-local-seat-hidden{visibility:hidden;pointer-events:none;}
 .uno-photo-game .uno-deal-flights{position:absolute;inset:0;z-index:12;pointer-events:none;}
 .uno-photo-game .uno-deal-card{position:absolute;filter:drop-shadow(0 2px 6px #22d3ee88);will-change:transform;}
 .uno-photo-game .uno-deal-card>div,.uno-photo-game .uno-deal-card>svg{width:clamp(21px,7vw,42px)!important;}
@@ -755,9 +757,12 @@
 .uno-avatar-fire i:nth-child(2n){animation-duration:.87s;scale:-1 1;}
 .uno-avatar-fire i:nth-child(3n){animation-duration:1.43s;}
 .uno-photo-game .uno-turn-ring{filter:drop-shadow(0 0 6px #71ddff);}
-.uno-photo-game .uno-hand{position:relative;isolation:isolate;}
-.uno-local-flames{position:absolute;z-index:-1;pointer-events:none;inset:-12px 0 0;overflow:visible;background:radial-gradient(ellipse at center top,#7edbff88,transparent 68%);}
-.uno-local-flames i{position:absolute;left:calc(var(--flame-i) * 8.3%);top:0;width:13%;height:var(--flame-height);background:url('/turn-flame.svg') center bottom/100% 100% no-repeat;filter:drop-shadow(0 0 5px #71dcffb3);transform-origin:50% 100%;animation:uno-hand-fire 1.6s ease-in-out var(--flame-delay) infinite alternate;}
+/* Flame shares the root stacking context: behind the arena, discard, avatars and all hand controls. */
+.uno-photo-game .uno-photo-arena{z-index:1;}
+.uno-photo-game .uno-hand{position:relative;isolation:auto;z-index:auto;}
+.uno-photo-game .uno-hand > :not(.uno-local-flames){position:relative;z-index:20;}
+.uno-local-flames{position:absolute;z-index:0;pointer-events:none;inset:-12px 0 0;overflow:visible;background:radial-gradient(ellipse at center top,#67d8ff99,transparent 68%);}
+.uno-local-flames i{position:absolute;left:calc(var(--flame-i) * 8.3%);top:0;width:13%;height:var(--flame-height);border-radius:60% 40% 60% 25%;background:radial-gradient(ellipse at 50% 90%,#d7f8ff 0%,#74d9ff 27%,#28b9ee88 60%,transparent 79%);filter:blur(4px);transform-origin:50% 100%;animation:uno-hand-fire 1.6s ease-in-out var(--flame-delay) infinite alternate;}
 @keyframes uno-blue-fire{0%{transform:scale(.85,.78) skewX(-11deg);opacity:.76}45%{transform:scale(1.04,1.12) skewX(9deg);opacity:1}100%{transform:scale(.92,1.28) skewX(-5deg);opacity:.85}}
 @keyframes uno-hand-fire{0%{transform:translateY(-40%) scale(.8,.8) skewX(-12deg);opacity:.55}50%{transform:translateY(-69%) scale(1.1,1.35) skewX(12deg);opacity:.95}100%{transform:translateY(-52%) scale(.9,1.06) skewX(-4deg);opacity:.75}}
 .uno-photo-game .uno-hand-fan-mode{height:min(34dvh,calc(var(--uno-hand-col)*1.8 + 84px));}
