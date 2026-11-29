@@ -199,3 +199,27 @@ test("tela vertical: até 20 adversários sem barra horizontal, leque sem cartas
   assert.match(board,/clamp\(calc\(var\(--uno-hand-col\) \/ 2\)/);
   assert.match(styles,/overflow:hidden;padding:2px 0 4px/);
 });
+
+// All three table indicators must use the same current-color palette on every frame.
+test("setas, bloqueio e dívida seguem cor atual vermelha, amarela, verde ou azul",()=>{
+  const board=read("src/components/uno/GameTable.tsx");
+  const styles=read("src/styles.css");
+  assert.match(board,/data-current-color=\{game\.current_color\}/);
+  for(const color of ["r","y","g","b"]){
+    assert.ok(styles.includes(`.uno-game[data-current-color="${color}"]`),color);
+  }
+  for(const token of ["--uno-fx-main","--uno-fx-soft","--uno-fx-dark","--uno-fx-shadow"]){
+    assert.equal((styles.match(new RegExp(token+":","g"))??[]).length,5,token);
+  }
+  assert.match(board,/key=\{\`\$\{game\.direction\}-\$\{game\.current_color\}\`\}/);
+  assert.match(board,/stroke="var\(--uno-fx-main\)"/);
+  assert.match(board,/fill="var\(--uno-fx-soft\)"/);
+  assert.match(styles,/\.uno-direction-orbit\{[\s\S]*?var\(--uno-fx-shadow\)/);
+  assert.match(board,/className="uno-central-skip-icon/);
+  assert.match(styles,/\.uno-central-skip-icon\{[\s\S]*?color:var\(--uno-fx-main\)/);
+  assert.match(board,/className="uno-seat-blocked/);
+  assert.match(styles,/\.uno-seat-blocked\{[\s\S]*?border:2px solid var\(--uno-fx-main\)/);
+  assert.match(board,/className="uno-debt-badge/);
+  assert.match(styles,/\.uno-debt-badge\{[\s\S]*?background:linear-gradient\(135deg,var\(--uno-fx-dark\),var\(--uno-fx-main\)\)/);
+  assert.doesNotMatch(board,/uno-debt-badge[^\n]*bg-red-600/);
+});
