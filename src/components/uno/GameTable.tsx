@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { createPortal } from "react-dom";
 import { BookOpen, Eye, Hand, Loader2, Megaphone, RotateCcw, RotateCw, Shield, ShieldAlert, SkipForward, WifiOff, Sword, LockKeyhole, Bot, Settings2, Ban, AlertTriangle, ArrowLeftRight } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -376,7 +377,8 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
         {game.vortex_pending && <div role="status" aria-live="polite" className="relative z-20 rounded-xl border border-cyan/40 bg-navy/90 px-3 py-1.5 text-xs font-bold text-cyan">
           Vórtice: {game.vortex_pending.total-game.vortex_pending.remaining}/{game.vortex_pending.total} cartas puxadas
         </div>}
-        {nine&&(
+        {nine&&typeof document!=="undefined"&&createPortal(
+          <div className="uno-nine-overlay">
           <div className="uno-nine-panel w-[min(92vw,22rem)] rounded-3xl border-2 border-red-400/80 bg-red-950/95 p-3 text-center shadow-[0_0_50px_#ff383870]" role="alert">
             <p className="font-display text-base font-black text-white">{language==="en"?"9 CHALLENGE":"REGRA DO 9"}</p>
             {nineReady?
@@ -385,6 +387,7 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
               :<p className="py-5 font-display text-lg font-black text-white">{nine.source===me?"VOCÊ ESTÁ SALVO!":"AGUARDANDO OS OUTROS"}</p>}
             <p className="mt-2 text-xs font-bold text-red-100">{language==="en"?"Last player draws cards":"ÚLTIMO A APERTAR COME CARTAS"}</p>
           </div>
+          </div>,document.body
         )}
         {myTurn && !forcedByBeer && !!pending && played.length===0 && !nine && (
           <div role="alert" className="uno-debt-panel relative z-20 max-w-md rounded-2xl border border-warning/40 bg-navy/95 p-4 text-center shadow-glow">

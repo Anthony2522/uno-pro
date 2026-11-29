@@ -223,3 +223,12 @@ test("setas, bloqueio e dívida seguem cor atual vermelha, amarela, verde ou azu
   assert.match(styles,/\.uno-debt-badge\{[\s\S]*?background:linear-gradient\(135deg,var\(--uno-fx-dark\),var\(--uno-fx-main\)\)/);
   assert.doesNotMatch(board,/uno-debt-badge[^\n]*bg-red-600/);
 });
+
+
+test("regra do 9 fica em camada independente acima dos avatares e da mesa",()=>{
+  const board=read("src/components/uno/GameTable.tsx");
+  const styles=read("src/styles.css");
+  assert.match(board,/createPortal\(\s*<div className="uno-nine-overlay">[\s\S]*?uno-nine-press[\s\S]*?,document\.body/);
+  assert.match(styles,/\.uno-nine-overlay\{[\s\S]*?position:fixed;inset:0;z-index:10000;display:grid;place-items:center;/);
+  assert.match(styles,/\.uno-nine-overlay\{[^}]*pointer-events:auto/);
+});
