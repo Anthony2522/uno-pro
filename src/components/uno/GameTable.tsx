@@ -188,7 +188,7 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
     return isPlayable(c,game.top_card,game.current_color);
   })||(hasNegation&&!!(lockedColor||game.powerless_remaining?.includes(me)));
   const showNormalDraw=canDrawNormal&&!hasPlayableNormal;
-  const showPass=myTurn&&!nine&&!forcedByBeer&&(!pending||played.length>0)&&(game.has_drawn||played.length>0)&&!game.detective_pending_color&&!game.wild_color_pending_player&&!game.vortex_pending;
+  const canEndTurn=myTurn&&!nine&&!forcedByBeer&&(!pending||played.length>0)&&(game.has_drawn||played.length>0)&&!game.detective_pending_color&&!game.wild_color_pending_player&&!game.vortex_pending;
   const myCount = hand.length;
   // Row-major arrangement: first row is in sorted order, second row continues it.
   // Prefer one complete row; use two only if all cards cannot fit without shrinking.
@@ -427,6 +427,8 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
         </div>}
         <div className="uno-stack relative z-10 flex items-center gap-4 sm:gap-8">
           {pending>0&&<div key={pending} data-draw-total className="uno-debt-badge pointer-events-none absolute -top-11 left-1/2 z-20 -translate-x-1/2 rounded-2xl border-2 px-4 py-1 font-display text-3xl font-black tabular-nums text-white" aria-label={`${pending} cartas de come acumuladas`}>+{pending}</div>}
+          <div className="uno-purchase-pile relative">
+          {showNormalDraw&&<Button variant="hero" className="uno-buy-shortcut h-8 rounded-xl px-3 text-xs" onClick={actions.draw} disabled={busy}>{language==="en"?"Draw":"Comprar"}</Button>}
           <button
             type="button"
             onClick={actions.draw}
@@ -441,6 +443,7 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
             <CardBack size="lg" className="uno-center-card absolute left-0.5 top-0.5 opacity-80" />
             <CardBack size="lg" className={cn("uno-center-card relative", myTurn && !game.has_drawn && "shadow-glow")} />
           </button>
+          </div>
 
           <div data-discard-pile className={cn("uno-discard-frame relative rounded-[14%] ring-4 ring-offset-0 uno-discard-outline transition-all", RING[game.current_color])}>
             {game.turn_order.length>2&&<div key={`${game.direction}-${game.current_color}`} className={cn("uno-direction-orbit pointer-events-none absolute z-0",game.direction===1?"uno-direction-cw":"uno-direction-ccw")}
@@ -463,12 +466,12 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
             )}
           </div>
 
-        {/* Only action buttons appear below the piles; never display the action feed. */}
-        {(showNormalDraw||showPass)&&<div className="uno-turn-controls uno-under-piles">
+        {/* Reserve this area solely for the end-turn button. No action text or draw shortcut here. */}
+        {myTurn&&<div className="uno-turn-controls uno-under-piles">
           <Button variant="hero" className="h-9 shrink-0 rounded-xl px-3 text-xs sm:h-11 sm:px-4 sm:text-sm"
-            onClick={showNormalDraw?actions.draw:actions.end} disabled={busy}>
-            {busy?<Loader2 className="size-4 animate-spin"/>:showNormalDraw?<Hand className="size-4"/>:<SkipForward className="size-4"/>}
-            {showNormalDraw?(language==="en"?"Draw":"Comprar"):(language==="en"?"Pass turn":"Passar a vez")}
+            onClick={actions.end} disabled={busy||!canEndTurn}>
+            {busy?<Loader2 className="size-4 animate-spin"/>:<SkipForward className="size-4"/>}
+            {language==="en"?"End turn":"Acabar a vez"}
           </Button>
         </div>}
         </div>
