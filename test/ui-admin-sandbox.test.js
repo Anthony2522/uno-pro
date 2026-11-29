@@ -83,7 +83,8 @@ test("direção animada no descarte e avisos de cor/volta ocultos",()=>{
   assert.match(board,/uno-direction-ccw/);
   assert.match(board,/visualTurnProgress/);
   assert.match(board,/game\.direction===1/);
-  assert.match(route,/\["shield_defense","roach","reverse","color_wave","shield_armed","roach_end","sword_armed","sword_boost","double","uno","skip"\]\.includes\(e\.type\)/);
+  const hiddenNoticeTypes=route.match(/!\[([^\]]+)\]\.includes\(e\.type\)/g)||[];
+  assert.ok(hiddenNoticeTypes.some(filter=>["shield_defense","roach","reverse","color_wave","shield_armed","roach_end","sword_armed","sword_boost","double","uno","skip"].every(kind=>filter.includes('"'+kind+'"'))));
   assert.match(route,/event\.type==="reverse"\|\|event\.type==="color_wave"/);
   assert.doesNotMatch(route,/Nova cor escolhida/);
   assert.doesNotMatch(route,/Repeat2/);
@@ -121,14 +122,15 @@ test("resposta de compra respeita filtro privado do servidor e avisa a cor do Ca
   assert.match(dict,/Você não tem como revidar/);
 });
 
-test("avisos 6, 8, 12 e 13 não aparecem abaixo dos adversários; denúncia indica autor e alvo",()=>{
+test("avisos 6, 8, 12 e 13 ocultos; denúncia mantém alvo da animação de penalidade",()=>{
   const route=read("src/routes/sala.$code.tsx");
   const engine=read("server/pro.js");
   const hidden=["shield_armed","roach_end","sword_armed","sword_boost"];
-  assert.match(route,/\["shield_defense","roach","reverse","color_wave","shield_armed","roach_end","sword_armed","sword_boost","double","uno","skip"\]\.includes\(e\.type\)/);
-  assert.match(route,/e\.type==="catch"\?language==="en"\?/);
-  assert.match(route,/\$\{e\.name\} denunciou \$\{e\.target_name\?\?"um jogador"\}/);
-  assert.match(route,/\$\{e\.name\} reported \$\{e\.target_name\?\?"a player"\}/);
+  const hiddenNoticeTypes=route.match(/!\[([^\]]+)\]\.includes\(e\.type\)/g)||[];
+  assert.ok(hiddenNoticeTypes.some(filter=>["shield_defense","roach","reverse","color_wave","shield_armed","roach_end","sword_armed","sword_boost","double","uno","skip"].every(kind=>filter.includes('"'+kind+'"'))));
+  assert.match(route,/const penaltyEffects=.*e\.type==="catch"/);
+  assert.match(route,/<PenaltyFlight[^\n]*target=\{e\.target!\} amount=\{e\.n!\}/);
+  assert.match(engine,/effect\(r,"catch",actor,null,null,\{target:id,target_name:name\(id\),n:2\}\)/);
   assert.doesNotMatch(route,/denunciado!/);
   // Hiding a banner must not disable card mechanics or the special animations.
   for(const kind of hidden)assert.ok(engine.includes('effect(r,"'+kind+'"'),kind);
@@ -151,7 +153,8 @@ test("carta Dobro aparece na arte, nas configurações, manual e Sandbox",()=>{
   assert.match(card,/>×2</);
   assert.match(board,/e==="WD"/);
   assert.match(route,/e\.type==="double"\?3000:e\.type==="shield_defense"\?3300:5000/);
-  assert.match(route,/e\.name\} dobrou e passou para o próximo/);
+  assert.match(route,/!"?\[[^\n]*"double"[^\n]*\]\.includes\(e\.type\)/);
+  assert.match(read("server/pro.js"),/effect\(r,"double",actor,"WD"/);
   assert.match(manual,/key:"WD",group:"wild"/);
   assert.match(sandbox,/\["WD","Dobro"\]/);
 });
@@ -163,7 +166,7 @@ test("clicar na tela dispensa avisos temporários, sem remover os efeitos do ser
   assert.match(page,/setDismissedEffects\(prev=>new Set\(\[\.\.\.prev,\.\.\.dismissableIds\]\)\)/);
   assert.match(page,/toast\.dismiss\(\)/);
   assert.match(page,/!dismissedEffects\.has\(effectId/);
-  assert.match(engine,/durationMs=kind==="double"\?3000:5000/);
+  assert.match(engine,/durationMs=\[[^\n]*"double"[^\n]*\]\.includes\(kind\)\?0:5000/);
 });
 
 test("reforma da mesa mantém todos os adversários, controles de mão e áudio UNO",()=>{
@@ -252,3 +255,16 @@ test("regra do 9 fica em camada independente acima dos avatares e da mesa",()=>{
   assert.match(styles,/\.uno-discard-frame\{[^}]*background:#000/);
   assert.doesNotMatch(styles,/uno-direction-spin/);
  });
+
+test("active turn flame has dark-blue shaped tongues and stays behind avatar and hand",()=>{
+  const board=read("src/components/uno/GameTable.tsx");
+  const css=read("src/styles.css");
+  const flame=read("public/turn-flame.svg");
+  assert.match(board,/turn&&<div className="uno-avatar-fire"/);
+  assert.match(board,/myTurn&&<div className="uno-avatar-fire"/);
+  assert.match(css,/uno-avatar-fire\{[^}]*z-index:-1/);
+  assert.match(css,/uno-seat-active \.uno-seat-avatar\{scale:1\.6/);
+  assert.match(css,/uno-blue-fire/);
+  assert.match(flame,/linearGradient/);
+  assert.match(flame,/#10249c/);
+});

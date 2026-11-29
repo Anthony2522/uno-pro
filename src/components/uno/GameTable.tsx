@@ -318,8 +318,9 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
                 turn&&"uno-seat-active",
                 !p.online&&"opacity-60")} aria-current={turn?"true":undefined}>
               <div className="uno-seat-avatar relative">
+                {turn&&<div className="uno-avatar-fire" aria-hidden="true">{Array.from({length:7},(_,i)=><i key={i} style={{"--flame-i":i,"--flame-delay":`${-(i*.23)}s`,"--flame-height":`${70+(i*19)%39}%`} as CSSProperties}/>)}</div>}
                 {turn&&<div className="uno-turn-ring absolute -inset-1.5 rounded-full"
-                  style={{background:`conic-gradient(#d8a6ff ${visualTurnProgress}%, rgba(255,255,255,.12) ${visualTurnProgress}%)`}}/>}
+                  style={{background:`conic-gradient(#2854e6 ${visualTurnProgress}%, rgba(255,255,255,.12) ${visualTurnProgress}%)`}}/>}
                 <PlayerAvatar id={p.id} name={p.nickname} size="sm" online={p.online} className="relative z-10"/>
                 {blocked&&<div className="uno-seat-blocked pointer-events-none absolute -inset-1 z-20 grid place-items-center rounded-full">
                   <Ban aria-label="Jogador bloqueado" className="size-7"/>
@@ -339,7 +340,8 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
         {!isSpectator&&<div data-player-seat={me} style={{left:"50%",top:"90%"}} aria-current={myTurn?"true":undefined}
           className={cn("uno-seat uno-local-seat",myTurn&&"uno-seat-active")}>
           <div className="uno-seat-avatar relative">
-            {myTurn&&<div className="uno-turn-ring absolute -inset-1.5 rounded-full" style={{background:`conic-gradient(#d8a6ff ${visualTurnProgress}%,#ffffff20 ${visualTurnProgress}%)`}}/>}
+            {myTurn&&<div className="uno-avatar-fire" aria-hidden="true">{Array.from({length:7},(_,i)=><i key={i} style={{"--flame-i":i,"--flame-delay":`${-(i*.23)}s`,"--flame-height":`${70+(i*19)%39}%`} as CSSProperties}/>)}</div>}
+            {myTurn&&<div className="uno-turn-ring absolute -inset-1.5 rounded-full" style={{background:`conic-gradient(#2854e6 ${visualTurnProgress}%,#ffffff20 ${visualTurnProgress}%)`}}/>}
             <PlayerAvatar id={me} name={byId.get(me)?.nickname??"Você"} size="sm" className="relative z-10"/>
           </div>
           <p className="uno-seat-name w-full truncate text-center font-black" title={byId.get(me)?.nickname}>{byId.get(me)?.nickname??"Você"}</p>

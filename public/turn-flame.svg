@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 170" preserveAspectRatio="none">
+<defs>
+ <linearGradient id="outer" x1="0" y1="1" x2=".1" y2="0" gradientUnits="objectBoundingBox"><stop stop-color="#142bb8" stop-opacity=".12"/><stop offset=".28" stop-color="#244dea"/><stop offset=".58" stop-color="#10249c"/><stop offset=".87" stop-color="#111866"/><stop offset="1" stop-color="#0c164c" stop-opacity=".15"/></linearGradient>
+ <linearGradient id="inner" x1="0" y1="1" x2=".25" y2="0"><stop stop-color="#5491ff" stop-opacity=".1"/><stop offset=".24" stop-color="#3971ff"/><stop offset=".67" stop-color="#1c45e5"/><stop offset="1" stop-color="#101b85" stop-opacity=".2"/></linearGradient>
+ <linearGradient id="core" x1="0" y1="1" x2="0" y2="0"><stop stop-color="#9bbcff" stop-opacity=".1"/><stop offset=".35" stop-color="#649bff"/><stop offset="1" stop-color="#2346d5" stop-opacity="0"/></linearGradient>
+</defs>
+<path fill="url(#outer)" d="M10 169 C-3 142 1 117 15 94 C12 117 28 115 26 87 C23 59 42 39 40 4 C60 27 46 50 60 69 C69 82 63 103 67 113 C74 100 73 88 73 82 C87 116 77 148 67 169Z"/>
+<path fill="url(#inner)" d="M20 169 C8 148 19 128 28 111 C24 139 39 124 35 99 C32 77 49 62 49 39 C59 64 48 82 57 102 C67 121 52 133 64 144 C64 154 58 164 54 169Z"/>
+<path fill="url(#core)" d="M30 169 C22 147 40 135 40 116 C54 132 48 142 53 153 L49 169Z"/>
+</svg>
