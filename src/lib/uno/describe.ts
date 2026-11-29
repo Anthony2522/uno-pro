@@ -13,7 +13,7 @@ export function describeAction(a: LastAction, me: string): string | null {
       // No text announcing that a penalty card or a wild was PLAYED.
       // Draw penalties are announced separately; no color-change or reversal notice.
       const v = cardValue(a.card);
-      if (["W","W4","W5","N","B","P","WD"].includes(a.card) || v==="D" || v==="T")return null;
+      if (["W","W4","W5","N","B","P","WD"].includes(a.card) || v==="D" || v==="T" || v==="L" || v==="C")return null;
       let s = `${who} jogou ${cardLabel(a.card)}`;
       if ((v === "D" || v === "W4") && a.n) s += ` — ${target} compra ${a.n} e perde a vez`;
       else if (v === "S" || (v === "R" && a.target)) s += ` — ${target} perde a vez`;

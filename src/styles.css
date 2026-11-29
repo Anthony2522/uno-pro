@@ -699,7 +699,7 @@
 
 /* Custom portrait arena: supplied blue/violet room and a real elliptical seat ring. */
 .uno-photo-game{position:relative;width:100%;max-width:min(100vw,560px);background:#111c4a;isolation:isolate;padding-inline:6px;}
-.uno-photo-game::before{content:"";position:absolute;inset:-2px -2px 0;z-index:-1;pointer-events:none;background:#111c4a url('/game-table.webp') center top/100% auto no-repeat;transform:translateY(-4.5%);filter:blur(.65px);}
+.uno-photo-game::before{content:"";position:absolute;inset:-2px -2px -6%;z-index:-1;pointer-events:none;background:#111c4a url('/game-table.webp') center top/cover no-repeat;transform:translateY(-4.5%);filter:blur(.45px);}
 
 .uno-photo-arena{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;isolation:isolate;}
 .uno-photo-game .uno-table{position:absolute;inset:20% 16% 18%;width:auto;overflow:visible;z-index:2;pointer-events:none;}
