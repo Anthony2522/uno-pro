@@ -145,7 +145,7 @@ export function rulesForRoom(roomRules:RuleSettings,roomCards:Partial<CardSettin
         descPt:"Escolhe uma cor e obriga o próximo jogador a comprar cinco cartas. Nesta sala, não é possível rebater.",
         descEn:"Chooses a color and forces the next player to draw five cards. Countering is disabled in this room."};
       if(!enabled.WD)return {...entry,
-        descPt:"Escolhe a cor e faz o próximo jogador comer cinco cartas. Só +5 pode rebater."
+        descPt:"Escolhe a cor e faz o próximo jogador comer cinco cartas. Só +5 pode rebater.",
         descEn:"Choose the color and make the next player draw five. Only +5 can counter."};
     }
     if(entry.key==="WD"&&!roomRules.stack)return {...entry,
