@@ -582,7 +582,10 @@
 .uno-turn-ring{filter:drop-shadow(0 0 5px #22d3ee);transition:background .3s ease;}
 .uno-seat-blocked{animation:uno-block-flash .4s ease both;box-shadow:0 0 20px #ef4444bb;}
 @keyframes uno-block-flash{from{opacity:0;transform:scale(1.8)}to{opacity:1;transform:scale(1)}}
-.uno-opponents.uno-seat-grid-dense{gap:2px;}
+.uno-opponents.uno-seat-grid-dense{
+  gap:2px;height:min(32dvh,215px);grid-auto-rows:minmax(0,1fr);
+}
+.uno-opponents.uno-seat-grid-dense .uno-seat{max-height:none;}
 .uno-seat-grid-dense .uno-seat{padding:1px 0;max-height:58px;}
 .uno-seat-grid-dense .uno-seat-avatar >span >span:first-child{width:26px;height:26px;font-size:11px;}
 .uno-seat-grid-dense .uno-seat-name{margin-top:1px;font-size:9px;}

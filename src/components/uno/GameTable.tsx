@@ -530,7 +530,7 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
                     myTurn&&played.length===0?(ok?"drop-shadow-[0_0_8px_#22d3ee]":"opacity-65"):"",
                     i===freshIndex&&recentDraw&&clock-recentDraw.at<8000&&"uno-recently-drawn",
                     i===replacementIndex&&"uno-machine-new-card")}
-                  style={{left:`${(i+.5)*step}%`,zIndex:i+1,transform:`translateX(-50%) translateY(${arc*16}px) rotate(${angle}deg)`}}>
+                  style={{left:`clamp(calc(var(--uno-hand-col) / 2),${(i+.5)*step}%,calc(100% - var(--uno-hand-col) / 2))`,zIndex:i+1,transform:`translateX(-50%) translateY(${arc*16}px) rotate(${angle}deg)`}}>
                   <UnoCard card={c} mirrorAs={game.last_wild} size="md" className="uno-hand-card"/>
                 </button>;
               })}

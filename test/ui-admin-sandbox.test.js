@@ -189,3 +189,13 @@ test("reforma da mesa mantém todos os adversários, controles de mão e áudio 
   assert.match(route,/playUnoVoice\(\)/);
   assert.match(sound,/\/sounds\/uno-call\.ogg/);
 });
+
+test("tela vertical: até 20 adversários sem barra horizontal, leque sem cartas cortadas",()=>{
+  const board=read("src/components/uno/GameTable.tsx");
+  const styles=read("src/styles.css");
+  assert.match(board,/opponents\.length<=12\?4:5/);
+  assert.match(styles,/uno-opponents\.uno-seat-grid-dense/);
+  assert.match(styles,/grid-auto-rows:minmax\(0,1fr\)/);
+  assert.match(board,/clamp\(calc\(var\(--uno-hand-col\) \/ 2\)/);
+  assert.match(styles,/overflow:hidden;padding:2px 0 4px/);
+});
