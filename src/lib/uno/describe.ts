@@ -13,7 +13,7 @@ export function describeAction(a: LastAction, me: string): string | null {
       // No text announcing that a penalty card or a wild was PLAYED.
       // Draw penalties are announced separately; no color-change or reversal notice.
       const v = cardValue(a.card);
-      if (["W","W4","W5"].includes(a.card) || v==="D" || v==="T")return null;
+      if (["W","W4","W5","N","B","P","WD"].includes(a.card) || v==="D" || v==="T")return null;
       let s = `${who} jogou ${cardLabel(a.card)}`;
       if ((v === "D" || v === "W4") && a.n) s += ` — ${target} compra ${a.n} e perde a vez`;
       else if (v === "S" || (v === "R" && a.target)) s += ` — ${target} perde a vez`;
@@ -27,11 +27,11 @@ export function describeAction(a: LastAction, me: string): string | null {
     case "end":
       return `${who} encerrou a vez.`;
     case "stack_take":
-      return `${who} comprou ${a.n} cartas e perdeu a vez.`;
+      return null;
     case "auto_draw":
       return `${who} não tinha carta válida e comprou automaticamente.`;
     case "nine":
-      return `${target} perdeu o desafio do 9 e comprou ${a.n} carta(s)!`;
+      return null;
     case "draw":
       return `${who} comprou uma carta`;
     case "draw_pass":
@@ -41,7 +41,7 @@ export function describeAction(a: LastAction, me: string): string | null {
     case "uno":
       return `${who} gritou UNO!`;
     case "catch":
-      return `${who} pegou ${target} sem UNO! +2 cartas`;
+      return null;
     case "auto":
       return `${who} está desconectado — comprou e passou automaticamente`;
     case "left":

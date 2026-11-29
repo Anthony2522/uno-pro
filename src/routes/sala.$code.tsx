@@ -4,6 +4,7 @@ import { AlertTriangle, Ban, Bomb, Loader2, Scissors, Megaphone, Shield, ShieldA
 import { toast } from "sonner";
 import { AppHeader } from "@/components/uno/AppHeader";
 import { GameTable, type GameActions } from "@/components/uno/GameTable";
+import { PenaltyFlight } from "@/components/uno/PenaltyFlight";
 import { UnoCard } from "@/components/uno/UnoCard";
 import {CockroachIcon} from "@/components/uno/CockroachIcon";
 import {RoachTransferAnimation,ROACH_TOTAL_MS} from "@/components/uno/RoachTransferAnimation";
@@ -130,7 +131,7 @@ function RoomPage() {
         }
         else if (a?.type === "draw" || a?.type === "auto_draw" || a?.type === "draw_pass" || a?.type === "catch") sfx("draw");
         if (g.status === "playing" && cur.turn === state.me && p.turn !== state.me) setTimeout(() => sfx("turn"), 180);
-        if (a?.target === state.me && a.n) toast(language==="en"?`${a.name} made you draw ${a.n} cards!`:`${a.name} fez você comprar ${a.n}!`);
+        // Draw penalties are shown only by the table-to-recipient animation.
       }
     }
     prev.current = cur;
@@ -181,15 +182,14 @@ function RoomPage() {
   const g = state.game;
   const playing = state.room.status === "playing" && g?.status === "playing";
   const visibleEffects=playing?(g?.effects||[]).filter(e=>
-    !["shield_defense","roach","reverse","color_wave","shield_armed","roach_end","sword_armed","sword_boost","double","uno","skip"].includes(e.type) &&
+    !["shield_defense","roach","reverse","color_wave","shield_armed","roach_end","sword_armed","sword_boost","double","uno","skip","penalty","lock","negation","powerless","catch","bomb","beer","beer_forced","draw2","draw4","draw5"].includes(e.type) &&
     !dismissedEffects.has(effectId(g?.round??0,e.id)) &&
     effectsClock>=e.show_at&&effectsClock<e.show_at+5000).slice(-3):[];
   const unoEffects=playing?(g?.effects||[]).filter(e=>e.type==="uno"&&
     !dismissedEffects.has(effectId(g?.round??0,e.id))&&
     effectsClock>=e.show_at&&effectsClock<e.show_at+3200).slice(-1):[];
-  const doubleEffects=playing?(g?.effects||[]).filter(e=>e.type==="double"&&
-    !dismissedEffects.has(effectId(g?.round??0,e.id)) &&
-    effectsClock>=e.show_at&&effectsClock<e.show_at+3000).slice(-1):[];
+  const penaltyEffects=(g?.effects||[]).filter(e=>(e.type==="penalty"||e.type==="catch")&&e.target&&e.n&&effectsClock>=e.show_at&&effectsClock<e.show_at+2200);
+  const negationEffects=(g?.effects||[]).filter(e=>e.type==="negation"&&!!e.reason&&effectsClock>=e.show_at&&effectsClock<e.show_at+1400).slice(-1);
   // Always play the server event on every client, including the recipient and
   // the final play of a round. Use its event ID and timestamp for synchronization.
   const roachTransfers=(g?.effects||[]).filter(e=>e.type==="roach"&&effectsClock>=e.show_at&&effectsClock<e.show_at+ROACH_TOTAL_MS);
@@ -275,20 +275,8 @@ function RoomPage() {
           </div>
         </div>
       ))}
-      {doubleEffects.map(e=>(
-        <div key={effectId(g?.round??0,e.id)} role="status" aria-live="assertive"
-          className="pointer-events-none fixed inset-0 z-[76] flex items-center justify-center px-4">
-          <div className="w-full max-w-2xl animate-pop rounded-3xl border-2 border-cyan/70 bg-navy/95 px-6 py-8 text-center shadow-glow-cyan sm:px-10 sm:py-12">
-            <div className="font-display text-6xl font-black leading-none text-cyan sm:text-8xl">×2</div>
-            <p className="mt-4 font-display text-2xl font-black leading-snug text-foreground sm:text-4xl">
-              {language==="en"?`${e.name} doubled and passed to the next player!`:`${e.name} dobrou e passou para o próximo!`}
-            </p>
-            <p className="mt-3 font-display text-lg font-bold text-warning sm:text-2xl">
-              {language==="en"?"Current draw debt":"Dívida atual"}: +{e.n}
-            </p>
-          </div>
-        </div>
-      ))}
+      {penaltyEffects.map(e=><PenaltyFlight key={effectId(g?.round??0,e.id)} target={e.target!} amount={e.n!} at={e.show_at}/>)}
+      {negationEffects.map(e=><div key={effectId(g?.round??0,e.id)} className="uno-negation-symbol" role="status" aria-label={language==="en"?"Effect negated":"Efeito anulado"}><ShieldOff/></div>)}
       {visibleEffects.length>0&&(
         <div className="pointer-events-none fixed inset-x-0 top-[11rem] sm:top-[12rem] z-[54] mx-auto flex w-full max-w-lg flex-col gap-2 px-3" role="status" aria-live="polite">
           {visibleEffects.map(e=>(
@@ -317,10 +305,6 @@ function RoomPage() {
                   (e.n??1)>1?`${language==="en"?"Skip":"Bloqueio"} ×${e.n}: ${(e.target_names||[e.target_name]).filter(Boolean).join(" · ")}`:
                   `${e.name} → ${e.target_name??"Jogador"}`
                 ):
-                e.type==="penalty"?e.reason==="nine"?
-                  `${e.target_name??(language==="en"?"Player":"Jogador")} +${e.n} · ${language==="en"?"9 rule":"Regra do 9"}`:
-                  language==="en"?`${e.target_name??"Player"} drew ${e.n??2} cards`:`${e.target_name??"Jogador"} comprou ${e.n??2} cartas`:
-                e.type==="bomb"?"Bomba: adversários sem Escudo compraram +2":
                 e.type==="machinegun"?"Metralhadora: cartas especiais reveladas e devolvidas ao baralho":
                  e.type==="shield_armed"?language==="en"?`${e.name} activated Shield`:`${e.name} ativou Escudo`:
                  e.type==="vortex"?language==="en"?`${e.name} activated Vortex: ${e.n??0} cards pulled`:`${e.name} ativou Vórtice: ${e.n??0} carta(s) puxada(s)`:
@@ -330,18 +314,12 @@ function RoomPage() {
                  e.type==="roach_end"?language==="en"?
                    `${e.name} ended this Roach chain — no new copy.`:
                    `${e.name} encerrou a cadeia da Barata: sem nova cópia!`:
-                 e.type==="beer"?"Cerveja: os adversários jogarão automaticamente":
-                 e.type==="beer_forced"?`${e.name}: jogada aleatória pela Cerveja`:
-                 e.type==="lock"?language==="en"?`Lock: next turn, opponents may only play ${({r:"red",y:"yellow",g:"green",b:"blue"} as Record<string,string>)[e.color??"b"]} cards (no wilds).`:`Cadeado: na próxima vez, adversários só poderão usar cartas ${({r:"vermelhas",y:"amarelas",g:"verdes",b:"azuis"} as Record<string,string>)[e.color??"b"]}, sem coringas.`:
                  e.type==="sword_armed"?language==="en"?`${e.name} activated Sword (+3 to the next attack)`:`${e.name} ativou Espada (+3 no próximo ataque)`:
                  e.type==="sword_boost"?language==="en"?`Sword: +${e.n??3} added to the draw debt`:`Espada: +${e.n??3} somados à dívida`:
                  e.type==="sword_strike"?language==="en"?`Sword hit ${e.target_name??"a player"}!`:`Espada atingiu ${e.target_name??"um jogador"}!`:
                  e.type==="shield_defense"?language==="en"?`${e.target_name??e.name} was protected by Shield`:`${e.target_name??e.name} foi defendido(a) pelo Escudo`:
-                e.type==="powerless"?"Sem Poderes: próxima vez de cada adversário só com números":
-                e.type==="negation"?"Negação: efeito anulado":
                 e.type==="uno"?language==="en"?`${e.name} called UNO!`:`${e.name} gritou UNO!`:
                 e.type==="cut"?language==="en"?`${e.name} jumped in against ${e.target_name??"a player"}`:`${e.name} cortou ${e.target_name??"um jogador"}`:
-                e.type==="catch"?language==="en"?`${e.name} reported ${e.target_name??"a player"} for not calling UNO!`:`${e.name} denunciou ${e.target_name??"um jogador"}`:
                 e.name}
               </p>
               {e.type==="machinegun" && !!e.revealed?.length && (

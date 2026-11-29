@@ -296,9 +296,9 @@ function passRoach(r,actor,card){
 function effect(r,kind,by,card,color,details={}){
   const g=r.game,now=clock();
   // Double Wild shows a large 3-second announcement; others keep their 5s.
-  const durationMs=kind==="double"?3000:5000;
+  const durationMs=["lock","powerless","beer","beer_forced","double","bomb","penalty","catch","negation"].includes(kind)?0:5000;
   const show_at=now;
-  if(now>=(g.visual_until||0)){
+  if(durationMs>0&&now>=(g.visual_until||0)){
     if(g.status==="playing")g.turn_started_at=(g.turn_started_at??now)+durationMs;
     g.visual_until=now+durationMs;
   }
@@ -718,7 +718,7 @@ function play(r,id,card,color,targetId,options={}){
   }
   if(effective==="B"){
     for(const victim of g.turn_order.filter(pid=>pid!==id))
-      if(!consumeShield(r,victim,"bomb"))draw(r,victim,2);
+      if(!consumeShield(r,victim,"bomb")){draw(r,victim,2);effect(r,"penalty",id,"B",g.current_color,{target:victim,target_name:name(victim),n:2,reason:"bomb"});}
   }
   if(value(card)==="H"){
     g.shields??={};g.shields[id]=1; // A Shield is a binary effect; playing another never adds a charge.

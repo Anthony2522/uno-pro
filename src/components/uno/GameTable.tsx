@@ -426,7 +426,7 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
             Aguardando a decisão de bloqueio…
           </p>
         )}
-        {myTurn&&!forcedByBeer&&lockedColor&&(
+        {myTurn&&!forcedByBeer&&lockedColor&&pending===0&&(
           <div role="status" className="relative z-20 max-w-md rounded-xl border border-warning/40 bg-navy/95 px-3 py-2 text-center text-xs font-bold text-warning">
             <span className="inline-flex items-center justify-center gap-1.5"><LockKeyhole className="size-4"/> {language==="en"?`Lock: only ${({r:"red",y:"yellow",g:"green",b:"blue"} as Record<string,string>)[lockedColor]} cards, no wilds.`:`Cadeado: só ${COLOR_NAMES[lockedColor]}, sem coringas.`}</span>
             {hasNegation&&<Button variant="glass" className="ml-2 h-8 rounded-lg" disabled={busy} onClick={()=>setPendingNegation(true)}>Usar Negação</Button>}
@@ -451,7 +451,7 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
           </div>
         </div>}
         <div className="uno-stack relative z-10 flex items-center gap-4 sm:gap-8">
-          {pending>0&&<div className="uno-debt-badge pointer-events-none absolute -top-11 left-1/2 z-20 -translate-x-1/2 rounded-2xl border-2 px-4 py-1 font-display text-3xl font-black tabular-nums text-white" aria-label={`${pending} cartas de come acumuladas`}>+{pending}</div>}
+          {pending>0&&<div key={pending} data-draw-total className="uno-debt-badge pointer-events-none absolute -top-11 left-1/2 z-20 -translate-x-1/2 rounded-2xl border-2 px-4 py-1 font-display text-3xl font-black tabular-nums text-white" aria-label={`${pending} cartas de come acumuladas`}>+{pending}</div>}
           <button
             type="button"
             onClick={actions.draw}
