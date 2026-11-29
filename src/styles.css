@@ -750,8 +750,11 @@
 
 /* Active turn: preserve seat geometry and keep fire behind interactive content. */
 .uno-photo-game .uno-seat-ring .uno-seat-active{scale:1;filter:none;z-index:8;}
-.uno-photo-game .uno-seat-avatar{transform-origin:center bottom;transition:scale .3s cubic-bezier(.2,.75,.25,1),filter .3s ease;}
-.uno-photo-game .uno-seat-active .uno-seat-avatar{scale:1.6;isolation:isolate;filter:drop-shadow(0 0 6px #67cfff) drop-shadow(0 0 12px #55caff99);}
+/* Animate one inherited scale so the presence dot can cancel the zoom at every frame. */
+@property --uno-avatar-scale{syntax:"<number>";inherits:true;initial-value:1;}
+.uno-photo-game .uno-seat-avatar{--uno-avatar-scale:1;scale:var(--uno-avatar-scale);transform-origin:center bottom;transition:--uno-avatar-scale .3s cubic-bezier(.2,.75,.25,1),filter .3s ease;}
+.uno-photo-game .uno-seat-active .uno-seat-avatar{--uno-avatar-scale:1.6;isolation:isolate;filter:drop-shadow(0 0 6px #67cfff) drop-shadow(0 0 12px #55caff99);}
+.uno-photo-game .uno-seat-avatar .uno-presence-dot{scale:calc(1 / var(--uno-avatar-scale));transform-origin:center;}
 .uno-avatar-fire{position:absolute;inset:-58% -27% -9%;z-index:-1;pointer-events:none;overflow:visible;isolation:isolate;}
 .uno-avatar-fire i{position:absolute;bottom:0;left:calc(var(--flame-i)*13% - 4%);width:34%;height:var(--flame-height);background:url('/turn-flame.svg') center bottom/100% 100% no-repeat;transform-origin:50% 95%;animation:uno-blue-fire 1.14s cubic-bezier(.45,.05,.5,.95) var(--flame-delay) infinite alternate;filter:drop-shadow(0 0 3px #67d8ff);will-change:transform,opacity;}
 .uno-avatar-fire i:nth-child(2n){animation-duration:.87s;scale:-1 1;}

@@ -67,7 +67,7 @@ export function PlayerAvatar({
       </span>
       {online !== undefined && (
         <span
-          className={cn("absolute -bottom-0.5 -right-0.5 size-3.5 rounded-full ring-2 ring-navy", online ? "bg-success" : "bg-muted-foreground/60")}
+          className={cn("uno-presence-dot absolute -bottom-0.5 -right-0.5 size-3.5 rounded-full ring-2 ring-navy", online ? "bg-success" : "bg-muted-foreground/60")}
           aria-hidden
         />
       )}
