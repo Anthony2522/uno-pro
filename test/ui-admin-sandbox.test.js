@@ -178,7 +178,8 @@ test("reforma da mesa mantém todos os adversários, controles de mão e áudio 
   assert.match(board,/uno-debt-badge/);
   assert.match(board,/uno-nine-press/);
   assert.match(board,/uno-central-skip/);
-  assert.match(board,/uno-auto-callout/);
+  assert.doesNotMatch(board,/uno-auto-callout/);
+  assert.match(board,/uno-local-flames/);
   assert.match(board,/unopro\.hand\.order/);
   assert.match(board,/unopro\.hand\.style/);
   assert.match(board,/uno-hand-fan/);
@@ -193,10 +194,11 @@ test("reforma da mesa mantém todos os adversários, controles de mão e áudio 
 test("tela vertical: até 20 adversários sem barra horizontal, leque sem cartas cortadas",()=>{
   const board=read("src/components/uno/GameTable.tsx");
   const styles=read("src/styles.css");
-  assert.match(board,/opponents\.length<=12\?4:5/);
+  assert.match(board,/seatIds\.length<=12/);
   assert.match(styles,/uno-opponents\.uno-seat-grid-dense/);
   assert.match(styles,/grid-auto-rows:minmax\(0,1fr\)/);
-  assert.match(board,/clamp\(calc\(var\(--uno-hand-col\) \/ 2\)/);
+  assert.match(board,/uno-fan-scroll/);
+  assert.match(board,/minWidth:/);
   assert.match(styles,/overflow:hidden;padding:2px 0 4px/);
 });
 

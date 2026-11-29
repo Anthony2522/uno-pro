@@ -14,6 +14,7 @@ export function chooseDrawReplyDelay(canRespond,random=Math.random,isBotPlayer=f
 }
 const VORTEX_CARD_DELAY_MS = 1250;
 const SOLO_RECOVERY_MS = 5 * 60_000;
+export function chooseBotPassDelay(random=Math.random) {return 4000+Math.round(Math.max(0,Math.min(1,random()))*2000);}
 export function chooseBotMoveDelay(difficulty) {
   return difficulty==="hard"?3000:5000;
 }
@@ -882,17 +883,17 @@ function hardBotTick(r,id,h){
       profile:store.guestsById.get(id)?.ai_profile||null,
       random:Math.random
     });
-    if(decision.kind==="accept"){if(g.pending_draw){turn.acceptDebt=true;return;}finish(r,true);return;}
-    if(decision.kind==="draw"||!decision.cards.length){
+    if(decision.kind==="accept"&&g.pending_draw){turn.acceptDebt=true;return;}
+    if(decision.kind==="accept"||decision.kind==="draw"||!decision.cards.length){
       if(g.pending_draw){turn.acceptDebt=true;return;}
       if(g.has_drawn){finish(r,true);return;}
       const previousColor=g.current_color;
       const drawn=draw(r,id,1)[0]||null;
       g.has_drawn=true;g.drawn_card=drawn;
       rememberDraw(r,id,drawn);
-      observePublic(r,id,{kind:"no_play_draw",color:previousColor});
-      g.last_action={type:"auto_draw",by:id,name:name(id)};g.seq++;bump(r);
-      turn.plan=null;turn.due=clock()+2000;
+      observePublic(r,id,{kind:"voluntary_draw",color:previousColor});
+      g.last_action={type:"draw",by:id,name:name(id)};g.seq++;bump(r);
+      turn.plan=null;turn.due=clock()+chooseBotPassDelay();
       return;
     }
     turn.plan=[...decision.cards];turn.color=decision.color;
@@ -995,11 +996,12 @@ function botTick(r){
   let options;
   if(!g.turn_cards.length){
     options=h.cards.filter(c=>allowedDuringRestrictions(g,c)&&(g.pending_draw?(rules.stack&&canCounter(g,c)):playable(c,g)));
-    if(!options.length && !g.pending_draw){
+    if(!options.length && !g.pending_draw && !g.has_drawn){
       const previousColor=g.current_color;
       const drawn=draw(r,id,1)[0];g.has_drawn=true;g.drawn_card=drawn||null;rememberDraw(r,id,drawn);
-      observePublic(r,id,{kind:"no_play_draw",color:previousColor});
-      if(drawn && playable(drawn,g)&&allowedDuringRestrictions(g,drawn))options=[drawn];
+      observePublic(r,id,{kind:"voluntary_draw",color:previousColor});
+      g.last_action={type:"draw",by:id,name:name(id)};g.seq++;bump(r);
+      g.bot_move.due=clock()+chooseBotPassDelay();return;
     }
   }else{
     const series=g.turn_cards,first=series[0],prev=series.at(-1);
@@ -1158,24 +1160,7 @@ export function proSweep(){LIMITS.autoPassMs=20_000;const time=clock();
        (g.turn_cards?.length || g.pending_draw_deadline==null || time<g.pending_draw_deadline))botTick(r);
     resolveDebt(r);
     if(g.nine||g.skip_reaction||g.status!=="playing")continue;
-    // Auto-draw once when there is no playable card anywhere in the hand.
-    if(!actionLocked(g)&&!g.pending_draw&&!g.has_drawn&&!g.turn_cards?.length&&!isBot(current(g))&&
-       (store.guestsById.get(current(g))?.last_seen??0)>=time-LIMITS.onlineMs){
-      const id=current(g),h=hand(r,id);
-      if(!h.cards.some(c=>playable(c,g)&&allowedDuringRestrictions(g,c)) &&
-         !(((g.powerless_remaining||[]).includes(id)||(g.lock_remaining||[]).includes(id))&&h.cards.includes("N"))){
-        const priorColor=g.current_color;
-        const drawn=draw(r,id,1)[0]||null;g.has_drawn=true;g.drawn_card=drawn;
-        rememberDraw(r,id,drawn);
-        observePublic(r,id,{kind:"no_play_draw",color:priorColor});
-        g.last_action={type:"auto_draw",by:id,name:name(id)};
-        g.seq++;bump(r);
-        if(!drawn||!playable(drawn,g)||!allowedDuringRestrictions(g,drawn)){
-          privateNotice(r,id,"auto_pass","Você não tinha cartas para jogar. Comprou uma carta automaticamente e sua vez passou.");
-          finish(r,true);
-        }
-      }
-    }
+    // Normal human draws and passes are voluntary; only the deadline forces them.
     botTick(r);
     if(g.nine)continue; // A bot may have just finished a nine combination.
 
@@ -1464,16 +1449,11 @@ export function proRpc(fn,args={}){
   if(fn==="draw_card"){const {me,r}=guard(args),g=game(r);if(current(g)!==me.id)fail("NOT_YOUR_TURN");if((g.beer_remaining||[]).includes(me.id))fail("BEER_FORCED");assertActionOpen(r);
     if(g.nine)fail("NINE_ACTIVE");if(g.pending_draw)fail("MUST_COUNTER_OR_DRAW");
     if(g.turn_cards?.length)fail("ALREADY_PLAYED");if(g.has_drawn)fail("ALREADY_DRAWN");
-    const hadPlayable=hand(r,me.id).cards.some(c=>playable(c,g)&&allowedDuringRestrictions(g,c));
     const card=draw(r,me.id,1)[0]||null;g.has_drawn=true;g.drawn_card=card;rememberDraw(r,me.id,card);g.timeout_counts[me.id]=0;
     observePublic(r,me.id,{kind:"voluntary_draw",color:g.current_color});
     g.last_action={type:"draw",by:me.id,name:me.nickname};g.seq++;bump(r);
     const canPlayDrawn=!!card&&playable(card,g)&&allowedDuringRestrictions(g,card);
-    if(!hadPlayable&&!canPlayDrawn){
-      privateNotice(r,me.id,"auto_pass","A carta comprada não podia ser jogada. Sua vez passou automaticamente.");
-      finish(r,true);
-    }
-    return {card,playable:canPlayDrawn,auto_passed:!hadPlayable&&!canPlayDrawn};}
+    return {card,playable:canPlayDrawn,auto_passed:false};}
   if(fn==="accept_draw"){const {me,r}=guard(args),g=game(r);if(current(g)!==me.id)fail("NOT_YOUR_TURN");if((g.beer_remaining||[]).includes(me.id))fail("BEER_FORCED");
     if(!g.pending_draw||g.turn_cards.length)fail("NOTHING_TO_ACCEPT");const n=g.pending_draw;g.timeout_counts[me.id]=0;finish(r);return {ok:true,n};}
   if(fn==="call_uno"){const {me,r}=guard(args),g=game(r),h=hand(r,me.id);

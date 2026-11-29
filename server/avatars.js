@@ -8,7 +8,7 @@ export function preferredAvatar(id) {
   return (h>>>0)%AVATAR_COUNT;
 }
 
-export function assignRoomAvatars(members) {
+export function assignRoomAvatars(members, fixedProfile = () => false) {
   const usage=Array(AVATAR_COUNT).fill(0);
   const valid=n=>Number.isInteger(n)&&n>=0&&n<AVATAR_COUNT;
   function assignGroup(group) {
@@ -31,6 +31,9 @@ export function assignRoomAvatars(members) {
       }
     }
   }
-  assignGroup(members.filter(m=>!m.spectator));
-  assignGroup(members.filter(m=>m.spectator));
+  const fixed=members.filter(m=>fixedProfile(m.guest_id));
+  for(const m of fixed){m.avatar_index=preferredAvatar(m.guest_id);usage[m.avatar_index]++;}
+  const remaining=members.filter(m=>!fixedProfile(m.guest_id));
+  assignGroup(remaining.filter(m=>!m.spectator));
+  assignGroup(remaining.filter(m=>m.spectator));
 }

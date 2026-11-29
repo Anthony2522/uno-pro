@@ -673,7 +673,7 @@
   pointer-events:auto;
 }
 .uno-nine-press{transition:transform .1s ease,box-shadow .1s ease;touch-action:manipulation;}
-/* Default cards unchanged. Fan mode is entirely opt-in and avoids horizontal scrolling. */
+/* Fan mode expands horizontally rather than shrinking the overlap indefinitely. */
 .uno-hand-fan{height:100%;min-height:calc(var(--uno-hand-col) * 1.7);overflow:visible;}
 .uno-fan-card{width:var(--uno-hand-col);height:calc(var(--uno-hand-col) * 1.5);touch-action:manipulation;}
 .uno-fan-card:focus-visible,.uno-fan-card:hover{filter:brightness(1.13);}
@@ -702,8 +702,8 @@
 
 /* Custom portrait arena: supplied blue/violet room and a real elliptical seat ring. */
 .uno-photo-game{position:relative;width:100%;max-width:min(100vw,560px);background:#111c4a;isolation:isolate;padding-inline:6px;}
-/* Prefer the original 900x1600 JPEG when present; keep the existing WebP as a fallback. */
-.uno-photo-game::before{content:"";position:absolute;inset:-2px -2px -8%;z-index:-1;pointer-events:none;background:#111c4a url('/game-table.webp') center top/cover no-repeat;background-image:url('/mesa.jpeg'),url('/game-table.webp');background-position:center top,center top;background-size:cover,cover;transform:translateY(-6.5%);}
+/* Prefer the full-resolution 9:16 asset; retain the old fallback for cached clients. */
+.uno-photo-game::before{content:"";position:absolute;inset:-2px -2px -8%;z-index:-1;pointer-events:none;background:#111c4a url('/game-table.webp') center top/cover no-repeat;background-image:url('/game-table-hd.webp'),url('/game-table.webp');background-position:center top,center top;background-size:cover,cover;transform:translateY(-6.5%);}
 
 .uno-photo-arena{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;isolation:isolate;}
 .uno-photo-game .uno-table{position:absolute;inset:20% 16% 18%;width:auto;overflow:visible;z-index:2;pointer-events:none;}
@@ -741,3 +741,21 @@
 .uno-negation-symbol svg{width:min(36vw,180px);height:min(36vw,180px);color:#fff;stroke-width:2.8;filter:drop-shadow(0 0 16px #bd78ff) drop-shadow(0 0 30px #22d3ee);}
 @keyframes uno-negation-pop{0%{opacity:0;scale:.45}20%{opacity:1;scale:1.14}35%,65%{opacity:1;scale:1}100%{opacity:0;scale:.85}}
 @media(prefers-reduced-motion:reduce){.uno-negation-symbol{animation:none}}
+
+/* Active turn: preserve seat geometry and keep fire behind interactive content. */
+.uno-photo-game .uno-seat-ring .uno-seat-active{scale:1;filter:none;z-index:8;}
+.uno-photo-game .uno-seat-active .uno-seat-avatar{scale:1.24;isolation:isolate;transition:scale .25s ease;filter:drop-shadow(0 0 7px #a855f7);}
+.uno-photo-game .uno-seat-active .uno-seat-avatar::before,.uno-photo-game .uno-seat-active .uno-seat-avatar::after{content:"";position:absolute;inset:-24% -18% -12%;z-index:-1;pointer-events:none;border-radius:45% 55% 35% 40%;background:radial-gradient(ellipse at 50% 85%,#e9b4ff 5%,#b348ff 35%,#7131fa88 60%,transparent 78%);filter:blur(4px);transform-origin:50% 95%;animation:uno-purple-fire 1.45s ease-in-out infinite alternate;}
+.uno-photo-game .uno-seat-active .uno-seat-avatar::after{inset:-35% -12% -8%;animation-duration:1.08s;animation-delay:-.6s;opacity:.8;filter:blur(3px);}
+.uno-photo-game .uno-turn-ring{filter:drop-shadow(0 0 6px #c084fc);}
+.uno-photo-game .uno-hand{position:relative;isolation:isolate;}
+.uno-local-flames{position:absolute;z-index:-1;pointer-events:none;inset:-12px 0 0;overflow:visible;background:radial-gradient(ellipse at center top,#a855f799,transparent 68%);}
+.uno-local-flames i{position:absolute;left:calc(var(--flame-i) * 8.3%);top:0;width:13%;height:var(--flame-height);border-radius:60% 40% 60% 25%;background:radial-gradient(ellipse at 50% 90%,#e9c3ff 0%,#bc55ff 27%,#6d28d988 60%,transparent 79%);filter:blur(4px);transform-origin:50% 100%;animation:uno-hand-fire 1.6s ease-in-out var(--flame-delay) infinite alternate;}
+@keyframes uno-purple-fire{0%{transform:scale(.95,.88) skewX(-7deg);opacity:.75}50%{transform:scale(1.12,1.22) skewX(8deg);opacity:1}100%{transform:scale(1.02,1.07) skewX(-3deg);opacity:.87}}
+@keyframes uno-hand-fire{0%{transform:translateY(-40%) scale(.8,.8) skewX(-12deg);opacity:.55}50%{transform:translateY(-69%) scale(1.1,1.35) skewX(12deg);opacity:.95}100%{transform:translateY(-52%) scale(.9,1.06) skewX(-4deg);opacity:.75}}
+.uno-photo-game .uno-hand-fan-mode{height:min(34dvh,calc(var(--uno-hand-col)*1.8 + 84px));}
+.uno-fan-scroll{touch-action:pan-x;overscroll-behavior-x:contain;scrollbar-width:thin;}
+.uno-fan-scroll .uno-fan-card{touch-action:pan-x;}
+.uno-hand-fan{min-height:calc(var(--uno-hand-col)*1.82 + 12px);}
+.uno-discard-outline{outline:1px solid white;outline-offset:4px;}
+@media(prefers-reduced-motion:reduce){.uno-photo-game .uno-seat-active .uno-seat-avatar::before,.uno-photo-game .uno-seat-active .uno-seat-avatar::after,.uno-local-flames i{animation:none;}.uno-local-flames i{transform:translateY(-50%);}}

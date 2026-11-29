@@ -20,7 +20,6 @@ import type {CardSettings} from "@/lib/uno/cardSettings";
 import { errorMessage, toGameError } from "@/lib/uno/errors";
 import { sfx,playUnoVoice } from "@/lib/uno/sound";
 import {PlayerAvatar, RoomAvatarProvider} from "@/components/uno/PlayerAvatar";
-import {Logo} from "@/components/uno/Logo";
 import { useRoom } from "@/lib/uno/useRoom";
 import {offlineStorageError} from "@/lib/uno/offlineRuntime";
 
@@ -208,8 +207,7 @@ function RoomPage() {
       act(async () => {
         const r = await api.drawCard(token, code);
         sfx("draw");
-        if (r.auto_passed) toast("Sem jogada possível: você comprou e a vez passou automaticamente.");
-        else if (r.card) toast("Carta comprada. Você pode jogar qualquer carta compatível.");
+        if (r.card) toast(language==="en"?"Card drawn. Play or end your turn.":"Carta comprada. Jogue ou termine sua vez.");
       }),
     end: () => act(() => api.endTurn(token, code)),
     accept: () => act(() => api.acceptDraw(token, code)),
@@ -267,10 +265,9 @@ function RoomPage() {
             <div className="min-w-0">
               <p className="mb-1 max-w-[13rem] truncate text-sm font-black text-amber-200">{e.name}</p>
               <div className="relative flex min-h-16 items-center justify-center rounded-3xl border-[3px] border-amber-200 bg-white px-4 py-2 shadow-xl">
-                <Logo size="sm" className="!h-12 !w-28"/>
+                <span className="font-display text-5xl font-black italic leading-none tracking-tight text-violet-900">UNO</span>
                 <span className="absolute -bottom-2 left-3 size-4 rotate-45 border-b-[3px] border-r-[3px] border-amber-200 bg-white"/>
               </div>
-              <p className="mt-3 text-center font-display text-xl font-black text-amber-300">UNO!</p>
             </div>
           </div>
         </div>

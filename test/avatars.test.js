@@ -38,3 +38,8 @@ test("active players have priority over spectators, and reconnects retain the sa
   assignRoomAvatars(saved);
   assert.deepEqual(saved.map(m=>m.avatar_index),[...spectators,...active].map(m=>m.avatar_index));
 });
+
+test("human profiles keep their preferred avatar in rooms even when portraits collide",()=>{
+  const members=group(20);assignRoomAvatars(members,()=>true);
+  for(const m of members)assert.equal(m.avatar_index,preferredAvatar(m.guest_id));
+});

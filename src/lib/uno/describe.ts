@@ -29,7 +29,7 @@ export function describeAction(a: LastAction, me: string): string | null {
     case "stack_take":
       return null;
     case "auto_draw":
-      return `${who} não tinha carta válida e comprou automaticamente.`;
+      return `${who} comprou uma carta`;
     case "nine":
       return null;
     case "draw":
@@ -43,7 +43,7 @@ export function describeAction(a: LastAction, me: string): string | null {
     case "catch":
       return null;
     case "auto":
-      return `${who} está desconectado — comprou e passou automaticamente`;
+      return `${who} terminou a vez`;
     case "left":
       return `${who} saiu da partida`;
     case "abandon":

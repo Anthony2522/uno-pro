@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
-import { BookOpen, Eye, Hand, Loader2, Megaphone, RotateCcw, RotateCw, Shield, ShieldAlert, SkipForward, WifiOff, Sword, LockKeyhole, Bot, Settings2, Ban, AlertTriangle, ArrowLeftRight } from "lucide-react";
+import { BookOpen, Eye, Hand, Loader2, Megaphone, RotateCcw, RotateCw, Shield, ShieldAlert, SkipForward, WifiOff, Sword, LockKeyhole, Bot, Settings2, Ban, ArrowLeftRight } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle,DialogTrigger } from "@/components/ui/dialog";
@@ -63,7 +63,6 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
     try{return localStorage.getItem("unopro.hand.style")==="fan"?"fan":"standard";}catch{return "standard";}
   });
   const [cutRetryUntil,setCutRetryUntil]=useState(0);
-  const [dismissedPrivate,setDismissedPrivate]=useState<number|null>(null);
   useEffect(()=>{
     try{localStorage.setItem("unopro.hand.order",handOrder);localStorage.setItem("unopro.hand.style",handStyle);}catch{/* Private browsing */}
   },[handOrder,handStyle]);
@@ -77,7 +76,6 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
   const myTurn = game.current_player === me && !game.skip_reaction && !roundEnding && !dealing;
   const forcedByBeer = myTurn && !!game.beer_remaining?.includes(me);
   const lockedColor = myTurn && game.lock_remaining?.includes(me) ? game.lock_color : null;
-  const current = game.current_player ? byId.get(game.current_player) : undefined;
   const hand = useMemo(()=>{
     const colors=["b","y","g","r"], special=["R","S","H","E","L","V","C","A","W","D","T","W4","W5","WD","X","B","N","P","M","Q"];
     const col=(c:string)=>colors.indexOf(c[0]??"")===-1?4:colors.indexOf(c[0]??"");
@@ -136,7 +134,7 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
     if(!notice||lastPrivateNotice.current===notice.nonce)return;
     lastPrivateNotice.current=notice.nonce;
     if(Date.now()-new Date(notice.at).getTime()<9000 &&
-      !["auto_pass","timeout"].includes(notice.kind))
+      notice.kind!=="auto_pass")
       toast.info(tr(notice.message),{duration:4600});
   },[game.private_notice?.nonce]);
   const [recentDraw,setRecentDraw] = useState<{card:string;nonce:number;at:number}|null>(null);
@@ -229,18 +227,6 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
       ?Math.max(2000,new Date(game.pending_draw_deadline).getTime()-new Date(game.turn_started_at).getTime())
       :clockDeadlineMs))*100));
   const activeSkips=(game.effects||[]).filter(e=>e.type==="skip"&&clock>=e.show_at&&clock<e.show_at+2400);
-  const privateNotice=game.private_notice;
-  const showAutoNotice=privateNotice&&privateNotice.nonce!==dismissedPrivate&&
-    clock-new Date(privateNotice.at).getTime()<3200 &&
-    ["auto_pass","timeout"].includes(privateNotice.kind);
-  const autoDrawNotice=game.last_action?.type==="auto_draw"&&game.last_action.by===me &&
-    game.last_draw&&clock-new Date(game.last_draw.at).getTime()<2600&&
-    !showAutoNotice;
-  useEffect(()=>{
-    const dismiss=()=>setDismissedPrivate(game.private_notice?.nonce??null);
-    window.addEventListener("pointerdown",dismiss,true);
-    return ()=>window.removeEventListener("pointerdown",dismiss,true);
-  },[game.private_notice?.nonce]);
 
   // Server-authoritative card moves are sent to every player. Animate a
   // one-second flight from the player's seat/hand to the discard pile.
@@ -300,7 +286,7 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
   }
 
   return (
-    <main data-current-color={game.current_color} data-dealing={dealing?"true":"false"} className={cn("uno-game uno-photo-game mx-auto flex w-full min-h-0 flex-1 flex-col overflow-hidden px-2",roundEnding&&"pointer-events-none")}>
+    <main data-my-turn={myTurn?"true":"false"} data-current-color={game.current_color} data-dealing={dealing?"true":"false"} className={cn("uno-game uno-photo-game mx-auto flex w-full min-h-0 flex-1 flex-col overflow-hidden px-2",roundEnding&&"pointer-events-none")}>
       {state.room.sandbox&&<div className="relative z-30 mb-2 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-violet-400/45 bg-violet-500/15 px-3 py-2 text-xs">
         <p className="font-bold text-violet-100">SANDBOX · Você controla {byId.get(me)?.nickname??"Jogador"}.
           <span className="ml-1 font-normal">Toque no status do outro jogador para trocar de mão.</span>
@@ -322,11 +308,11 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
               onKeyDown={e=>{if(state.room.sandbox&&(e.key==="Enter"||e.key===" ")){e.preventDefault();actions.sandboxSwitch?.(p.id)}}}
               className={cn("uno-seat relative flex min-w-0 flex-col items-center justify-center rounded-xl border border-white/10 bg-navy/55 py-1 transition-all",
                 state.room.sandbox&&"cursor-pointer focus-visible:ring-2 focus-visible:ring-cyan",
-                turn&&"uno-seat-active border-cyan/70 bg-cyan/15 shadow-glow-cyan",
+                turn&&"uno-seat-active",
                 !p.online&&"opacity-60")} aria-current={turn?"true":undefined}>
               <div className="uno-seat-avatar relative">
                 {turn&&<div className="uno-turn-ring absolute -inset-1.5 rounded-full"
-                  style={{background:`conic-gradient(#22d3ee ${visualTurnProgress}%, rgba(255,255,255,.12) ${visualTurnProgress}%)`}}/>}
+                  style={{background:`conic-gradient(#d8a6ff ${visualTurnProgress}%, rgba(255,255,255,.12) ${visualTurnProgress}%)`}}/>}
                 <PlayerAvatar id={p.id} name={p.nickname} size="sm" online={p.online} className="relative z-10"/>
                 {blocked&&<div className="uno-seat-blocked pointer-events-none absolute -inset-1 z-20 grid place-items-center rounded-full">
                   <Ban aria-label="Jogador bloqueado" className="size-7"/>
@@ -346,7 +332,7 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
         {!isSpectator&&<div data-player-seat={me} style={{left:"50%",top:"90%"}} aria-current={myTurn?"true":undefined}
           className={cn("uno-seat uno-local-seat",myTurn&&"uno-seat-active")}>
           <div className="uno-seat-avatar relative">
-            {myTurn&&<div className="uno-turn-ring absolute -inset-1.5 rounded-full" style={{background:`conic-gradient(#22d3ee ${visualTurnProgress}%,#ffffff20 ${visualTurnProgress}%)`}}/>}
+            {myTurn&&<div className="uno-turn-ring absolute -inset-1.5 rounded-full" style={{background:`conic-gradient(#d8a6ff ${visualTurnProgress}%,#ffffff20 ${visualTurnProgress}%)`}}/>}
             <PlayerAvatar id={me} name={byId.get(me)?.nickname??"Você"} size="sm" className="relative z-10"/>
           </div>
           <p className="uno-seat-name w-full truncate text-center font-black" title={byId.get(me)?.nickname}>{byId.get(me)?.nickname??"Você"}</p>
@@ -358,14 +344,11 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
       <section aria-label="Mesa" className="uno-table relative flex min-h-0 flex-1 flex-col items-center justify-center gap-2 py-2">
 
         <div className="uno-turn-controls relative z-10 flex shrink-0 items-center justify-center gap-2">
-          <div role="status" aria-live="polite"
-            className={cn("rounded-full px-3 py-2 font-display text-[11px] font-bold sm:px-5 sm:text-sm",myTurn?"bg-cyan text-navy animate-pulse-ring":"glass")}>
-            {dealing?(language==="en"?"Dealing cards…":"Distribuindo cartas…"):myTurn ? (pending>0&&!played.length ? (language==="en"?"COUNTER OR DRAW":"REVIDE OU COMPRE") : (language==="en"?"YOUR TURN":"SUA VEZ")) : current ? `${current.nickname} ${language==="en"?"is playing":"está jogando"}` : "…"}
-          </div>
+          {dealing&&<div role="status">{language==="en"?"Dealing cards…":"Distribuindo cartas…"}</div>}
           {myTurn && !nine && !forcedByBeer && (
             <Button variant="hero" className="h-9 shrink-0 rounded-xl px-3 text-xs sm:h-11 sm:px-4 sm:text-sm"
               onClick={pending>0&&!played.length?actions.accept:actions.end} disabled={busy||!!game.detective_pending_color||!!game.wild_pending_color||!!game.vortex_pending}>
-              {busy?<Loader2 className="size-4 animate-spin"/>:<SkipForward className="size-4"/>} Terminar vez
+              {busy?<Loader2 className="size-4 animate-spin"/>:<SkipForward className="size-4"/>} {pending>0&&!played.length?(language==="en"?"Draw and pass":"Comprar e passar"):!game.has_drawn&&!played.length?(language==="en"?"Draw and pass":"Comprar e passar"):(language==="en"?"End turn":"Terminar vez")}
             </Button>
           )}
         </div>
@@ -444,15 +427,6 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
         {activeSkips.length>0&&<div className="uno-central-skip pointer-events-none absolute inset-0 z-30 flex items-center justify-center" aria-hidden>
           <Ban className="uno-central-skip-icon size-24 animate-pop"/>
         </div>}
-        {(showAutoNotice||autoDrawNotice)&&<div role="alert" className="uno-auto-callout pointer-events-none absolute inset-x-2 top-1/2 z-40 flex -translate-y-1/2 justify-center">
-          <div className="flex max-w-[92vw] items-center gap-3 rounded-3xl border-2 border-amber-300/70 bg-navy/95 px-5 py-5 shadow-[0_0_45px_#f59e0b77]">
-            {showAutoNotice?<SkipForward className="size-12 shrink-0 text-amber-400"/>:<AlertTriangle className="size-12 shrink-0 text-amber-400"/>}
-            <div>
-              <p className="font-display text-xl font-black leading-tight text-white">{showAutoNotice?"VEZ PULADA!":"COMPRA AUTOMÁTICA!"}</p>
-              <p className="mt-1 text-sm font-semibold text-amber-200">{showAutoNotice?"Sem carta para jogar: você comprou e passou a vez.":"Sem cartas jogáveis: você comprou uma carta."}</p>
-            </div>
-          </div>
-        </div>}
         <div className="uno-stack relative z-10 flex items-center gap-4 sm:gap-8">
           {pending>0&&<div key={pending} data-draw-total className="uno-debt-badge pointer-events-none absolute -top-11 left-1/2 z-20 -translate-x-1/2 rounded-2xl border-2 px-4 py-1 font-display text-3xl font-black tabular-nums text-white" aria-label={`${pending} cartas de come acumuladas`}>+{pending}</div>}
           <button
@@ -470,7 +444,7 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
             <CardBack size="lg" className={cn("uno-center-card relative", myTurn && !game.has_drawn && "shadow-glow")} />
           </button>
 
-          <div data-discard-pile className={cn("relative rounded-[14%] ring-4 ring-offset-4 ring-offset-navy transition-all", RING[game.current_color])}>
+          <div data-discard-pile className={cn("relative rounded-[14%] ring-4 ring-offset-0 uno-discard-outline transition-all", RING[game.current_color])}>
             {game.turn_order.length>2&&<div key={`${game.direction}-${game.current_color}`} className={cn("uno-direction-orbit pointer-events-none absolute z-0",game.direction===1?"uno-direction-cw":"uno-direction-ccw")}
                role="img" aria-label={game.direction===1?"Sentido horário":"Sentido anti-horário"}>
                <svg viewBox="0 0 160 160" className="h-full w-full" aria-hidden="true">
@@ -507,7 +481,8 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
         </div>
       )}
       {/* Spectators watch the table without a hand or playable controls. */}
-      {isSpectator ? <div className="mx-auto w-full rounded-xl border border-glass-border bg-navy/80 px-4 py-4 text-center text-sm text-muted-foreground">{language==="en"?"You are watching this match. You can join the next round if a seat opens up.":"Você está assistindo à partida. Sua vez de jogar será na próxima rodada, quando houver vaga."}</div> : <section data-my-hand aria-label="Sua mão" className={cn("uno-hand shrink-0 z-20 -mx-2 border-t border-glass-border bg-navy/90 px-2 pb-[max(0.3rem,env(safe-area-inset-bottom))] pt-1 backdrop-blur-xl sm:mx-0 sm:rounded-t-3xl sm:border-x",handRows===1?"uno-hand-single":"uno-hand-double")}>
+      {isSpectator ? <div className="mx-auto w-full rounded-xl border border-glass-border bg-navy/80 px-4 py-4 text-center text-sm text-muted-foreground">{language==="en"?"You are watching this match. You can join the next round if a seat opens up.":"Você está assistindo à partida. Sua vez de jogar será na próxima rodada, quando houver vaga."}</div> : <section data-my-hand aria-label="Sua mão" className={cn("uno-hand shrink-0 z-20 -mx-2 border-t border-glass-border bg-navy/90 px-2 pb-[max(0.3rem,env(safe-area-inset-bottom))] pt-1 backdrop-blur-xl sm:mx-0 sm:rounded-t-3xl sm:border-x",handRows===1?"uno-hand-single":"uno-hand-double",handFan&&"uno-hand-fan-mode")}>
+        {myTurn&&<div className="uno-local-flames" aria-hidden="true">{Array.from({length:12},(_,i)=><i key={i} style={{"--flame-i":i,"--flame-delay":`${-(i%5)*.29}s`,"--flame-height":`${34+(i*17)%45}px`} as CSSProperties}/>)}</div>}
         <div className="uno-hand-toolbar grid grid-cols-[auto_auto_minmax(0,1fr)_auto_auto] items-center gap-1 px-1 sm:gap-2">
           <Dialog>
             <DialogTrigger asChild><button type="button" className="glass flex size-9 shrink-0 items-center justify-center rounded-xl" title="Configurar ordem e visualização da mão" aria-label="Configurações da mão"><Settings2 className="size-4 text-cyan"/></button></DialogTrigger>
@@ -554,12 +529,12 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
           <p className="mt-2 px-2 text-center text-sm text-cyan">Você comprou {cardLabel(game.drawn_card)} — jogue qualquer carta válida ou termine a vez.</p>
         )}
         
-        <div ref={handViewportRef} className={cn("uno-hand-scroll no-scrollbar mt-1 min-w-0 overflow-y-hidden px-1 pb-1 pt-1",handFan?"overflow-x-hidden":"overflow-x-auto")}>
+        <div ref={handViewportRef} className={cn("uno-hand-scroll mt-1 min-w-0 overflow-y-hidden overflow-x-auto px-1 pb-1 pt-1",handFan?"uno-fan-scroll":"no-scrollbar")}>
           {handFan?
-            <div className="uno-hand-fan relative mx-auto h-full w-full">
+            <div className="uno-hand-fan relative mx-auto h-full w-full" style={{minWidth:`calc(var(--uno-hand-col) * ${Math.max(1,1.35+(myCount-1)*.57)})`}}>
               {hand.slice(0,visibleCount(me,myCount)).map((c,i)=>{
                 const ok=canPlay(c);
-                const count=Math.max(1,hand.length),step=100/Math.max(1,count);
+                const count=Math.max(1,hand.length);
                 const angle=(i-(count-1)/2)*Math.min(5.5,68/Math.max(1,count-1));
                 const arc=Math.pow((i-(count-1)/2)/Math.max(1,count/2),2);
                 return <button key={c+"-"+i} data-hand-card={c} type="button"
@@ -568,7 +543,7 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
                     myTurn&&played.length===0?(ok?"drop-shadow-[0_0_8px_#22d3ee]":"opacity-65"):"",
                     i===freshIndex&&recentDraw&&clock-recentDraw.at<8000&&"uno-recently-drawn",
                     i===replacementIndex&&"uno-machine-new-card")}
-                  style={{left:`clamp(calc(var(--uno-hand-col) / 2),${(i+.5)*step}%,calc(100% - var(--uno-hand-col) / 2))`,zIndex:i+1,transform:`translateX(-50%) translateY(${arc*16}px) rotate(${angle}deg)`}}>
+                  style={{left:`calc(var(--uno-hand-col) * .72 + (100% - var(--uno-hand-col) * 1.44) * ${count===1?.5:i/(count-1)})`,zIndex:i+1,transform:`translateX(-50%) translateY(${arc*16}px) rotate(${angle}deg)`}}>
                   <UnoCard card={c} mirrorAs={game.last_wild} size="md" className="uno-hand-card"/>
                 </button>;
               })}

@@ -441,7 +441,7 @@ const handlers = {
     if (!isMember(r, me.id)) fail("NOT_MEMBER", 403);
     const t = now();
     // Shared by online and offline engines; every viewer gets identical assignments.
-    assignRoomAvatars(r.members);
+    assignRoomAvatars(r.members,id=>!store.guestsById.get(id)?.bot);
     const members = r.members.map((m) => {
       const g = store.guestsById.get(m.guest_id);
       const h = r.hands.get(m.guest_id);

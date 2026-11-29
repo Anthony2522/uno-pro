@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {store, newDeck, isRoach, roachChainId, makeRoach, CUSTOM_CARD_KEYS, normalizeCardsEnabled, sweep as basicSweep, isSoloHumanBotMatch} from "../server/game.js";
 import {serializeState,hydrateState} from "../server/persistence.js";
-import {proRpc,proSweep,chooseNineDelay,chooseCutDelay,chooseDrawReplyDelay,chooseBotMoveDelay,chooseBotUnoDelay,BOT_NAMES} from "../server/pro.js";
+import {proRpc,proSweep,chooseNineDelay,chooseCutDelay,chooseDrawReplyDelay,chooseBotMoveDelay,chooseBotPassDelay,chooseBotUnoDelay,BOT_NAMES} from "../server/pro.js";
 import { inferColorGaps,chooseHardPlan } from "../server/hardBotStrategy.js";
 // Legacy tests exercise cut mechanics independently of the new 2s entry gate.
 const call=(fn,args)=>{
@@ -154,25 +154,27 @@ test("após comprar pode jogar outra carta da mão, sem ser a comprada",()=>{
   assert.equal(g.turn_cards[0],"r3");
   assert.equal(g.turn_order[g.turn_idx],a.guest_id);
 });
-test("sem cartas válidas, compra automático e passa sem duplicar compra",()=>{
+test("sem cartas válidas espera ação humana e não passa após compra inválida",()=>{
   const s=setup(),{room,g,a}=s;
   s.setTurn(a.guest_id);g.discard_pile=["b5"];g.current_color="b";g.draw_pile=["r7","y9"];
   room.hands.get(a.guest_id).cards=["g1","y2"];
-  proSweep();
-  assert.equal(room.hands.get(a.guest_id).cards.length,3);
+  proSweep();assert.equal(room.hands.get(a.guest_id).cards.length,2);
+  assert.equal(g.turn_order[g.turn_idx],a.guest_id);
+  const result=call("draw_card",{p_token:a.token,p_code:s.code});
+  assert.equal(result.auto_passed,false);assert.equal(g.has_drawn,true);
+  proSweep();assert.equal(g.turn_order[g.turn_idx],a.guest_id);
+  s.end(a);assert.equal(room.hands.get(a.guest_id).cards.length,3);
   assert.notEqual(g.turn_order[g.turn_idx],a.guest_id);
-  assert.equal(g.last_action.type,"auto");
-  assert.equal(g.last_draw_by_id[a.guest_id].card,"r7");
 });
-test("sem cartas válidas, compra automaticamente e mantém a vez se a comprada servir",()=>{
+test("compra manual mantém a vez se a comprada servir",()=>{
   const s=setup(),{room,g,a}=s;s.setTurn(a.guest_id);
   g.discard_pile=["b5"];g.current_color="b";g.draw_pile=["b7","y9"];
   room.hands.get(a.guest_id).cards=["r1","g2"];
-  proSweep();
-  assert.equal(g.turn_order[g.turn_idx],a.guest_id);
-  assert.equal(g.has_drawn,true);
-  s.play(a,"b7");
-  assert.equal(g.turn_cards[0],"b7");
+  call("draw_card",{p_token:a.token,p_code:s.code});
+  assert.equal(g.has_drawn,true);s.play(a,"b7");assert.equal(g.turn_cards[0],"b7");
+});
+test("atraso de passagem dos bots fica entre 4 e 6 segundos",()=>{
+  assert.equal(chooseBotPassDelay(()=>0),4000);assert.equal(chooseBotPassDelay(()=>1),6000);
 });
 test("durante o contra-ataque de +4 não cobra o jogador antes de Terminar vez",()=>{
   const s=setup(),{room,g,a,b}=s;
@@ -1141,18 +1143,15 @@ test("compras por penalidade são observadas como compulsórias, não falta de c
   assert.equal(inferColorGaps(obs).b,0);
 });
 
-test("compras automáticas sem jogada válida criam evidência pública de cor",()=>{
-  const s=setup(),{g,room,a}=s;
-  s.setTurn(a.guest_id);
+test("compra voluntária não revela ausência de cor",()=>{
+  const s=setup(),{g,room,a}=s;s.setTurn(a.guest_id);
   g.discard_pile=["b5"];g.current_color="b";g.turn_start_color="b";
-  room.hands.get(a.guest_id).cards=["r3","g4","y8"];
-  g.draw_pile.unshift("r0");
-  proSweep();
+  room.hands.get(a.guest_id).cards=["r3","g4","y8"];g.draw_pile.unshift("r0");
+  call("draw_card",{p_token:a.token,p_code:s.code});
   const obs=g.public_history[a.guest_id]||[];
-  assert.equal(obs.some(e=>e.kind==="no_play_draw"&&e.color==="b"),true);
-  assert.ok(inferColorGaps(obs).b>0);
+  assert.equal(obs.some(e=>e.kind==="no_play_draw"),false);
+  assert.equal(obs.some(e=>e.kind==="voluntary_draw"),true);
 });
-
 
 test("três bloqueios com dois oponentes pulam B, C, B; nunca o próprio autor",()=>{
   const s=setup(),{g,room,a,b,bot}=s;s.setTurn(a.guest_id);
@@ -1331,26 +1330,23 @@ test("Negação impede jogar outra carta depois de anular a compra",()=>{
   assert.equal(g.discard_pile.at(-1),"N");
   assert.equal(g.pending_draw,0);
 });
-test("todos os avisos privados de autopass são visíveis apenas ao próprio jogador",()=>{
-  const s=setup(),{room,g,a,b}=s;
-  s.setTurn(a.guest_id);g.discard_pile=["b3"];g.current_color="b";g.draw_pile=["r2","y2"];
-  room.hands.get(a.guest_id).cards=["r0","y9"];
-  proSweep();
+test("timeout compra uma vez e avisa apenas o jogador inativo",()=>{
+  const s=setup(),{room,g,a,b}=s;s.setTurn(a.guest_id);
+  g.discard_pile=["b3"];g.current_color="b";g.draw_pile=["r2","y2"];
+  room.hands.get(a.guest_id).cards=["r0","y9"];g.turn_started_at=Date.now()-21000;
+  proSweep();assert.equal(room.hands.get(a.guest_id).cards.length,3);
   const own=call("get_room_state",{p_token:a.token,p_code:s.code}).game;
   const others=call("get_room_state",{p_token:b.token,p_code:s.code}).game;
-  assert.equal(own.private_notice.kind,"auto_pass");
-  assert.equal(others.private_notice,null);
-  assert.equal(own.private_notice.message.includes("vez passou"),true);
+  assert.equal(own.private_notice.kind,"timeout");assert.equal(others.private_notice,null);
 });
-test("compra manual sem carta útil cria aviso privado de vez passada",()=>{
-  const s=setup(),{room,g,a,b}=s;s.setTurn(a.guest_id);
-  g.discard_pile=["b7"];g.current_color="b";g.draw_pile=["r3"];
+test("timeout após compra manual passa sem comprar novamente",()=>{
+  const s=setup(),{room,g,a}=s;s.setTurn(a.guest_id);
+  g.discard_pile=["b7"];g.current_color="b";g.draw_pile=["r3","y2"];
   room.hands.get(a.guest_id).cards=["y1","g9"];
   call("draw_card",{p_token:a.token,p_code:s.code});
-  const state=call("get_room_state",{p_token:a.token,p_code:s.code}).game;
-  assert.equal(state.private_notice.kind,"auto_pass");
-  assert.equal(state.last_action.type,"auto");
-  assert.notEqual(state.current_player,a.guest_id);
+  g.turn_started_at=Date.now()-21000;proSweep();
+  assert.equal(room.hands.get(a.guest_id).cards.length,3);
+  assert.notEqual(g.turn_order[g.turn_idx],a.guest_id);
 });
 test("um bloqueio com Negação expira caso o jogador não decida",()=>{
   const s=setup(),{room,g,a,b,bot}=s;s.setTurn(a.guest_id);
