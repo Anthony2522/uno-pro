@@ -2,6 +2,7 @@
 // Ported 1:1 from the original database functions (register_guest … catch_uno).
 // All state lives in this Node process: a restart (e.g. Render Free going to sleep) wipes it.
 import crypto from "node:crypto";
+import { assignRoomAvatars } from "./avatars.js";
 
 export class RpcError extends Error {
   constructor(code, status = 400) {
@@ -439,11 +440,14 @@ const handlers = {
     const r = findRoom(p_code);
     if (!isMember(r, me.id)) fail("NOT_MEMBER", 403);
     const t = now();
+    // Shared by online and offline engines; every viewer gets identical assignments.
+    assignRoomAvatars(r.members);
     const members = r.members.map((m) => {
       const g = store.guestsById.get(m.guest_id);
       const h = r.hands.get(m.guest_id);
       return {
         id: m.guest_id,
+        avatar_index: m.avatar_index,
         nickname: g?.nickname ?? "?",
         online: (g?.last_seen ?? 0) > t - LIMITS.onlineMs,
         is_host: m.guest_id === r.host_id,

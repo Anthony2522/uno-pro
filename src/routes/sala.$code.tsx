@@ -18,7 +18,7 @@ import { api, type GameState, type RuleSettings } from "@/lib/uno/api";
 import type {CardSettings} from "@/lib/uno/cardSettings";
 import { errorMessage, toGameError } from "@/lib/uno/errors";
 import { sfx,playUnoVoice } from "@/lib/uno/sound";
-import {PlayerAvatar} from "@/components/uno/PlayerAvatar";
+import {PlayerAvatar, RoomAvatarProvider} from "@/components/uno/PlayerAvatar";
 import {Logo} from "@/components/uno/Logo";
 import { useRoom } from "@/lib/uno/useRoom";
 import {offlineStorageError} from "@/lib/uno/offlineRuntime";
@@ -240,6 +240,7 @@ function RoomPage() {
     });
 
   return (
+    <RoomAvatarProvider members={state.members}>
     <div className={playing ? "flex h-dvh min-h-0 flex-col overflow-hidden" : "flex min-h-dvh flex-col"}>
       <AppHeader manualRules={state.room.rules} manualCards={state.room.cards_enabled}>
         <div className="mr-1 hidden min-w-0 flex-col items-end text-right md:flex">
@@ -413,5 +414,6 @@ function RoomPage() {
         onClose={() => g && setDismissedRound(g.round)}
       />
     </div>
+    </RoomAvatarProvider>
   );
 }

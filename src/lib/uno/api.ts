@@ -9,6 +9,7 @@ export type Guest = { guest_id: string; token: string; nickname: string;google_l
 
 export type Member = {
   id: string;
+  avatar_index?: number;
   nickname: string;
   online: boolean;
   is_host: boolean;
