@@ -54,7 +54,7 @@ Nas configurações avançadas, a **quantidade de cartas iniciais** é a primeir
 - O centro mostra o **total acumulado de cartas de come** (+2, +6, +12, ...). Bloqueios acendem um sinal grande no centro e sinais menores sobre os alvos. Inversão de direção aparece como setas giratórias, sem aviso escrito.
 - O botão da **Regra do 9** fica grande, vermelho e isolado acima da mão para reduzir toques involuntários em “Terminar vez”. Avisos de compra automática ou de vez passada tornam-se grandes e fáceis de perceber.
 - O botão de **engrenagem** à esquerda da barra da mão permite alternar a ordenação (número/sequência, por padrão; ou cor) e o formato (padrão atual, por padrão; ou leque). A escolha fica salva neste navegador.
-- O **corte** só pode acontecer três segundos após uma nova carta aparecer no descarte. Uma tentativa inválida fora da vez inicia **quatro segundos** de espera antes da próxima tentativa. Essas restrições também são conferidas pelo servidor.
+- O **corte** pode acontecer dois segundos após uma nova carta aparecer no descarte, exceto para quem jogou a carta ainda visível no topo: depois de passar a vez, pode cortar imediatamente. Uma tentativa inválida fora da vez inicia **quatro segundos** de espera antes da próxima tentativa. Essas restrições também são conferidas pelo servidor.
 - Quando alguém grita **UNO** corretamente, todos veem seu avatar em um balão de fala com a logo e ouvem a gravação enviada para o jogo, respeitando a opção de silenciar. Navegadores que bloqueiam reprodução de áudio automática podem exigir interação prévia.
 - O texto do manual foi reduzido e prioriza **“carta de come”** em vez de detalhes internos do jogo.
 

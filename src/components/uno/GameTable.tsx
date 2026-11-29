@@ -283,7 +283,7 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
       const openAt=new Date(game.cut_available_at??game.turn_started_at).getTime();
       if(clock<retryAt){toast.info(language==="en"?"Wait four seconds before another cut.":"Aguarde 4 segundos para tentar cortar novamente.",{duration:1600});return;}
       if(sameCardFace(c,game.top_card)&&clock<openAt){
-        toast.info(language==="en"?"Cut opens three seconds after the card appears.":"O corte fica disponível 3 segundos após a carta aparecer.",{duration:1600});return;
+        toast.info(language==="en"?"Cut opens two seconds after the card appears.":"O corte fica disponível 2 segundos após a carta aparecer.",{duration:1600});return;
       }
       if(!canPlay(c)){
         setCutRetryUntil(clock+4000);
@@ -468,15 +468,17 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
           </button>
 
           <div data-discard-pile className={cn("relative rounded-[14%] ring-4 ring-offset-4 ring-offset-navy transition-all", RING[game.current_color])}>
-            <div key={`${game.direction}-${game.current_color}`} className={cn("uno-direction-orbit pointer-events-none absolute -inset-9 z-0",game.direction===1?"uno-direction-cw":"uno-direction-ccw")}
+            {game.turn_order.length>2&&<div key={`${game.direction}-${game.current_color}`} className={cn("uno-direction-orbit pointer-events-none absolute z-0",game.direction===1?"uno-direction-cw":"uno-direction-ccw")}
                role="img" aria-label={game.direction===1?"Sentido horário":"Sentido anti-horário"}>
                <svg viewBox="0 0 160 160" className="h-full w-full" aria-hidden="true">
-                 <path d="M45 22 A65 65 0 0 1 137 68" fill="none" stroke="var(--uno-fx-main)" strokeWidth="8" strokeLinecap="round"/>
-                 <path d="M119 57 L139 77 L147 49 Z" fill="var(--uno-fx-soft)"/>
-                 <path d="M115 138 A65 65 0 0 1 23 92" fill="none" stroke="var(--uno-fx-main)" strokeWidth="8" strokeLinecap="round"/>
-                 <path d="M41 103 L21 83 L13 111 Z" fill="var(--uno-fx-soft)"/>
+                 <g transform={game.direction===1?undefined:"translate(160 0) scale(-1 1)"}>
+                   <path d="M80 17 A63 63 0 0 1 143 80" fill="none" stroke="var(--uno-fx-main)" strokeWidth="7" strokeLinecap="round"/>
+                   <path d="M133 71 L143 91 L153 71 Z" fill="var(--uno-fx-soft)"/>
+                   <path d="M80 143 A63 63 0 0 1 17 80" fill="none" stroke="var(--uno-fx-main)" strokeWidth="7" strokeLinecap="round"/>
+                   <path d="M7 89 L17 69 L27 89 Z" fill="var(--uno-fx-soft)"/>
+                 </g>
                </svg>
-             </div>
+             </div>}
              <UnoCard key={game.seq + game.top_card} card={game.top_card} mirrorAs={game.top_card==="Q"?(game.mirror_played_as||game.last_wild):undefined} size="lg" className="uno-center-card" rotate={((game.seq * 37) % 14) - 7} />
             {pileCover&&(
               <div className="absolute inset-0 z-10"><UnoCard card={pileCover.card} size="lg" className="uno-center-card" /></div>

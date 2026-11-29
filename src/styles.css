@@ -703,9 +703,9 @@
 .uno-photo-game .uno-table{position:absolute;inset:20% 16% 18%;width:auto;overflow:visible;z-index:2;pointer-events:none;}
 .uno-photo-game .uno-table::before{display:none;}
 .uno-photo-game .uno-table button,.uno-photo-game .uno-table [role=alert]{pointer-events:auto;}
-.uno-photo-game .uno-stack{gap:12px;}
+.uno-photo-game .uno-stack{gap:clamp(30px,9vw,54px);}
 .uno-photo-game .uno-center-card{width:min(17vw,11dvh,76px)!important;}
-.uno-photo-game .uno-direction-orbit{inset:-20px;}
+.uno-photo-game .uno-direction-orbit{inset:auto;left:50%;top:50%;width:calc(100% + 54px);height:auto;aspect-ratio:1;translate:-50% -50%;}
 .uno-photo-game .uno-turn-controls{max-width:100%;flex-wrap:wrap;gap:3px;}
 .uno-photo-game .uno-turn-controls>div{background:#101c48e8;color:white;text-align:center;padding:5px 9px;}
 .uno-photo-game .uno-opponents.uno-seat-ring{position:absolute;inset:0;display:block;height:100%;max-height:none;width:100%;overflow:visible;z-index:4;pointer-events:none;padding:0;}

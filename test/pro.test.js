@@ -4,7 +4,7 @@ import {store, newDeck, isRoach, roachChainId, makeRoach, CUSTOM_CARD_KEYS, norm
 import {serializeState,hydrateState} from "../server/persistence.js";
 import {proRpc,proSweep,chooseNineDelay,chooseCutDelay,chooseDrawReplyDelay,chooseBotMoveDelay,chooseBotUnoDelay,BOT_NAMES} from "../server/pro.js";
 import { inferColorGaps,chooseHardPlan } from "../server/hardBotStrategy.js";
-// Legacy tests exercise cut mechanics independently of the new 3s entry gate.
+// Legacy tests exercise cut mechanics independently of the new 2s entry gate.
 const call=(fn,args)=>{
   if(fn==="play_card"){
     const g=store.roomsByCode.get(args?.p_code)?.game;
@@ -285,8 +285,8 @@ test("probabilidades exatas dos bots no desafio do 9 e no corte",()=>{
   assert.equal(chooseNineDelay("hard",()=>0.74999),2000);
   assert.equal(chooseNineDelay("hard",()=>0.75),5000);
   assert.equal(chooseCutDelay("easy",()=>0),40000);
-  assert.equal(chooseCutDelay("hard",()=>0),3000);
-  assert.equal(chooseCutDelay("hard",()=>0.1999),3000);
+  assert.equal(chooseCutDelay("hard",()=>0),2000);
+  assert.equal(chooseCutDelay("hard",()=>0.1999),2000);
   assert.equal(chooseCutDelay("hard",()=>0.20),10000);
   assert.equal(chooseCutDelay("hard",()=>0.3999),10000);
   assert.equal(chooseCutDelay("hard",()=>0.40),20000);
@@ -335,7 +335,7 @@ test("corte de bot respeita o tempo agendado e registra quem foi cortado",()=>{
   proSweep();
   assert.equal(g.effects.some(e=>e.type==="cut"),false);
   g.bot_cut.due[s.bot]=Date.now()-1;
-  g.cut_open_at=Date.now()-1; // Simulates the required three seconds.
+  g.cut_open_at=Date.now()-1; // Simulates the required two seconds.
   proSweep();
   const cut=g.effects.find(e=>e.type==="cut");
   assert.ok(cut);
@@ -2725,12 +2725,12 @@ test("novo baralho pode trazer Coringa Dobro quando outro está na mão; desativ
 });
 
 
-test("corte só abre após 3 segundos; tentativa inválida impede novos cortes por 4 segundos",()=>{
+test("corte só abre após 2 segundos; tentativa inválida impede novos cortes por 4 segundos",()=>{
   const s=setup(),{g,room,a,b}=s;
   s.setTurn(a.guest_id);g.discard_pile=["b5"];g.current_color="b";
   room.hands.get(a.guest_id).cards=["b2","r9"];
   room.hands.get(b.guest_id).cards=["r3","b5","g0"];
-  g.cut_open_at=Date.now()+3000;
+  g.cut_open_at=Date.now()+2000;
   assert.throws(()=>proRpc("play_card",{p_token:b.token,p_code:s.code,p_card:"b5"}),/CUT_TOO_EARLY/);
   assert.equal(g.turn_order[g.turn_idx],a.guest_id);
   assert.equal(g.cut_denied_until?.[b.guest_id],undefined,"corte válido antecipado não gera punição");
@@ -2760,4 +2760,34 @@ test("tempo normal e para revidar: 20s, sem defesa mantém 4 a 7s",()=>{
   t.play(aa,"W4","r");t.end(aa);
   const ms=bt.pending_draw_deadline-Date.now();
   assert.ok(ms>19000&&ms<=20000,ms);
+});
+
+test("self-cut is immediate after end turn; other players must wait",()=>{
+  const s=setup(),{g,room,a,b}=s;
+  s.setTurn(a.guest_id);g.discard_pile=["b3"];g.current_color="b";
+  room.hands.get(a.guest_id).cards=["b4","b5","b5","r5","g0"];
+  room.hands.get(b.guest_id).cards=["b5","g6"];
+  s.play(a,"b4");s.play(a,"b5");s.end(a);
+  const available=proRpc("get_room_state",{p_token:a.token,p_code:s.code}).game.cut_available_at;
+  assert.ok(Date.parse(available)<=Date.now());
+  proRpc("play_card",{p_token:a.token,p_code:s.code,p_card:"b5"});
+  assert.equal(g.turn_order[g.turn_idx],a.guest_id);
+  proRpc("play_card",{p_token:a.token,p_code:s.code,p_card:"r5"});
+  assert.deepEqual(g.turn_cards,["b5","r5"]);
+  assert.throws(()=>proRpc("play_card",{p_token:b.token,p_code:s.code,p_card:"b5"}),/CUT_NOT_ALLOWED/);
+});
+test("bot automatically reclaims its own discard after passing",()=>{
+  const s=setup(),{g,room,bot}=s;
+  s.setTurn(bot);g.discard_pile=["b3"];g.current_color="b";
+  room.hands.get(bot).cards=["b4","b4","r4","g7"];
+  // Drive the bot with a deterministic one-card plan, then let the real sweep cut.
+  g.bot_move={id:bot,due:Date.now()-1,played:0,plan:["b4"],color:"b"};
+  proSweep();
+  assert.equal(g.bot_cut.source,bot);
+  assert.ok(g.bot_cut.due[bot]<=Date.now());
+  proSweep();
+  assert.ok(g.effects.some(e=>e.type==="cut"&&e.by===bot));
+  assert.equal(room.hands.get(bot).cards.filter(c=>c==="b4").length,0);
+  assert.equal(g.turn_order[g.turn_idx],bot);
+  assert.deepEqual(g.bot_move.plan,["r4"]);
 });

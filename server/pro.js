@@ -34,8 +34,8 @@ export function chooseNineDelay(difficulty, random=Math.random) {
 export function chooseCutDelay(difficulty, random=Math.random) {
   if(difficulty!=="hard")return 40000;
   const roll=random();
-  // 20% three seconds, 20% ten, 40% twenty, 20% skip the cut.
-  return roll<.2?3000:roll<.4?10000:roll<.8?20000:null;
+  // 20% two seconds, 20% ten, 40% twenty, 20% skip the cut.
+  return roll<.2?2000:roll<.4?10000:roll<.8?20000:null;
 }
 const weight = c => c==="W5" ? 5 : c==="W4" ? 4 : c?.slice(1)==="D" || c?.slice(1)==="T" ? 2 : 0;
 const value = c => isRoach(c)?"A":wild(c) ? c : c.slice(1);
@@ -93,25 +93,70 @@ function legalDrawCounters(r,id){
 function canAnswerDebt(r,id){
   return hasNegation(r,id)||legalDrawCounters(r,id).length>0;
 }
+const CUT_DELAY_MS=2000;
+// The owner of the visible discard can reclaim it immediately after passing.
+// Use card movement, not last_action (which is overwritten by end/pass/draw).
+function ownDiscard(g,id){
+  const move=g.card_moves?.at(-1);
+  return !!move&&move.by===id&&move.card===top(g);
+}
+function cutOpenAt(g,id){
+  const move=g.card_moves?.at(-1);
+  return ownDiscard(g,id)?move.at:(g.cut_open_at??((move?.at??g.turn_started_at)+CUT_DELAY_MS));
+}
+// Find a follow-up repeat or consecutive run after a fresh number cut.
+// Prefer the longer legal combination, retaining the actual card identities.
+function cutContinuation(r,id,card){
+  const g=r.game,rules=ready(r);
+  if(!/^[rygb][0-9]$/.test(card)||g.pending_draw)return [];
+  const available=hand(r,id).cards.filter(c=>allowedDuringRestrictions(g,c,id));
+  const repeat=rules.repeat?available.filter(c=>value(c)===value(card)):[];
+  const runs=rules.sequence?[1,-1].map(step=>{
+    const result=[];
+    for(let n=Number(card[1])+step;n>=0&&n<=9;n+=step){
+      const next=card[0]+n;
+      if(!available.includes(next))break;
+      result.push(next);
+    }
+    return result;
+  }):[];
+  return [repeat,...runs].sort((a,b)=>b.length-a.length)[0]||[];
+}
+// If a sequence and a duplicate meet at the same endpoint, finish the
+// current combo and reclaim that endpoint before another player can move.
+function shouldSplitForSelfCut(r,id){
+  const g=r.game,card=top(g);
+  if(!ready(r).cut||!g.turn_cards?.length||g.pending_draw||g.nine||
+    !/^[rygb][0-8]$/.test(card)||!ownDiscard(g,id))return false;
+  const cards=hand(r,id).cards;
+  if(!cards.includes(card)||!allowedDuringRestrictions(g,card,id))return false;
+  const rest=cards.slice();rest.splice(rest.indexOf(card),1);
+  const repeat=ready(r).repeat&&rest.some(c=>value(c)===value(card));
+  const run=ready(r).sequence&&rest.some(c=>/^[rygb][0-9]$/.test(c)&&c[0]===card[0]&&Math.abs(Number(c[1])-Number(card[1]))===1);
+  // Only break a normal plan to unlock a different combination mode.
+  return g.turn_mode==="sequence"?repeat:g.turn_mode==="repeat"?run:
+    (!ready(r).repeat||!ready(r).sequence)?false:repeat&&run;
+}
 function planBotCut(r,source) {
   const g=r.game;
   if(!g || g.status!=="playing")return;
   const topCard=top(g),start=clock();
   const due={};
   if(ready(r).cut)for(const id of g.turn_order) {
-    if(id===source || !isBot(id) || !hand(r,id).cards.some(card=>sameCardFace(card,topCard)))continue;
+    if(!isBot(id) || !hand(r,id).cards.some(card=>sameCardFace(card,topCard)))continue;
     const difficulty=store.guestsById.get(id)?.difficulty;
-    const delay=chooseCutDelay(difficulty);
+    const delay=id===source?0:chooseCutDelay(difficulty);
     if(delay!==null)due[id]=start+delay;
   }
   g.bot_cut={top:topCard,source,at:start,due};
-  g.cut_open_at=start+3000;
+  g.cut_open_at=Math.max(start,g.deal_ends_at||0)+CUT_DELAY_MS;
 }
 function botCutTick(r) {
   const g=r.game,w=g?.bot_cut;
   if(!w || g.status!=="playing" || g.nine || actionLocked(g) || !ready(r).cut || w.top!==top(g))return;
-  for(const [id,due] of Object.entries(w.due)) {
-    if(clock()<due || id===current(g) || !g.turn_order.includes(id) || !hand(r,id).cards.some(card=>sameCardFace(card,w.top)))continue;
+  // Resolve a prepared self-cut ahead of ordinary reaction cuts.
+  for(const [id,due] of Object.entries(w.due).sort(([a,at],[b,bt])=>(a===w.source?-1:b===w.source?1:at-bt))) {
+    if(clock()<due || clock()<cutOpenAt(g,id) || id===current(g) || !g.turn_order.includes(id) || !hand(r,id).cards.some(card=>sameCardFace(card,w.top)))continue;
     if(g.pending_draw && (!ready(r).stack || !canCounter(g,w.top)))continue;
     try {
       const counts={r:0,y:0,g:0,b:0};
@@ -119,8 +164,14 @@ function botCutTick(r) {
       const color=Object.keys(counts).sort((a,b)=>counts[b]-counts[a])[0];
       const cuttingCard=hand(r,id).cards.find(card=>sameCardFace(card,w.top));
       if(!cuttingCard)continue;
-      play(r,id,cuttingCard,color);
-      if(g.status==="playing" && !g.round_ends_at && current(g)===id && !g.vortex_queue) finish(r);
+      const target=reflected(g,cuttingCard)==="X"?g.turn_order.filter(p=>p!==id).sort((a,b)=>hand(r,a).cards.length-hand(r,b).cards.length)[0]:undefined;
+      play(r,id,cuttingCard,color,target);
+      if(g.status==="playing" && !g.round_ends_at && current(g)===id && !g.vortex_queue && !g.wild_pending_color && !g.detective_pending_color && g.turn_cards?.length){
+        const plan=cutContinuation(r,id,cuttingCard);
+        if(plan.length&&id===w.source){
+          g.bot_move={id,due:clock()+1000,played:1,plan,color,target};
+        }else finish(r);
+      }
     } catch (e) { if(!(e instanceof RpcError))throw e; }
     break;
   }
@@ -598,8 +649,8 @@ function play(r,id,card,color,targetId,options={}){
       g.cut_denied_until[id]=clock()+4000;
       fail("CUT_NOT_ALLOWED");
     }
-    // Three seconds after a new visible top card; early valid cuts are not penalized.
-    if(clock()<(g.cut_open_at??((g.card_moves?.at(-1)?.at??g.turn_started_at)+3000)))
+    // Ordinary cuts open after two seconds; the last discarder can self-cut immediately.
+    if(clock()<cutOpenAt(g,id))
       fail("CUT_TOO_EARLY");
     if(g.skip_reaction)g.skip_reaction=null;
     if(series.length)finish(r,false,true);
@@ -631,7 +682,7 @@ function play(r,id,card,color,targetId,options={}){
   g.discard_pile.push(card);g.current_color=wild(card)?(color||g.current_color):card[0];
   g.card_moves??=[];g.card_move_seq=(g.card_move_seq||0)+1;
   g.card_moves.push({id:g.card_move_seq,by:id,name:name(id),card,mirror_as:card==="Q"?effective:null,previous_top:previousTop,at:clock()});
-  g.cut_open_at=clock()+3000;
+  g.cut_open_at=clock()+CUT_DELAY_MS;
   // If this card achieves the winning threshold, skip every special effect.
   if(h.cards.length===0 && terminalCard(r,id)){
     if(card==="Q")g.mirror_played_as=effective;
@@ -851,7 +902,7 @@ function hardBotTick(r,id,h){
   if(!h.cards.includes(card))throw new Error("INVALID_HARD_BOT_PLAN");
   play(r,id,card,wild(card)?turn.color:undefined,reflected(g,card)==="X"?turn.target:undefined);
   if(g.status!=="playing"||g.round_ends_at||current(g)!==id||!g.turn_cards?.length||g.vortex_queue)return;
-  if(turn.plan.length===0){finish(r);return;}
+  if(turn.plan.length===0||shouldSplitForSelfCut(r,id)){finish(r);return;}
   turn.due=clock()+2000;
 }
 // One random, server-authoritative move for each opponent affected by Beer.
@@ -979,7 +1030,7 @@ function botTick(r){
     return g.turn_mode==="repeat"?same:g.turn_mode==="sequence"?run:
       (same&&rules.repeat)||(run&&rules.sequence);
   });
-  if(!hasCombo)finish(r);
+  if(!hasCombo||shouldSplitForSelfCut(r,id))finish(r);
 }
 // When every active contestant is a bot, conclude instead of running an
 // unattended bot-only tournament. Keep any already-earned human placement.
@@ -1317,7 +1368,7 @@ export function proRpc(fn,args={}){
     if(args.p_deal_animation===true){
       g.deal_ends_at=clock()+8000;
       g.turn_started_at=g.deal_ends_at;
-      g.cut_open_at=g.deal_ends_at+3000;
+      g.cut_open_at=g.deal_ends_at+CUT_DELAY_MS;
     }
     planBotCut(r,null);
     for(const h of r.hands.values())h.uno_since=null;
@@ -1367,7 +1418,7 @@ export function proRpc(fn,args={}){
       result.game.last_wild=g.last_wild||null;
       result.game.mirror_played_as=g.mirror_played_as||null;
       result.game.card_moves=[...(g.card_moves||[])];
-      result.game.cut_available_at=stamp(g.cut_open_at??((g.card_moves?.at(-1)?.at??g.turn_started_at)+3000));
+      result.game.cut_available_at=stamp(cutOpenAt(g,result.me));
       result.game.cut_retry_at=g.cut_denied_until?.[result.me]?stamp(g.cut_denied_until[result.me]):null;
       result.game.offline_deadline_at=g.solo_paused_at?null:g.offline_since && current(g)===result.game.current_player
         ?stamp(Math.min(g.turn_started_at+20000,g.offline_since+30000)):null;
