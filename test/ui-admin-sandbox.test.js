@@ -218,7 +218,7 @@ test("setas, bloqueio e dívida seguem cor atual vermelha, amarela, verde ou azu
   }
   assert.match(board,/key=\{\`\$\{game\.direction\}-\$\{game\.current_color\}\`\}/);
   assert.match(board,/stroke="var\(--uno-fx-main\)"/);
-  assert.match(board,/stroke="white" strokeWidth="6\.5"/);
+  assert.match(board,/stroke="white" strokeWidth="8\.5"/);
   assert.match(styles,/\.uno-direction-orbit\{[\s\S]*?var\(--uno-fx-shadow\)/);
   assert.match(board,/className="uno-central-skip-icon/);
   assert.match(styles,/\.uno-central-skip-icon\{[\s\S]*?color:var\(--uno-fx-main\)/);
@@ -238,7 +238,7 @@ test("regra do 9 fica em camada independente acima dos avatares e da mesa",()=>{
   assert.match(styles,/\.uno-nine-overlay\{[^}]*pointer-events:auto/);
 });
 
- test("mesa sem feed: compra separada de passar e setas seguem retângulo fixo",()=>{
+ test("mesa sem feed: compra separada de passar e setas longas em órbita circular acima do descarte",()=>{
   const board=read("src/components/uno/GameTable.tsx");
   const route=read("src/routes/sala.$code.tsx");
   const styles=read("src/styles.css");
@@ -251,12 +251,14 @@ test("regra do 9 fica em camada independente acima dos avatares e da mesa",()=>{
   assert.match(board,/Acabar a vez/);
   assert.match(board,/game\.has_drawn\|\|played\.length>0/);
   assert.match(board,/uno-under-piles/);
-  assert.match(board,/<animateMotion/);
+  assert.match(board,/A66 66 0 0 1 146 80/);
+  assert.doesNotMatch(board,/<animateMotion/);
   assert.match(styles,/\.uno-discard-frame\{[^}]*background:#000/);
-  assert.doesNotMatch(styles,/uno-direction-spin/);
+  assert.match(styles,/@keyframes uno-direction-spin/);
+  assert.match(styles,/\.uno-photo-game \.uno-direction-orbit\{[^}]*z-index:30/);
  });
 
-test("active turn flame has dark-blue shaped tongues and stays behind avatar and hand",()=>{
+test("active turn flame has light-blue shaped tongues and stays behind avatar and hand",()=>{
   const board=read("src/components/uno/GameTable.tsx");
   const css=read("src/styles.css");
   const flame=read("public/turn-flame.svg");
@@ -266,5 +268,5 @@ test("active turn flame has dark-blue shaped tongues and stays behind avatar and
   assert.match(css,/uno-seat-active \.uno-seat-avatar\{scale:1\.6/);
   assert.match(css,/uno-blue-fire/);
   assert.match(flame,/linearGradient/);
-  assert.match(flame,/#10249c/);
+  assert.match(flame,/#46c8ff/);
 });

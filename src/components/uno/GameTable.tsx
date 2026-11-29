@@ -320,7 +320,7 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
               <div className="uno-seat-avatar relative">
                 {turn&&<div className="uno-avatar-fire" aria-hidden="true">{Array.from({length:7},(_,i)=><i key={i} style={{"--flame-i":i,"--flame-delay":`${-(i*.23)}s`,"--flame-height":`${70+(i*19)%39}%`} as CSSProperties}/>)}</div>}
                 {turn&&<div className="uno-turn-ring absolute -inset-1.5 rounded-full"
-                  style={{background:`conic-gradient(#2854e6 ${visualTurnProgress}%, rgba(255,255,255,.12) ${visualTurnProgress}%)`}}/>}
+                  style={{background:`conic-gradient(#71ddff ${visualTurnProgress}%, rgba(255,255,255,.12) ${visualTurnProgress}%)`}}/>}
                 <PlayerAvatar id={p.id} name={p.nickname} size="sm" online={p.online} className="relative z-10"/>
                 {blocked&&<div className="uno-seat-blocked pointer-events-none absolute -inset-1 z-20 grid place-items-center rounded-full">
                   <Ban aria-label="Jogador bloqueado" className="size-7"/>
@@ -341,7 +341,7 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
           className={cn("uno-seat uno-local-seat",myTurn&&"uno-seat-active")}>
           <div className="uno-seat-avatar relative">
             {myTurn&&<div className="uno-avatar-fire" aria-hidden="true">{Array.from({length:7},(_,i)=><i key={i} style={{"--flame-i":i,"--flame-delay":`${-(i*.23)}s`,"--flame-height":`${70+(i*19)%39}%`} as CSSProperties}/>)}</div>}
-            {myTurn&&<div className="uno-turn-ring absolute -inset-1.5 rounded-full" style={{background:`conic-gradient(#2854e6 ${visualTurnProgress}%,#ffffff20 ${visualTurnProgress}%)`}}/>}
+            {myTurn&&<div className="uno-turn-ring absolute -inset-1.5 rounded-full" style={{background:`conic-gradient(#71ddff ${visualTurnProgress}%,#ffffff20 ${visualTurnProgress}%)`}}/>}
             <PlayerAvatar id={me} name={byId.get(me)?.nickname??"Você"} size="sm" className="relative z-10"/>
           </div>
           <p className="uno-seat-name w-full truncate text-center font-black" title={byId.get(me)?.nickname}>{byId.get(me)?.nickname??"Você"}</p>
@@ -450,16 +450,14 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
           <div data-discard-pile className={cn("uno-discard-frame relative rounded-[14%] ring-4 ring-offset-0 uno-discard-outline transition-all", RING[game.current_color])}>
             {game.turn_order.length>2&&<div key={`${game.direction}-${game.current_color}`} className={cn("uno-direction-orbit pointer-events-none absolute z-0",game.direction===1?"uno-direction-cw":"uno-direction-ccw")}
                role="img" aria-label={game.direction===1?"Sentido horário":"Sentido anti-horário"}>
-               <svg viewBox="0 0 120 168" className="h-full w-full" aria-hidden="true">
-                 {/* The arrow itself travels a fixed rounded rectangle; the frame never rotates. */}
-                 {[0,1].map(i=><g key={i}>
-                   <path d="M-13 0 H7 M1 -6 L8 0 L1 6" stroke="white" strokeWidth="6.5" fill="none" strokeLinecap="round" strokeLinejoin="round"/>
-                   <path d="M-13 0 H7 M1 -6 L8 0 L1 6" stroke="var(--uno-fx-main)" strokeWidth="4.5" fill="none" strokeLinecap="round" strokeLinejoin="round"/>
-                   <animateMotion dur="5s" begin={i===0?"0s":"-2.5s"} repeatCount="indefinite" rotate="auto"
-                     path={game.direction===1
-                       ?"M60 12 H92 Q108 12 108 28 V140 Q108 156 92 156 H28 Q12 156 12 140 V28 Q12 12 28 12 H60"
-                       :"M60 12 H28 Q12 12 12 28 V140 Q12 156 28 156 H92 Q108 156 108 140 V28 Q108 12 92 12 H60"}/>
-                 </g>)}
+               <svg viewBox="0 0 160 160" className="h-full w-full" aria-hidden="true">
+                 <g transform={game.direction===1?undefined:"translate(160 0) scale(-1 1)"}>
+                   {[0,180].map(angle=><g key={angle} transform={`rotate(${angle} 80 80)`}>
+                     <path d="M80 14 A66 66 0 0 1 146 80" fill="none" stroke="white" strokeWidth="8.5" strokeLinecap="round"/>
+                     <path d="M80 14 A66 66 0 0 1 146 80" fill="none" stroke="var(--uno-fx-main)" strokeWidth="6.5" strokeLinecap="round"/>
+                     <path d="M136 71 L146 92 L156 71 Z" fill="var(--uno-fx-soft)" stroke="white" strokeWidth="1.4" strokeLinejoin="round"/>
+                   </g>)}
+                 </g>
                </svg>
              </div>}
              <UnoCard key={game.seq + game.top_card} card={game.top_card} mirrorAs={game.top_card==="Q"?(game.mirror_played_as||game.last_wild):undefined} size="lg" className="uno-center-card relative z-10" rotate={0} />

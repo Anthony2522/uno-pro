@@ -638,9 +638,11 @@
   box-shadow:inset 0 0 50px #142d1a44;
 }
 .uno-direction-orbit{
-  animation:uno-direction-glow 1.1s ease-out both;
+  animation:uno-direction-spin 9s linear infinite,uno-direction-glow 1.1s ease-out both;
   filter:drop-shadow(0 0 8px var(--uno-fx-shadow));
 }
+.uno-direction-ccw{animation-direction:reverse,normal;}
+@keyframes uno-direction-spin{to{transform:rotate(360deg)}}
 @keyframes uno-direction-glow{
   from{opacity:1;filter:brightness(2.5) drop-shadow(0 0 20px var(--uno-fx-shadow))}
   to{opacity:.85;filter:brightness(1) drop-shadow(0 0 5px var(--uno-fx-shadow))}
@@ -709,7 +711,7 @@
 .uno-photo-game .uno-table button,.uno-photo-game .uno-table [role=alert]{pointer-events:auto;}
 .uno-photo-game .uno-stack{gap:clamp(30px,9vw,54px);}
 .uno-photo-game .uno-center-card{width:min(17vw,11dvh,76px)!important;}
-.uno-photo-game .uno-direction-orbit{inset:-21px -22px;left:auto;top:auto;width:auto;height:auto;aspect-ratio:auto;translate:none;z-index:15;overflow:visible;}
+.uno-photo-game .uno-direction-orbit{inset:auto;left:50%;top:50%;width:calc(100% + 56px);height:auto;aspect-ratio:1;translate:-50% -50%;transform-origin:center;z-index:30;overflow:visible;}
 .uno-direction-orbit svg{display:block;overflow:visible;}
 .uno-discard-frame{--discard-padding:7px;padding:var(--discard-padding);background:#000;isolation:isolate;}
 .uno-under-piles{position:absolute;top:calc(100% + 18px);left:50%;transform:translateX(-50%);z-index:12;display:flex;justify-content:center;white-space:nowrap;}
@@ -747,15 +749,15 @@
 /* Active turn: preserve seat geometry and keep fire behind interactive content. */
 .uno-photo-game .uno-seat-ring .uno-seat-active{scale:1;filter:none;z-index:8;}
 .uno-photo-game .uno-seat-avatar{transform-origin:center bottom;transition:scale .3s cubic-bezier(.2,.75,.25,1),filter .3s ease;}
-.uno-photo-game .uno-seat-active .uno-seat-avatar{scale:1.6;isolation:isolate;filter:drop-shadow(0 0 6px #1746e2) drop-shadow(0 0 12px #10259b99);}
+.uno-photo-game .uno-seat-active .uno-seat-avatar{scale:1.6;isolation:isolate;filter:drop-shadow(0 0 6px #67cfff) drop-shadow(0 0 12px #55caff99);}
 .uno-avatar-fire{position:absolute;inset:-58% -27% -9%;z-index:-1;pointer-events:none;overflow:visible;isolation:isolate;}
-.uno-avatar-fire i{position:absolute;bottom:0;left:calc(var(--flame-i)*13% - 4%);width:34%;height:var(--flame-height);background:url('/turn-flame.svg') center bottom/100% 100% no-repeat;transform-origin:50% 95%;animation:uno-blue-fire 1.14s cubic-bezier(.45,.05,.5,.95) var(--flame-delay) infinite alternate;filter:drop-shadow(0 0 3px #143ac8);will-change:transform,opacity;}
+.uno-avatar-fire i{position:absolute;bottom:0;left:calc(var(--flame-i)*13% - 4%);width:34%;height:var(--flame-height);background:url('/turn-flame.svg') center bottom/100% 100% no-repeat;transform-origin:50% 95%;animation:uno-blue-fire 1.14s cubic-bezier(.45,.05,.5,.95) var(--flame-delay) infinite alternate;filter:drop-shadow(0 0 3px #67d8ff);will-change:transform,opacity;}
 .uno-avatar-fire i:nth-child(2n){animation-duration:.87s;scale:-1 1;}
 .uno-avatar-fire i:nth-child(3n){animation-duration:1.43s;}
-.uno-photo-game .uno-turn-ring{filter:drop-shadow(0 0 6px #2453ed);}
+.uno-photo-game .uno-turn-ring{filter:drop-shadow(0 0 6px #71ddff);}
 .uno-photo-game .uno-hand{position:relative;isolation:isolate;}
-.uno-local-flames{position:absolute;z-index:-1;pointer-events:none;inset:-12px 0 0;overflow:visible;background:radial-gradient(ellipse at center top,#1535bf99,transparent 68%);}
-.uno-local-flames i{position:absolute;left:calc(var(--flame-i) * 8.3%);top:0;width:13%;height:var(--flame-height);background:url('/turn-flame.svg') center bottom/100% 100% no-repeat;filter:drop-shadow(0 0 5px #193dd7aa);transform-origin:50% 100%;animation:uno-hand-fire 1.6s ease-in-out var(--flame-delay) infinite alternate;}
+.uno-local-flames{position:absolute;z-index:-1;pointer-events:none;inset:-12px 0 0;overflow:visible;background:radial-gradient(ellipse at center top,#7edbff88,transparent 68%);}
+.uno-local-flames i{position:absolute;left:calc(var(--flame-i) * 8.3%);top:0;width:13%;height:var(--flame-height);background:url('/turn-flame.svg') center bottom/100% 100% no-repeat;filter:drop-shadow(0 0 5px #71dcffb3);transform-origin:50% 100%;animation:uno-hand-fire 1.6s ease-in-out var(--flame-delay) infinite alternate;}
 @keyframes uno-blue-fire{0%{transform:scale(.85,.78) skewX(-11deg);opacity:.76}45%{transform:scale(1.04,1.12) skewX(9deg);opacity:1}100%{transform:scale(.92,1.28) skewX(-5deg);opacity:.85}}
 @keyframes uno-hand-fire{0%{transform:translateY(-40%) scale(.8,.8) skewX(-12deg);opacity:.55}50%{transform:translateY(-69%) scale(1.1,1.35) skewX(12deg);opacity:.95}100%{transform:translateY(-52%) scale(.9,1.06) skewX(-4deg);opacity:.75}}
 .uno-photo-game .uno-hand-fan-mode{height:min(34dvh,calc(var(--uno-hand-col)*1.8 + 84px));}
