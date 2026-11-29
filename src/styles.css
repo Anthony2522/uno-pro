@@ -746,7 +746,8 @@
 
 /* Active turn: preserve seat geometry and keep fire behind interactive content. */
 .uno-photo-game .uno-seat-ring .uno-seat-active{scale:1;filter:none;z-index:8;}
-.uno-photo-game .uno-seat-active .uno-seat-avatar{scale:1.24;isolation:isolate;transition:scale .25s ease;filter:drop-shadow(0 0 7px #a855f7);}
+.uno-photo-game .uno-seat-avatar{transform-origin:center bottom;transition:scale .3s cubic-bezier(.2,.75,.25,1),filter .3s ease;}
+.uno-photo-game .uno-seat-active .uno-seat-avatar{scale:1.6;isolation:isolate;filter:drop-shadow(0 0 10px #a855f7);}
 .uno-photo-game .uno-seat-active .uno-seat-avatar::before,.uno-photo-game .uno-seat-active .uno-seat-avatar::after{content:"";position:absolute;inset:-24% -18% -12%;z-index:-1;pointer-events:none;border-radius:45% 55% 35% 40%;background:radial-gradient(ellipse at 50% 85%,#e9b4ff 5%,#b348ff 35%,#7131fa88 60%,transparent 78%);filter:blur(4px);transform-origin:50% 95%;animation:uno-purple-fire 1.45s ease-in-out infinite alternate;}
 .uno-photo-game .uno-seat-active .uno-seat-avatar::after{inset:-35% -12% -8%;animation-duration:1.08s;animation-delay:-.6s;opacity:.8;filter:blur(3px);}
 .uno-photo-game .uno-turn-ring{filter:drop-shadow(0 0 6px #c084fc);}
