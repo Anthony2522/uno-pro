@@ -326,7 +326,7 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
         <div className="uno-turn-controls relative z-10 flex shrink-0 items-center justify-center gap-2">
           <div role="status" aria-live="polite"
             className={cn("rounded-full px-3 py-2 font-display text-[11px] font-bold sm:px-5 sm:text-sm",myTurn?"bg-cyan text-navy animate-pulse-ring":"glass")}>
-            {myTurn ? (pending>0&&!played.length ? `${language==="en"?"Counter or draw":"Revidar ou comprar"} · ${debtRemaining}s` : `${language==="en"?"Your turn":"Sua vez"} · ${remaining}s`) : current ? `${language==="en"?"Turn:":"Vez de"} ${current.nickname}` : "…"}
+            {myTurn ? (pending>0&&!played.length ? (language==="en"?"COUNTER OR DRAW":"REVIDE OU COMPRE") : (language==="en"?"YOUR TURN":"SUA VEZ")) : current ? `${current.nickname} ${language==="en"?"is playing":"está jogando"}` : "…"}
           </div>
           {myTurn && !nine && !forcedByBeer && (
             <Button variant="hero" className="h-9 shrink-0 rounded-xl px-3 text-xs sm:h-11 sm:px-4 sm:text-sm"
@@ -343,13 +343,14 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
         {game.vortex_pending && <div role="status" aria-live="polite" className="relative z-20 rounded-xl border border-cyan/40 bg-navy/90 px-3 py-1.5 text-xs font-bold text-cyan">
           Vórtice: {game.vortex_pending.total-game.vortex_pending.remaining}/{game.vortex_pending.total} cartas puxadas
         </div>}
-         {nine && (
-          <div className="uno-nine-panel relative z-20 w-full max-w-md rounded-2xl border border-cyan/50 bg-navy/95 p-4 text-center shadow-glow-cyan">
-            <p className="font-display text-lg font-black">DESAFIO DO 9 · {nineRemaining}s</p>
-            {nineReady ? (
-              <button type="button" disabled={busy} onClick={actions.pressNine} className="mt-2 size-24 rounded-full bg-cyan font-display text-6xl font-black text-navy shadow-glow-cyan active:scale-95">9</button>
-            ) : <p className="mt-2 text-sm text-muted-foreground">{nine.source===me?"Você está salvo!":"Aguardando os demais jogadores…"}</p>}
-            <p className="mt-2 text-sm text-muted-foreground">O último a apertar compra {nine.count} carta(s).</p>
+        {nine&&(
+          <div className="uno-nine-panel w-[min(92vw,22rem)] rounded-3xl border-2 border-red-400/80 bg-red-950/95 p-3 text-center shadow-[0_0_50px_#ff383870]" role="alert">
+            <p className="font-display text-base font-black text-white">{language==="en"?"9 CHALLENGE":"REGRA DO 9"}</p>
+            {nineReady?
+              <button type="button" disabled={busy} onClick={actions.pressNine}
+                className="uno-nine-press mx-auto mt-2 grid size-[min(34vw,9.5rem)] place-items-center rounded-full border-[6px] border-red-200 bg-red-500 font-display text-[5.5rem] font-black leading-none text-white shadow-[0_10px_0_#8b1010,0_0_30px_#ff3838] active:translate-y-1 active:shadow-[0_4px_0_#8b1010]" aria-label="Apertar 9">9</button>
+              :<p className="py-5 font-display text-lg font-black text-white">{nine.source===me?"VOCÊ ESTÁ SALVO!":"AGUARDANDO OS OUTROS"}</p>}
+            <p className="mt-2 text-xs font-bold text-red-100">{language==="en"?"Last player draws cards":"ÚLTIMO A APERTAR COME CARTAS"}</p>
           </div>
         )}
         {myTurn && !forcedByBeer && !!pending && played.length===0 && !nine && (
@@ -404,7 +405,20 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
             {hasNegation&&<Button variant="glass" className="ml-2 h-9 rounded-lg" disabled={busy} onClick={()=>setPendingNegation(true)}>Negar efeito</Button>}
           </div>
         )}
+        {activeSkips.length>0&&<div className="uno-central-skip pointer-events-none absolute inset-0 z-30 flex items-center justify-center" aria-hidden>
+          <Ban className="size-24 animate-pop text-red-500 drop-shadow-[0_0_22px_#ef4444]"/>
+        </div>}
+        {(showAutoNotice||autoDrawNotice)&&<div role="alert" className="uno-auto-callout pointer-events-none absolute inset-x-2 top-1/2 z-40 flex -translate-y-1/2 justify-center">
+          <div className="flex max-w-[92vw] items-center gap-3 rounded-3xl border-2 border-amber-300/70 bg-navy/95 px-5 py-5 shadow-[0_0_45px_#f59e0b77]">
+            {showAutoNotice?<SkipForward className="size-12 shrink-0 text-amber-400"/>:<AlertTriangle className="size-12 shrink-0 text-amber-400"/>}
+            <div>
+              <p className="font-display text-xl font-black leading-tight text-white">{showAutoNotice?"VEZ PULADA!":"COMPRA AUTOMÁTICA!"}</p>
+              <p className="mt-1 text-sm font-semibold text-amber-200">{showAutoNotice?"Sem carta para jogar: você comprou e passou a vez.":"Sem cartas jogáveis: você comprou uma carta."}</p>
+            </div>
+          </div>
+        </div>}
         <div className="uno-stack relative z-10 flex items-center gap-4 sm:gap-8">
+          {pending>0&&<div className="uno-debt-badge pointer-events-none absolute -top-11 left-1/2 z-20 -translate-x-1/2 rounded-2xl border-2 border-amber-300/70 bg-red-600/95 px-4 py-1 font-display text-3xl font-black tabular-nums text-white shadow-[0_0_28px_#fb923c66]" aria-label={`${pending} cartas de come acumuladas`}>+{pending}</div>}
           <button
             type="button"
             onClick={actions.draw}
@@ -421,25 +435,23 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
           </button>
 
           <div data-discard-pile className={cn("relative rounded-[14%] ring-4 ring-offset-4 ring-offset-navy transition-all", RING[game.current_color])}>
-            <UnoCard key={game.seq + game.top_card} card={game.top_card} mirrorAs={game.top_card==="Q"?(game.mirror_played_as||game.last_wild):undefined} size="lg" className="uno-center-card" rotate={((game.seq * 37) % 14) - 7} />
+            <div key={game.direction} className={cn("uno-direction-orbit pointer-events-none absolute -inset-9 z-0",game.direction===1?"uno-direction-cw":"uno-direction-ccw")}
+               role="img" aria-label={game.direction===1?"Sentido horário":"Sentido anti-horário"}>
+               <svg viewBox="0 0 160 160" className="h-full w-full" aria-hidden="true">
+                 <path d="M45 22 A65 65 0 0 1 137 68" fill="none" stroke="#22d3ee" strokeWidth="8" strokeLinecap="round"/>
+                 <path d="M119 57 L139 77 L147 49 Z" fill="#4ade80"/>
+                 <path d="M115 138 A65 65 0 0 1 23 92" fill="none" stroke="#4ade80" strokeWidth="8" strokeLinecap="round"/>
+                 <path d="M41 103 L21 83 L13 111 Z" fill="#22d3ee"/>
+               </svg>
+             </div>
+             <UnoCard key={game.seq + game.top_card} card={game.top_card} mirrorAs={game.top_card==="Q"?(game.mirror_played_as||game.last_wild):undefined} size="lg" className="uno-center-card" rotate={((game.seq * 37) % 14) - 7} />
             {pileCover&&(
               <div className="absolute inset-0 z-10"><UnoCard card={pileCover.card} size="lg" className="uno-center-card" /></div>
             )}
           </div>
         </div>
 
-        <div className="uno-table-status relative z-10 flex flex-wrap items-center justify-center gap-2 text-sm">
-          <span className="glass inline-flex items-center gap-2 rounded-full px-3 py-1.5">
-            <span className={cn("size-3 rounded-full", DOT[game.current_color])} aria-hidden /> {language==="en"?"Color:":"Cor:"} <strong>{language==="en"?({r:"Red",y:"Yellow",g:"Green",b:"Blue"} as Record<string,string>)[game.current_color]:COLOR_NAMES[game.current_color as CardColor]}</strong>
-          </span>
-          <span className="glass inline-flex items-center gap-2 rounded-full px-3 py-1.5" aria-label={game.direction===1?(language==="en"?"Clockwise":"Sentido horário"):(language==="en"?"Counterclockwise":"Sentido anti-horário")}>
-            {game.direction===1
-              ?<RotateCw className="size-4 shrink-0 text-cyan" aria-hidden/>
-              :<RotateCcw className="size-4 shrink-0 text-cyan" aria-hidden/>}
-            {game.direction===1?(language==="en"?"Clockwise":"Sentido horário"):(language==="en"?"Counterclockwise":"Sentido anti-horário")}
-          </span>
-        </div>
-
+        {/* Direction circles the colored discard; no text labels. */}
         {feed && (
           <p key={game.seq} className="relative z-10 max-w-md text-balance px-4 text-center text-sm text-muted-foreground animate-pop" aria-live="polite">
             {feed}
