@@ -8,7 +8,7 @@ export { BOT_NAMES, BOT_NAMES_EN } from "./botNames.js";
 import {rpc as originalRpc, RPC_NAMES as basicNames, store, newDeck, isRoach, roachChainId, CUSTOM_CARD_KEYS, normalizeCardsEnabled, LIMITS, isSoloHumanBotMatch, sweep as basicSweep, onBump as basicOnBump, RpcError} from "./game.js";
 const DEFAULT_RULES = Object.freeze({ repeat:true, sequence:true, nine:true, cut:true, stack:true });
 const BEER_DELAY_MS = 3000;
-// A legal draw defense offers 50 seconds; otherwise sample one 4–6s delay.
+// A legal human draw defense offers 20 seconds (bots act in 2s); otherwise 4–7s.
 export function chooseDrawReplyDelay(canRespond,random=Math.random,isBotPlayer=false){
   return canRespond?(isBotPlayer?2000:20000):4000+Math.round(Math.max(0,Math.min(1,random()))*3000);
 }
@@ -375,7 +375,7 @@ function rememberDraw(r,id,card){
 function finishNine(r){const g=r.game,n=g?.nine;if(!n)return;
   const missing=n.eligible.filter(id=>!n.pressed.includes(id));
   const expired=clock()>=n.deadline;
-  // The challenge itself is not deducted from the next player\u0027s 60 seconds.
+  // The challenge itself is not deducted from the next player\u0027s 20 seconds.
   g.turn_started_at+=Math.max(0,clock()-(n.started_at||clock()));
   // As soon as only one person hasn't pressed, they have already lost.
   if(missing.length>1 && !expired)return;

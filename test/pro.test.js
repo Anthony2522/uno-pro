@@ -335,6 +335,7 @@ test("corte de bot respeita o tempo agendado e registra quem foi cortado",()=>{
   proSweep();
   assert.equal(g.effects.some(e=>e.type==="cut"),false);
   g.bot_cut.due[s.bot]=Date.now()-1;
+  g.cut_open_at=Date.now()-1; // Simulates the required three seconds.
   proSweep();
   const cut=g.effects.find(e=>e.type==="cut");
   assert.ok(cut);

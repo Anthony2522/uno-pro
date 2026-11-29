@@ -177,6 +177,7 @@ test("corte aceita Baratas visualmente iguais mesmo quando pertencem a cadeias d
   g.pending_draw=0;g.nine=null;g.skip_reaction=null;
   g.current_color="r";g.discard_pile=[played];
   room.hands.get(b.guest_id).cards=[other,"g2","y4"];
+  g.cut_open_at=Date.now()-1;
   const result=call("play_card",{p_token:b.token,p_code:code,p_card:other});
   assert.equal(result.ok,true);
   assert.equal(g.turn_order[g.turn_idx],b.guest_id,"o corte rouba a vez");

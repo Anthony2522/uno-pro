@@ -61,7 +61,7 @@ test("manual da sala filtra cada carta e regra usando os controles da partida",(
 
 test("manual adapta as explicações ao empilhamento, Dobro e regras desabilitadas",()=>{
   const noDobro=rulesForRoom(rules,{...DEFAULT_CARDS_ENABLED,WD:false});
-  assert.match(find(noDobro,"W5").descPt,/outro \+5/);
+  assert.match(find(noDobro,"W5").descPt,/Só \+5/);
   assert.doesNotMatch(find(noDobro,"W5").descPt,/Coringa Dobro/);
   const noStack=rulesForRoom({...rules,stack:false},DEFAULT_CARDS_ENABLED);
   assert.equal(find(noStack,"draws").pt,"Compras");
