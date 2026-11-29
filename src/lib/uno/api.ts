@@ -80,6 +80,8 @@ export type GameState = {
   round: number;
   seq: number;
   turn_started_at: string;
+  cut_available_at?: string | null;
+  cut_retry_at?: string | null;
   my_hand: string[];
   pending_uncounterable: boolean;
   action_locked_until?: string | null;
