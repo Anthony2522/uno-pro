@@ -65,6 +65,7 @@ function guard(args){const me=authenticate(args.p_token),r=find(args.p_code);if(
 function game(r){
   if(!r.game||r.game.status!=="playing")fail("GAME_NOT_ACTIVE");
   if(r.game.round_ends_at)fail("ROUND_ENDING");
+  if(clock()<(r.game.deal_ends_at||0))fail("DEALING_CARDS");
   return r.game;
 }
 function ready(room){if(!room.rules)room.rules={...DEFAULT_RULES};return room.rules;}
@@ -1050,6 +1051,7 @@ export function proSweep(){LIMITS.autoPassMs=20_000;const time=clock();
       if(g.solo_paused_at){
         const delta=time-g.solo_paused_at;
         g.turn_started_at+=delta;
+        if(g.deal_ends_at>g.solo_paused_at)g.deal_ends_at+=delta;
         if(g.bot_move?.due)g.bot_move.due+=delta;
         if(g.bot_cut){for(const id of Object.keys(g.bot_cut.due||{}))g.bot_cut.due[id]+=delta;}
         if(g.nine){g.nine.deadline+=delta;g.nine.started_at+=delta;for(const id of Object.keys(g.nine.botTimes||{}))g.nine.botTimes[id]+=delta;}
@@ -1063,6 +1065,7 @@ export function proSweep(){LIMITS.autoPassMs=20_000;const time=clock();
         g.offline_since=null;g.solo_paused_at=null;g.solo_recovery_until=null;g.solo_force_pause=false;bump(r,true);
       }
     }
+    if(time<(g.deal_ends_at||0))continue;
     if(finishWhenOnlyBots(r))continue;
     if(g.vortex_queue){vortexTick(r);continue;}
     if(g.wild_pending_color){
@@ -1149,6 +1152,10 @@ export function proSweep(){LIMITS.autoPassMs=20_000;const time=clock();
 }
 export const RPC_NAMES=[...new Set([...basicNames,"auth_config","google_login","end_turn","accept_draw","press_nine","add_bot","remove_bot","dev_auth","dev_status","dev_delete_public_room","admin_list_rooms","admin_delete_room","update_room_settings","update_winners","negate_effect","accept_skip","resolve_detective","resolve_wild_color","export_solo_snapshot"])];
 export function proRpc(fn,args={}){
+  if(["play_card","end_turn","pass_turn","draw_card","accept_draw","call_uno","catch_uno","press_nine","negate_effect","resolve_detective","resolve_wild_color","accept_skip"].includes(fn)){
+    const {r}=guard(args);
+    if(clock()<(r.game?.deal_ends_at||0))fail("DEALING_CARDS",409);
+  }
   if(fn==="auth_config")return {google_client_id:googleClientId(),persistent_rooms_configured:!!(process.env.UPSTASH_REDIS_REST_URL&&process.env.UPSTASH_REDIS_REST_TOKEN)};
   if(fn==="google_login")return googleLogin(args);
   if(fn==="export_solo_snapshot"){
@@ -1305,6 +1312,13 @@ export function proRpc(fn,args={}){
     const result=originalRpc(fn,args),g=r.game;
     r.winners_target=Math.min(r.winners_target??2,g.turn_order.length-1);
     Object.assign(g,{turn_cards:[],turn_mode:null,turn_step:0,pending_draw:0,pending_draw_deadline:null,pending_uncounterable:false,pending_source:null,nine:null,effects:[],event_seq:0,last_draw_by_id:{},draw_nonce:0,bot_cut:null,bot_move:null,visual_until:0,offline_since:null,card_moves:[],card_move_seq:0,public_history:{},turn_start_color:g.current_color,winners_target:r.winners_target,round_ends_at:null,timeout_counts:{},private_notices:{},private_notice_seq:0,powerless_target:null,powerless_remaining:[],last_wild:null,mirror_played_as:null,roach_chains:{},lock_target:null,lock_color:null,lock_remaining:[],shields:{},swords:{},turn_sword_bonus:0,pending_sword_bonus:0,pending_sword_source:null,solo_paused_at:null,solo_recovery_until:null,solo_force_pause:false,beer_remaining:[],beer_resolving:false,beer_due:null,vortex_queue:null,wild_pending_color:null,wild_pending_since:null,detective_pending_color:null,machine_gun_hits:[],machine_gun_new_by_id:{},machine_gun_seq:0,skip_reaction:null,skip_carry:0});
+    // New game clients opt into a synchronized eight-second opening. Legacy engine
+    // callers retain immediate starts for backwards compatibility.
+    if(args.p_deal_animation===true){
+      g.deal_ends_at=clock()+8000;
+      g.turn_started_at=g.deal_ends_at;
+      g.cut_open_at=g.deal_ends_at+3000;
+    }
     planBotCut(r,null);
     for(const h of r.hands.values())h.uno_since=null;
     return result;
@@ -1312,7 +1326,7 @@ export function proRpc(fn,args={}){
   if(fn==="get_room_state"){const result=originalRpc(fn,args),r=find(args.p_code),g=r.game;result.room.rules=ready(r);result.room.cards_enabled=normalizeCardsEnabled(r.cards_enabled);result.room.initial_cards=r.initial_cards??8;result.room.winners_target=r.winners_target??2;
     result.is_dev=!!authenticate(args.p_token).is_dev;
     result.members=result.members.map(m=>({ ...m,bot:isBot(m.id),difficulty:store.guestsById.get(m.id)?.difficulty||null,spectator:!!r.members.find(x=>x.guest_id===m.id)?.spectator}));
-    if(g&&result.game){result.game.turn_cards=[...(g.turn_cards||[])];result.game.pending_draw=g.pending_draw||0;
+    if(g&&result.game){result.game.deal_ends_at=g.deal_ends_at?stamp(g.deal_ends_at):null;result.game.turn_cards=[...(g.turn_cards||[])];result.game.pending_draw=g.pending_draw||0;
        result.game.pending_draw_deadline=g.pending_draw&&g.pending_draw_deadline!=null?stamp(g.pending_draw_deadline):null;
        result.game.round_ends_at=g.round_ends_at?stamp(g.round_ends_at):null;
       result.game.nine=g.nine?{source:g.nine.source,count:g.nine.count,eligible:[...g.nine.eligible],pressed:[...g.nine.pressed],deadline:stamp(g.nine.deadline)}:null;

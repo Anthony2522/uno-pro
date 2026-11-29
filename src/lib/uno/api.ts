@@ -81,6 +81,7 @@ export type GameState = {
   round: number;
   seq: number;
   turn_started_at: string;
+  deal_ends_at?: string | null;
   cut_available_at?: string | null;
   cut_retry_at?: string | null;
   my_hand: string[];
@@ -236,7 +237,7 @@ export const api = {
     }
     return state;
   },
-  startGame: (token: string, code: string) => call("start_game", { p_token: token, p_code: code }),
+  startGame: (token: string, code: string) => call("start_game", { p_token: token, p_code: code, p_deal_animation: true }),
   updateWinners: (token:string,code:string,winners:number)=>
     call<{ok:boolean;winners_target:number}>("update_winners",{p_token:token,p_code:code,p_winners:winners}),
   resolveDetective: (token:string,code:string,color:CardColor)=>

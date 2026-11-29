@@ -28,6 +28,7 @@ const MESSAGES: Record<string, string> = {
   UNO_NOT_ALLOWED: "Você só pode gritar UNO com 1 carta (ou com 2, na sua vez).",
   CATCH_NOT_ALLOWED: "Tarde demais! Não dá mais para pegar esse jogador.",
   GAME_NOT_ACTIVE: "Não há partida em andamento.",
+  DEALING_CARDS: "Aguarde a distribuição inicial das cartas.",
   ROUND_ENDING: "A rodada já terminou. Aguarde a exibição da última carta.",
   INVALID_COMBO: "Essa carta não continua a sequência.",
   CUT_NOT_ALLOWED: "Não é possível cortar agora.",

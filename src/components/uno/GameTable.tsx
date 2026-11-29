@@ -40,10 +40,14 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
   const {language,tr}=useLanguage();
   const me = state.me;
   const isSpectator=!!state.members.find(p=>p.id===me)?.spectator;
+  const serverOffset=useMemo(()=>Date.now()-Date.parse(state.server_now),[state.server_now]);
+  const dealEnd=game.deal_ends_at?Date.parse(game.deal_ends_at)+serverOffset:0;
   const [pendingDetective,setPendingDetective]=useState<string|null>(null);
   const [pendingNegation,setPendingNegation]=useState(false);
   const [detectiveDismissed,setDetectiveDismissed]=useState(false);
   const [clock,setClock] = useState(Date.now());
+  const dealing=clock<dealEnd;
+  const dealElapsed=Math.max(0,8000-(dealEnd-clock));
 
   const lastMoveId=useRef<number|null>(null);
   const motionTimers=useRef(new Map<number,ReturnType<typeof setTimeout>>());
@@ -64,12 +68,12 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
   },[handOrder,handStyle]);
   const handFan=handStyle==="fan";
   const clockDeadlineMs=20000;
-  useEffect(()=>{const t=setInterval(()=>setClock(Date.now()),350);return()=>clearInterval(t);},[]);
+  useEffect(()=>{const t=setInterval(()=>setClock(Date.now()),dealing?40:350);return()=>clearInterval(t);},[dealing]);
   useEffect(()=>()=>{for(const timer of motionTimers.current.values())clearTimeout(timer);},[]);
   const byId = useMemo(() => new Map(state.members.map((m) => [m.id, m])), [state.members]);
   const roundEnding=!!game.round_ends_at;
   const reactingToSkip=!!game.skip_reaction && game.skip_reaction.target===me && !roundEnding;
-  const myTurn = game.current_player === me && !game.skip_reaction && !roundEnding;
+  const myTurn = game.current_player === me && !game.skip_reaction && !roundEnding && !dealing;
   const forcedByBeer = myTurn && !!game.beer_remaining?.includes(me);
   const lockedColor = myTurn && game.lock_remaining?.includes(me) ? game.lock_color : null;
   const current = game.current_player ? byId.get(game.current_player) : undefined;
@@ -91,6 +95,25 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
   }, [game.turn_order, me, byId]);
 
 
+  // Seats stay in turn-order around the ellipse; reversing changes direction, not seats.
+  const seatIds=isSpectator?opponents.map(p=>p.id):[me,...opponents.map(p=>p.id)];
+  const seats=seatIds.map((id,i)=>{
+    const angle=2*Math.PI*i/Math.max(1,seatIds.length)+(isSpectator?Math.PI:0);
+    return {id,x:50-42*Math.sin(angle),y:50+40*Math.cos(angle)};
+  });
+  const seatById=new Map(seats.map(p=>[p.id,p]));
+  const dealOrder=game.turn_order;
+  const totalDeal=dealOrder.length*state.room.initial_cards;
+  const dealStep=6100/Math.max(1,totalDeal);
+  const completed=Math.max(0,Math.min(totalDeal,Math.floor((dealElapsed-1000-260)/dealStep)+1));
+  const visibleCount=(id:string,full:number)=>!dealing?full:Math.max(0,Math.min(full,Math.ceil((completed-dealOrder.indexOf(id))/Math.max(1,dealOrder.length))));
+  const flightCards=dealing?Array.from({length:totalDeal},(_,i)=>i).flatMap(i=>{
+    const age=dealElapsed-1000-i*dealStep;
+    const target=seatById.get(dealOrder[i%dealOrder.length]??"");
+    if(!target||age<0||age>260)return [];
+    const t=age/260, eased=1-(1-t)*(1-t);
+    return [{i,x:38+(target.x-38)*eased,y:50+(target.y-50)*eased-10*Math.sin(t*Math.PI),rotation:(target.x-38)*t*.65,scale:1-.48*t}];
+  }):[];
   const pending = game.pending_draw || 0;
   const effectiveCard=(c:string)=>c==="Q"?(game.last_wild||"W"):c;
   const counterCard=(c:string)=>{
@@ -140,7 +163,7 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
   const played = game.turn_cards || [];
   const nine = game.nine;
   const canPlay = (c:string) => {
-    if(busy || nine || game.detective_pending_color || game.wild_color_pending_player || game.vortex_pending || forcedByBeer)return false;
+    if(dealing || busy || nine || game.detective_pending_color || game.wild_color_pending_player || game.vortex_pending || forcedByBeer)return false;
     if(game.powerless_remaining?.includes(me) && !/^[rygb][0-9]$/.test(c))return false;
     if(lockedColor && (isWild(c) || c[0]!==lockedColor))return false;
     if(!myTurn)return state.room.rules.cut &&
@@ -254,6 +277,7 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
     }
   },[game.card_moves,me]);
   function onCard(c: string) {
+    if(dealing)return;
     if(!myTurn&&!isSpectator&&state.room.rules.cut&&!nine&&!busy){
       const retryAt=Math.max(cutRetryUntil,new Date(game.cut_retry_at||0).getTime());
       const openAt=new Date(game.cut_available_at??game.turn_started_at).getTime();
@@ -275,7 +299,7 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
   }
 
   return (
-    <main data-current-color={game.current_color} className={cn("uno-game mx-auto flex w-full max-w-5xl min-h-0 flex-1 flex-col overflow-hidden px-2 sm:px-6",roundEnding&&"pointer-events-none")}>
+    <main data-current-color={game.current_color} data-dealing={dealing?"true":"false"} className={cn("uno-game uno-photo-game mx-auto flex w-full min-h-0 flex-1 flex-col overflow-hidden px-2",roundEnding&&"pointer-events-none")}>
       {state.room.sandbox&&<div className="relative z-30 mb-2 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-violet-400/45 bg-violet-500/15 px-3 py-2 text-xs">
         <p className="font-bold text-violet-100">SANDBOX · Você controla {byId.get(me)?.nickname??"Jogador"}.
           <span className="ml-1 font-normal">Toque no status do outro jogador para trocar de mão.</span>
@@ -283,14 +307,14 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
         <div className="flex items-center gap-2">{actions.sandboxToggleBot&&<Button variant="glass" size="sm" disabled={busy} onClick={actions.sandboxToggleBot} title="Alternar bot difícil no outro jogador" aria-label="Alternar bot difícil no outro jogador"><Bot className="size-4"/> {state.members.some(p=>p.bot)?"Desativar bot":"Bot difícil"}</Button>}{actions.sandboxGrant&&<SandboxCardPicker disabled={busy} onGrant={actions.sandboxGrant}/>}</div>
       </div>}
       {roundEnding&&<p role="status" className="mx-auto mb-2 w-fit rounded-xl border border-warning/50 bg-navy/95 px-4 py-2 text-center text-xs font-bold text-warning shadow-glow sm:text-sm">{language==="en"?`Final card on the table · Match ends in ${revealRemaining}s`:`Última carta na mesa · Partida termina em ${revealRemaining}s`}</p>}
-      {/* Every opponent remains visible; compact responsive seat grid, no horizontal scrolling. */}
-      <section aria-label="Adversários" className={cn("uno-opponents uno-seat-grid shrink-0",opponents.length>10&&"uno-seat-grid-dense")}
-        style={{"--seat-columns":String(opponents.length<=3?Math.max(1,opponents.length):opponents.length<=8?4:opponents.length<=12?4:5)} as CSSProperties}>
+      <div className="uno-photo-arena" style={{"--seat-size":seatIds.length<=4?"clamp(44px,13vw,64px)":seatIds.length<=8?"clamp(35px,10vw,49px)":seatIds.length<=12?"clamp(29px,8vw,40px)":"clamp(23px,6.7vw,32px)","--seat-width":seatIds.length<=4?"76px":seatIds.length<=8?"64px":seatIds.length<=12?"53px":"42px"} as CSSProperties}>
+      <section aria-label="Adversários" className="uno-opponents uno-seat-grid uno-seat-ring">
         {opponents.map((p) => {
-          const turn=game.current_player===p.id;
+          const turn=game.current_player===p.id&&!dealing;
+          const pos=seatById.get(p.id);
           const blocked=activeSkips.some(e=>e.targets?.includes(p.id));
           return (
-            <div key={p.id} data-player-seat={p.id} role={state.room.sandbox?"button":undefined}
+            <div key={p.id} data-player-seat={p.id} style={{left:pos?.x+"%",top:pos?.y+"%"}} role={state.room.sandbox?"button":undefined}
               tabIndex={state.room.sandbox?0:undefined}
               aria-label={state.room.sandbox?`Controlar ${p.nickname} no Sandbox`:`${p.nickname}, ${p.card_count} cartas`}
               onClick={()=>{if(state.room.sandbox)actions.sandboxSwitch?.(p.id)}}
@@ -310,7 +334,7 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
               <p className="uno-seat-name mt-1 w-full truncate px-1 text-center text-[11px] font-black leading-tight" title={p.nickname}>{p.nickname}</p>
               <div data-seat-cards className="flex items-center justify-center gap-1" aria-label={`${p.card_count} ${language==="en"?"cards":"cartas"}`}>
                 <span className="relative flex h-4 w-3 items-center"><CardBack size="xs" className="!absolute !h-4 !w-2.5 !rounded-[2px] shadow-sm"/></span>
-                <span className="text-xs font-black tabular-nums text-white">{p.card_count}</span>
+                <span className="text-xs font-black tabular-nums text-white">{visibleCount(p.id,p.card_count)}</span>
                 {(game.shields?.[p.id]||0)>0&&<Shield className="size-3 text-cyan" aria-label="Escudo ativo"/>}
                 {(game.swords?.[p.id]||0)>0&&<Sword className="size-3 text-amber-300" aria-label="Espada ativa"/>}
                 {!p.online&&<WifiOff className="size-3 text-white/50"/>}
@@ -318,15 +342,24 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
             </div>
           );
         })}
+        {!isSpectator&&<div data-player-seat={me} style={{left:"50%",top:"90%"}} aria-current={myTurn?"true":undefined}
+          className={cn("uno-seat uno-local-seat",myTurn&&"uno-seat-active")}>
+          <div className="uno-seat-avatar relative">
+            {myTurn&&<div className="uno-turn-ring absolute -inset-1.5 rounded-full" style={{background:`conic-gradient(#22d3ee ${visualTurnProgress}%,#ffffff20 ${visualTurnProgress}%)`}}/>}
+            <PlayerAvatar id={me} name={byId.get(me)?.nickname??"Você"} size="sm" className="relative z-10"/>
+          </div>
+          <p className="uno-seat-name w-full truncate text-center font-black" title={byId.get(me)?.nickname}>{byId.get(me)?.nickname??"Você"}</p>
+          <span data-seat-cards className="text-xs font-bold">{visibleCount(me,myCount)}</span>
+        </div>}
       </section>
 
       {/* Table */}
       <section aria-label="Mesa" className="uno-table relative flex min-h-0 flex-1 flex-col items-center justify-center gap-2 py-2">
-        <div className="pointer-events-none absolute inset-x-0 top-1/2 mx-auto aspect-square w-[min(90vw,32rem)] -translate-y-1/2 rounded-full bg-felt" aria-hidden />
+
         <div className="uno-turn-controls relative z-10 flex shrink-0 items-center justify-center gap-2">
           <div role="status" aria-live="polite"
             className={cn("rounded-full px-3 py-2 font-display text-[11px] font-bold sm:px-5 sm:text-sm",myTurn?"bg-cyan text-navy animate-pulse-ring":"glass")}>
-            {myTurn ? (pending>0&&!played.length ? (language==="en"?"COUNTER OR DRAW":"REVIDE OU COMPRE") : (language==="en"?"YOUR TURN":"SUA VEZ")) : current ? `${current.nickname} ${language==="en"?"is playing":"está jogando"}` : "…"}
+            {dealing?(language==="en"?"Dealing cards…":"Distribuindo cartas…"):myTurn ? (pending>0&&!played.length ? (language==="en"?"COUNTER OR DRAW":"REVIDE OU COMPRE") : (language==="en"?"YOUR TURN":"SUA VEZ")) : current ? `${current.nickname} ${language==="en"?"is playing":"está jogando"}` : "…"}
           </div>
           {myTurn && !nine && !forcedByBeer && (
             <Button variant="hero" className="h-9 shrink-0 rounded-xl px-3 text-xs sm:h-11 sm:px-4 sm:text-sm"
@@ -452,12 +485,16 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
         </div>
 
         {/* Direction circles the colored discard; no text labels. */}
-        {feed && (
+        {!dealing&&feed && (
           <p key={game.seq} className="relative z-10 max-w-md text-balance px-4 text-center text-sm text-muted-foreground animate-pop" aria-live="polite">
             {feed}
           </p>
         )}
       </section>
+      {dealing&&<div className="uno-deal-flights" aria-hidden="true">
+        {flightCards.map(f=><div key={f.i} className="uno-deal-card" style={{left:f.x+"%",top:f.y+"%",transform:`translate(-50%,-50%) rotate(${f.rotation}deg) scale(${f.scale})`}}><CardBack size="sm"/></div>)}
+      </div>}
+      </div>
 
       {myPlacement&&game.status==="playing"&&(
         <div className="mx-auto mb-2 w-fit rounded-xl border border-warning/50 bg-warning/10 px-4 py-2 text-center text-sm font-bold text-warning">
@@ -491,11 +528,7 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
             </DialogContent>
           </Dialog>
           <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-bold text-foreground" title={`${myCount} cartas na sua mão`}>
-            {myTurn&&<span className="relative mr-1 inline-flex shrink-0 items-center justify-center">
-              <span className="absolute -inset-1 rounded-full" style={{background:`conic-gradient(#22d3ee ${visualTurnProgress}%,#ffffff20 ${visualTurnProgress}%)`}}/>
-              <PlayerAvatar id={me} name={byId.get(me)?.nickname??"Você"} size="sm" className="relative"/>
-            </span>}
-            {myCount}<span className="hidden sm:inline">{myCount===1?" carta":" cartas"}</span>{(game.shields?.[me]||0)>0&&<Shield aria-label="Escudo ativo" className="ml-1 inline-block size-3.5 align-[-2px] text-cyan" strokeWidth={2.7}/>}{(game.swords?.[me]||0)>0&&<Sword aria-label="Espada ativa" className="ml-1 inline-block size-3.5 align-[-2px] text-amber-300" strokeWidth={2.7}/>} </span>
+            {visibleCount(me,myCount)}<span className="hidden sm:inline">{myCount===1?" carta":" cartas"}</span>{(game.shields?.[me]||0)>0&&<Shield aria-label="Escudo ativo" className="ml-1 inline-block size-3.5 align-[-2px] text-cyan" strokeWidth={2.7}/>}{(game.swords?.[me]||0)>0&&<Sword aria-label="Espada ativa" className="ml-1 inline-block size-3.5 align-[-2px] text-amber-300" strokeWidth={2.7}/>} </span>
           <HandCardsGuide cards={hand} trigger={
             <button type="button" title="Ver o significado das cartas especiais que tenho"
               className="glass flex min-h-12 min-w-0 w-full max-w-44 items-center justify-center gap-1 rounded-xl px-1.5 py-1 text-[10px] leading-tight sm:px-2 sm:text-xs">
@@ -503,12 +536,12 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
             </button>
           }/>
           <Button variant="glass" className="h-9 shrink-0 rounded-xl px-2 text-xs sm:px-3"
-            onClick={()=>{if(busy)return;if(!game.can_catch_uno){toast.info(language==="en"?"DESUNO: you can only catch players who have held one card for at least 4 seconds without calling UNO.":"DESUNO: só é possível denunciar quem está há pelo menos 4 segundos com uma carta sem gritar UNO.");return;}actions.catchUno();}}
+            onClick={()=>{if(busy||dealing)return;if(!game.can_catch_uno){toast.info(language==="en"?"DESUNO: you can only catch players who have held one card for at least 4 seconds without calling UNO.":"DESUNO: só é possível denunciar quem está há pelo menos 4 segundos com uma carta sem gritar UNO.");return;}actions.catchUno();}}
             title="Desuno: denuncie quem está há 4 segundos com uma carta sem gritar UNO."
             aria-label="Desuno">
             <ShieldAlert className="size-4 shrink-0"/><span>Desuno</span>
           </Button>
-          <Button variant="glass" className="h-9 shrink-0 rounded-xl px-2 text-xs sm:px-3" onClick={()=>{if(busy)return;if(!canUno){toast.info(language==="en"?"UNO: press when you have one card (or two before playing your second-to-last).":"UNO: aperte quando estiver com uma carta (ou duas antes de jogar a penúltima).");return;}actions.uno();}} aria-label="Gritar UNO">
+          <Button variant="glass" className="h-9 shrink-0 rounded-xl px-2 text-xs sm:px-3" onClick={()=>{if(busy||dealing)return;if(!canUno){toast.info(language==="en"?"UNO: press when you have one card (or two before playing your second-to-last).":"UNO: aperte quando estiver com uma carta (ou duas antes de jogar a penúltima).");return;}actions.uno();}} aria-label="Gritar UNO">
             <Megaphone className="size-4 shrink-0"/><span>UNO</span>
           </Button>
         </div>
@@ -519,7 +552,7 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
         <div ref={handViewportRef} className={cn("uno-hand-scroll no-scrollbar mt-1 min-w-0 overflow-y-hidden px-1 pb-1 pt-1",handFan?"overflow-x-hidden":"overflow-x-auto")}>
           {handFan?
             <div className="uno-hand-fan relative mx-auto h-full w-full">
-              {hand.map((c,i)=>{
+              {hand.slice(0,visibleCount(me,myCount)).map((c,i)=>{
                 const ok=canPlay(c);
                 const count=Math.max(1,hand.length),step=100/Math.max(1,count);
                 const angle=(i-(count-1)/2)*Math.min(5.5,68/Math.max(1,count-1));
@@ -537,7 +570,7 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
             </div>:
             <div className="uno-hand-grid mx-auto grid w-max grid-flow-row gap-x-1.5 gap-y-1"
               style={{gridTemplateColumns:`repeat(${columnCount}, var(--uno-hand-col))`,gridTemplateRows:`repeat(${handRows}, calc(var(--uno-hand-col) * 1.5))`}}>
-              {hand.map((c,i)=>{
+              {hand.slice(0,visibleCount(me,myCount)).map((c,i)=>{
                 const ok=canPlay(c);
                 return <button key={c+"-"+i} data-hand-card={c} type="button" onClick={()=>onCard(c)} aria-label={cardLabel(c,game.last_wild)+(myTurn&&ok?" — jogável":"")} aria-disabled={!ok}
                   className={cn("uno-hand-button relative shrink-0 rounded-[12%] transition-all hover:z-10 hover:-translate-y-1 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan",myTurn&&played.length===0?(ok?"shadow-glow-cyan":"opacity-65"):"",i===freshIndex&&recentDraw&&clock-recentDraw.at<8000&&"uno-recently-drawn",i===replacementIndex&&"uno-machine-new-card")}>

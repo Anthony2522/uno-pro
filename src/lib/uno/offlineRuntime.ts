@@ -53,6 +53,7 @@ function moveClocks(g:any,delta:number){
     if(typeof obj?.[key]==="number"&&obj[key]>0)obj[key]+=delta;
   };
   for(const k of ["turn_started_at","visual_until","beer_due","wild_pending_since"])push(g,k);
+  if(g.deal_ends_at>Date.now()-delta)push(g,"deal_ends_at");
   if(g.vortex_queue)push(g.vortex_queue,"next_at");
   if(g.detective)push(g.detective,"until");
   if(g.skip_reaction)push(g.skip_reaction,"deadline");
@@ -213,7 +214,7 @@ export function startLocalSolo(nickname:string,options?:OfflineRoomConfig){
   for(let i=0;i<botCount;i++)proRpc("add_bot",{
     p_token:guest.token,p_code:room.code,p_difficulty:i<easyBots?"easy":"hard"
   });
-  proRpc("start_game",{p_token:guest.token,p_code:room.code});
+  proRpc("start_game",{p_token:guest.token,p_code:room.code,p_deal_animation:true});
   active={version:VERSION,source:"local",code:room.code,token:guest.token,
     human_id:guest.guest_id,saved_at:Date.now(),
     guests:[],room:{...room,hands:[...room.hands]}};
@@ -240,7 +241,7 @@ export function startLocalSandbox(nickname:string){
   room.code="SBX"+created.code.slice(0,5);
   store.roomsByCode.set(room.code,room);
   proRpc("join_room",{p_token:other.token,p_code:room.code});
-  proRpc("start_game",{p_token:owner.token,p_code:room.code});
+  proRpc("start_game",{p_token:owner.token,p_code:room.code,p_deal_animation:true});
   active={version:VERSION,source:"sandbox",code:room.code,token:owner.token,
     human_id:owner.guest_id,sandbox_opponent_id:other.guest_id,
     sandbox_opponent_token:other.token,sandbox_selected_id:owner.guest_id,

@@ -696,3 +696,35 @@
   .uno-direction-orbit{animation:none;}
   .uno-auto-callout,.uno-debt-badge,.uno-seat-blocked{animation:none;}
 }
+
+/* Custom portrait arena: supplied blue/violet room and a real elliptical seat ring. */
+.uno-photo-game{position:relative;width:100%;max-width:min(100vw,560px);background:#111c4a url('/game-table.webp') center center/100% 100% no-repeat;isolation:isolate;padding-inline:6px;}
+.uno-photo-arena{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;isolation:isolate;}
+.uno-photo-game .uno-table{position:absolute;inset:20% 16% 18%;width:auto;overflow:visible;z-index:2;pointer-events:none;}
+.uno-photo-game .uno-table::before{display:none;}
+.uno-photo-game .uno-table button,.uno-photo-game .uno-table [role=alert]{pointer-events:auto;}
+.uno-photo-game .uno-stack{gap:12px;}
+.uno-photo-game .uno-center-card{width:min(17vw,11dvh,76px)!important;}
+.uno-photo-game .uno-direction-orbit{inset:-20px;}
+.uno-photo-game .uno-turn-controls{max-width:100%;flex-wrap:wrap;gap:3px;}
+.uno-photo-game .uno-turn-controls>div{background:#101c48e8;color:white;text-align:center;padding:5px 9px;}
+.uno-photo-game .uno-opponents.uno-seat-ring{position:absolute;inset:0;display:block;height:100%;max-height:none;width:100%;overflow:visible;z-index:4;pointer-events:none;padding:0;}
+.uno-photo-game .uno-seat-ring .uno-seat{position:absolute;display:flex;align-items:center;flex-direction:column;justify-content:center;width:var(--seat-width);max-height:none;min-height:0;padding:2px 1px;gap:1px;overflow:visible;transform:translate(-50%,-50%);border:0;background:transparent;box-shadow:none;pointer-events:auto;transition:scale .2s,filter .2s;}
+.uno-photo-game .uno-seat-ring .uno-seat-active{scale:1.17;z-index:8;transform-origin:0 0;filter:drop-shadow(0 0 8px #22d3ee);}
+.uno-photo-game .uno-seat-ring .uno-seat-avatar>span>span:first-child{width:var(--seat-size);height:var(--seat-size);border-radius:22%;box-shadow:0 2px 8px #0009;ring:none;}
+.uno-photo-game .uno-seat-ring .uno-seat-avatar img{border-radius:20%;}
+.uno-photo-game .uno-seat-ring .uno-turn-ring{border-radius:24%;inset:-3px;}
+.uno-photo-game .uno-seat-ring .uno-seat-name{margin:1px 0 0;padding:2px 3px;border-radius:7px;background:#0a1439df;color:white;font-size:clamp(8px,2.4vw,11px);line-height:1.1;}
+.uno-photo-game .uno-seat-ring [data-seat-cards]{background:#0a1439db;border-radius:7px;padding:0 4px;min-height:13px;gap:2px;line-height:1;}
+.uno-photo-game .uno-seat-ring [data-seat-cards] span{font-size:10px;}
+.uno-photo-game .uno-hand{background:linear-gradient(transparent,#101035b8 26%,#101035ea);border-color:transparent;backdrop-filter:none;}
+.uno-photo-game .uno-local-seat{z-index:5;}
+.uno-photo-game .uno-deal-flights{position:absolute;inset:0;z-index:12;pointer-events:none;}
+.uno-photo-game .uno-deal-card{position:absolute;filter:drop-shadow(0 2px 6px #22d3ee88);will-change:transform;}
+.uno-photo-game .uno-deal-card>div,.uno-photo-game .uno-deal-card>svg{width:clamp(21px,7vw,42px)!important;}
+.uno-photo-game[data-dealing=true] .uno-stack>button{animation:uno-deck-appear .8s ease-out both;}
+.uno-photo-game[data-dealing=true] [data-discard-pile]{visibility:hidden;}
+.uno-photo-game[data-dealing=true] .uno-hand-toolbar{pointer-events:none;opacity:.55;}
+@keyframes uno-deck-appear{from{opacity:0;transform:translateY(-30px) scale(.5) rotate(-12deg)}to{opacity:1;transform:none}}
+@media(max-height:620px){.uno-photo-game .uno-seat-ring .uno-seat-name{font-size:8px}.uno-photo-game .uno-seat-ring .uno-seat-avatar>span>span:first-child{height:min(var(--seat-size),29px);width:min(var(--seat-size),29px)}}
+@media(prefers-reduced-motion:reduce){.uno-photo-game[data-dealing=true] .uno-stack>button{animation:none}.uno-photo-game .uno-deal-flights{display:none}}
