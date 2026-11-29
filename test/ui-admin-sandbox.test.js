@@ -215,7 +215,7 @@ test("setas, bloqueio e dívida seguem cor atual vermelha, amarela, verde ou azu
   }
   assert.match(board,/key=\{\`\$\{game\.direction\}-\$\{game\.current_color\}\`\}/);
   assert.match(board,/stroke="var\(--uno-fx-main\)"/);
-  assert.match(board,/fill="var\(--uno-fx-soft\)"/);
+  assert.match(board,/stroke="white" strokeWidth="6\.5"/);
   assert.match(styles,/\.uno-direction-orbit\{[\s\S]*?var\(--uno-fx-shadow\)/);
   assert.match(board,/className="uno-central-skip-icon/);
   assert.match(styles,/\.uno-central-skip-icon\{[\s\S]*?color:var\(--uno-fx-main\)/);
@@ -234,3 +234,18 @@ test("regra do 9 fica em camada independente acima dos avatares e da mesa",()=>{
   assert.match(styles,/\.uno-nine-overlay\{[\s\S]*?position:fixed;inset:0;z-index:10000;display:grid;place-items:center;/);
   assert.match(styles,/\.uno-nine-overlay\{[^}]*pointer-events:auto/);
 });
+
+ test("mesa sem feed: compra separada de passar e setas seguem retângulo fixo",()=>{
+  const board=read("src/components/uno/GameTable.tsx");
+  const route=read("src/routes/sala.$code.tsx");
+  const styles=read("src/styles.css");
+  assert.doesNotMatch(board,/describeAction|Comprar e passar|Draw and pass/);
+  assert.doesNotMatch(route,/Card drawn\. Play or end your turn/);
+  assert.match(board,/const showNormalDraw=canDrawNormal&&!hasPlayableNormal/);
+  assert.match(board,/onClick=\{showNormalDraw\?actions\.draw:actions\.end\}/);
+  assert.match(board,/game\.has_drawn\|\|played\.length>0/);
+  assert.match(board,/uno-under-piles/);
+  assert.match(board,/<animateMotion/);
+  assert.match(styles,/\.uno-discard-frame\{[^}]*background:#000/);
+  assert.doesNotMatch(styles,/uno-direction-spin/);
+ });

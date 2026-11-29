@@ -205,9 +205,8 @@ function RoomPage() {
     play: (card, color, targetId) => act(() => api.playCard(token, code, card, color, targetId)),
     draw: () =>
       act(async () => {
-        const r = await api.drawCard(token, code);
+        await api.drawCard(token, code);
         sfx("draw");
-        if (r.card) toast(language==="en"?"Card drawn. Play or end your turn.":"Carta comprada. Jogue ou termine sua vez.");
       }),
     end: () => act(() => api.endTurn(token, code)),
     accept: () => act(() => api.acceptDraw(token, code)),
