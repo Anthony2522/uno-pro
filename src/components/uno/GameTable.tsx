@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { BookOpen, Eye, Hand, Loader2, Megaphone, RotateCcw, RotateCw, Shield, ShieldAlert, SkipForward, WifiOff, Sword, LockKeyhole, Bot, Settings2, Ban, AlertTriangle, ArrowLeftRight } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle } from "@/components/ui/dialog";
+import { Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle,DialogTrigger } from "@/components/ui/dialog";
 import type { RoomState } from "@/lib/uno/api";
 import { cardLabel, cardValue, sameCardFace, COLOR_NAMES, isPlayable, isWild, type CardColor } from "@/lib/uno/cards";
 import { describeAction } from "@/lib/uno/describe";
@@ -466,7 +466,30 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
       )}
       {/* Spectators watch the table without a hand or playable controls. */}
       {isSpectator ? <div className="mx-auto w-full rounded-xl border border-glass-border bg-navy/80 px-4 py-4 text-center text-sm text-muted-foreground">{language==="en"?"You are watching this match. You can join the next round if a seat opens up.":"Você está assistindo à partida. Sua vez de jogar será na próxima rodada, quando houver vaga."}</div> : <section data-my-hand aria-label="Sua mão" className={cn("uno-hand shrink-0 z-20 -mx-2 border-t border-glass-border bg-navy/90 px-2 pb-[max(0.3rem,env(safe-area-inset-bottom))] pt-1 backdrop-blur-xl sm:mx-0 sm:rounded-t-3xl sm:border-x",handRows===1?"uno-hand-single":"uno-hand-double")}>
-        <div className="uno-hand-toolbar grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-1.5 px-1 sm:gap-2">
+        <div className="uno-hand-toolbar grid grid-cols-[auto_auto_minmax(0,1fr)_auto_auto] items-center gap-1 px-1 sm:gap-2">
+          <Dialog>
+            <DialogTrigger asChild><button type="button" className="glass flex size-9 shrink-0 items-center justify-center rounded-xl" title="Configurar ordem e visualização da mão" aria-label="Configurações da mão"><Settings2 className="size-4 text-cyan"/></button></DialogTrigger>
+            <DialogContent className="glass-strong max-w-sm rounded-3xl border-glass-border">
+              <DialogHeader>
+                <DialogTitle>{language==="en"?"My hand":"Minha mão"}</DialogTitle>
+                <DialogDescription>{language==="en"?"Customize sorting and hand display.":"Escolha como ordenar e visualizar suas cartas."}</DialogDescription>
+              </DialogHeader>
+              <div className="space-y-4">
+                <div><p className="mb-2 text-sm font-bold">{language==="en"?"Order":"Organização"}</p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button type="button" aria-pressed={handOrder==="sequence"} onClick={()=>setHandOrder("sequence")} className={cn("rounded-xl border px-3 py-2.5 text-sm font-bold",handOrder==="sequence"?"border-cyan bg-cyan/20 text-cyan":"border-white/15 bg-navy/50")}>123 · {language==="en"?"Sequence":"Sequência"}</button>
+                    <button type="button" aria-pressed={handOrder==="color"} onClick={()=>setHandOrder("color")} className={cn("rounded-xl border px-3 py-2.5 text-sm font-bold",handOrder==="color"?"border-cyan bg-cyan/20 text-cyan":"border-white/15 bg-navy/50")}>🌈 {language==="en"?"Color":"Cor"}</button>
+                  </div>
+                </div>
+                <div><p className="mb-2 text-sm font-bold">{language==="en"?"Hand view":"Visualização"}</p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button type="button" aria-pressed={handStyle==="standard"} onClick={()=>setHandStyle("standard")} className={cn("rounded-xl border px-3 py-2.5 text-sm font-bold",handStyle==="standard"?"border-cyan bg-cyan/20 text-cyan":"border-white/15 bg-navy/50")}>▦ {language==="en"?"Standard":"Padrão"}</button>
+                    <button type="button" aria-pressed={handStyle==="fan"} onClick={()=>setHandStyle("fan")} className={cn("rounded-xl border px-3 py-2.5 text-sm font-bold",handStyle==="fan"?"border-cyan bg-cyan/20 text-cyan":"border-white/15 bg-navy/50")}>🃏 {language==="en"?"Fan":"Leque"}</button>
+                  </div>
+                </div>
+              </div>
+            </DialogContent>
+          </Dialog>
           <span className="whitespace-nowrap text-[11px] font-bold text-foreground sm:text-sm" title="Cartas na sua mão">{myCount} {myCount===1?"carta":"cartas"}{(game.shields?.[me]||0)>0&&<Shield aria-label="Escudo ativo" className="ml-1 inline-block size-3.5 align-[-2px] text-cyan" strokeWidth={2.7}/>}{(game.swords?.[me]||0)>0&&<Sword aria-label="Espada ativa" className="ml-1 inline-block size-3.5 align-[-2px] text-amber-300" strokeWidth={2.7}/>} </span>
           <HandCardsGuide cards={hand} trigger={
             <button type="button" title="Ver o significado das cartas especiais que tenho"
@@ -488,19 +511,35 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
           <p className="mt-2 px-2 text-center text-sm text-cyan">Você comprou {cardLabel(game.drawn_card)} — jogue qualquer carta válida ou termine a vez.</p>
         )}
         
-        <div ref={handViewportRef} className="uno-hand-scroll no-scrollbar mt-1 min-w-0 overflow-x-auto overflow-y-hidden px-2 pb-1 pt-1">
-          <div className="uno-hand-grid mx-auto grid w-max grid-flow-row gap-x-1.5 gap-y-1"
-            style={{gridTemplateColumns:`repeat(${columnCount}, var(--uno-hand-col))`,gridTemplateRows:`repeat(${handRows}, calc(var(--uno-hand-col) * 1.5))`}}>
-            {hand.map((c,i)=>{
-              const ok=canPlay(c);
-              return (
-                <button key={c+"-"+i} data-hand-card={c} type="button" onClick={()=>onCard(c)} aria-label={cardLabel(c,game.last_wild)+(myTurn&&ok?" — jogável":"")} aria-disabled={!ok}
-                  className={cn("uno-hand-button relative shrink-0 rounded-[12%] transition-all hover:z-10 hover:-translate-y-1 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan",myTurn && played.length===0 ? (ok ? "shadow-glow-cyan" : "opacity-65") : "",i===freshIndex&&recentDraw&&clock-recentDraw.at<8000&&"uno-recently-drawn",i===replacementIndex&&"uno-machine-new-card")}>
+        <div ref={handViewportRef} className={cn("uno-hand-scroll no-scrollbar mt-1 min-w-0 overflow-y-hidden px-1 pb-1 pt-1",handFan?"overflow-x-hidden":"overflow-x-auto")}>
+          {handFan?
+            <div className="uno-hand-fan relative mx-auto h-full w-full">
+              {hand.map((c,i)=>{
+                const ok=canPlay(c);
+                const count=Math.max(1,hand.length),step=100/Math.max(1,count);
+                const angle=(i-(count-1)/2)*Math.min(5.5,68/Math.max(1,count-1));
+                const arc=Math.pow((i-(count-1)/2)/Math.max(1,count/2),2);
+                return <button key={c+"-"+i} data-hand-card={c} type="button"
+                  onClick={()=>onCard(c)} aria-label={cardLabel(c,game.last_wild)}
+                  aria-disabled={!ok} className={cn("uno-fan-card absolute bottom-1 origin-bottom rounded-[12%] transition-[filter] hover:z-50 focus-visible:z-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan",
+                    myTurn&&played.length===0?(ok?"drop-shadow-[0_0_8px_#22d3ee]":"opacity-65"):"",
+                    i===freshIndex&&recentDraw&&clock-recentDraw.at<8000&&"uno-recently-drawn",
+                    i===replacementIndex&&"uno-machine-new-card")}
+                  style={{left:`${(i+.5)*step}%`,zIndex:i+1,transform:`translateX(-50%) translateY(${arc*16}px) rotate(${angle}deg)`}}>
                   <UnoCard card={c} mirrorAs={game.last_wild} size="md" className="uno-hand-card"/>
-                </button>
-              );
-            })}
-          </div>
+                </button>;
+              })}
+            </div>:
+            <div className="uno-hand-grid mx-auto grid w-max grid-flow-row gap-x-1.5 gap-y-1"
+              style={{gridTemplateColumns:`repeat(${columnCount}, var(--uno-hand-col))`,gridTemplateRows:`repeat(${handRows}, calc(var(--uno-hand-col) * 1.5))`}}>
+              {hand.map((c,i)=>{
+                const ok=canPlay(c);
+                return <button key={c+"-"+i} data-hand-card={c} type="button" onClick={()=>onCard(c)} aria-label={cardLabel(c,game.last_wild)+(myTurn&&ok?" — jogável":"")} aria-disabled={!ok}
+                  className={cn("uno-hand-button relative shrink-0 rounded-[12%] transition-all hover:z-10 hover:-translate-y-1 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan",myTurn&&played.length===0?(ok?"shadow-glow-cyan":"opacity-65"):"",i===freshIndex&&recentDraw&&clock-recentDraw.at<8000&&"uno-recently-drawn",i===replacementIndex&&"uno-machine-new-card")}>
+                  <UnoCard card={c} mirrorAs={game.last_wild} size="md" className="uno-hand-card"/>
+                </button>;
+              })}
+            </div>}
         </div>
       </section>}
 
