@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { BookOpen, Eye, Hand, Loader2, Megaphone, RotateCcw, RotateCw, Shield, ShieldAlert, SkipForward, WifiOff, Sword, LockKeyhole, Bot } from "lucide-react";
+import { BookOpen, Eye, Hand, Loader2, Megaphone, RotateCcw, RotateCw, Shield, ShieldAlert, SkipForward, WifiOff, Sword, LockKeyhole, Bot, Settings2, Ban, AlertTriangle, ArrowLeftRight } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle } from "@/components/ui/dialog";
@@ -51,6 +51,19 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
   const [pileCover,setPileCover]=useState<{id:number;card:string}|null>(null);
   const handViewportRef=useRef<HTMLDivElement|null>(null);
   const [fitColumns,setFitColumns]=useState(6);
+  const [handOrder,setHandOrder]=useState<"sequence"|"color">(()=>{
+    try{return localStorage.getItem("unopro.hand.order")==="color"?"color":"sequence";}catch{return "sequence";}
+  });
+  const [handStyle,setHandStyle]=useState<"standard"|"fan">(()=>{
+    try{return localStorage.getItem("unopro.hand.style")==="fan"?"fan":"standard";}catch{return "standard";}
+  });
+  const [cutRetryUntil,setCutRetryUntil]=useState(0);
+  const [dismissedPrivate,setDismissedPrivate]=useState<number|null>(null);
+  useEffect(()=>{
+    try{localStorage.setItem("unopro.hand.order",handOrder);localStorage.setItem("unopro.hand.style",handStyle);}catch{/* Private browsing */}
+  },[handOrder,handStyle]);
+  const handFan=handStyle==="fan";
+  const clockDeadlineMs=20000;
   useEffect(()=>{const t=setInterval(()=>setClock(Date.now()),350);return()=>clearInterval(t);},[]);
   useEffect(()=>()=>{for(const timer of motionTimers.current.values())clearTimeout(timer);},[]);
   const byId = useMemo(() => new Map(state.members.map((m) => [m.id, m])), [state.members]);
@@ -61,11 +74,13 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
   const lockedColor = myTurn && game.lock_remaining?.includes(me) ? game.lock_color : null;
   const current = game.current_player ? byId.get(game.current_player) : undefined;
   const hand = useMemo(()=>{
-    const colors=["b","y","g","r"], special=["R","S","H","E","L","V","C","A","W","D","T","W4","W5","X","B","N","P","M","Q"];
+    const colors=["b","y","g","r"], special=["R","S","H","E","L","V","C","A","W","D","T","W4","W5","WD","X","B","N","P","M","Q"];
     const col=(c:string)=>colors.indexOf(c[0]??"")===-1?4:colors.indexOf(c[0]??"");
     const rank=(c:string)=>{const v=cardValue(c);return /^\d$/.test(v)?Number(v):10+Math.max(0,special.indexOf(v));};
-    return [...game.my_hand].sort((a,b)=>rank(a)-rank(b)||col(a)-col(b));
-  },[game.my_hand]);
+    return [...game.my_hand].sort((a,b)=>handOrder==="color"
+      ?col(a)-col(b)||rank(a)-rank(b)
+      :rank(a)-rank(b)||col(a)-col(b));
+  },[game.my_hand,handOrder]);
 
   // Opponents in seat order, starting with whoever plays after me.
   const opponents = useMemo(() => {
@@ -96,7 +111,8 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
     const notice=game.private_notice;
     if(!notice||lastPrivateNotice.current===notice.nonce)return;
     lastPrivateNotice.current=notice.nonce;
-    if(Date.now()-new Date(notice.at).getTime()<9000)
+    if(Date.now()-new Date(notice.at).getTime()<9000 &&
+      !["auto_pass","timeout"].includes(notice.kind))
       toast.info(tr(notice.message),{duration:4600});
   },[game.private_notice?.nonce]);
   const [recentDraw,setRecentDraw] = useState<{card:string;nonce:number;at:number}|null>(null);
@@ -127,7 +143,10 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
     if(busy || nine || game.detective_pending_color || game.wild_color_pending_player || game.vortex_pending || forcedByBeer)return false;
     if(game.powerless_remaining?.includes(me) && !/^[rygb][0-9]$/.test(c))return false;
     if(lockedColor && (isWild(c) || c[0]!==lockedColor))return false;
-    if(!myTurn)return state.room.rules.cut && sameCardFace(c,game.top_card) && (!pending || counterCard(c));
+    if(!myTurn)return state.room.rules.cut &&
+      clock>=new Date(game.cut_available_at??game.turn_started_at).getTime() &&
+      clock>=Math.max(cutRetryUntil,new Date(game.cut_retry_at||0).getTime()) &&
+      sameCardFace(c,game.top_card) && (!pending || counterCard(c));
     if(pending&&!played.length)return counterCard(c);
     if(!played.length)return isPlayable(c,game.top_card,game.current_color);
     const first=played[0]!,last=played[played.length-1]!;
@@ -144,7 +163,7 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
   // Row-major arrangement: first row is in sorted order, second row continues it.
   // Prefer one complete row; use two only if all cards cannot fit without shrinking.
   const columnCount=Math.max(1,myCount<=fitColumns?myCount:Math.max(fitColumns,Math.ceil(myCount/2)));
-  const handRows=myCount>fitColumns?2:1;
+  const handRows=handFan?1:myCount>fitColumns?2:1;
   useEffect(()=>{
     const view=handViewportRef.current;
     if(!view)return;
@@ -163,9 +182,9 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
   },[myCount]);
   const canUno = myCount===1||(myCount===2&&myTurn);
   const myPlacement=game.placements?.find(p=>p.id===me);
-  const normalDeadline=new Date(game.turn_started_at).getTime()+50000;
+  const normalDeadline=new Date(game.turn_started_at).getTime()+clockDeadlineMs;
   const deadline=game.offline_deadline_at ? Math.min(normalDeadline,new Date(game.offline_deadline_at).getTime()) : normalDeadline;
-  const remaining=Math.min(50,Math.max(0,Math.ceil((deadline-clock)/1000)));
+  const remaining=Math.min(20,Math.max(0,Math.ceil((deadline-clock)/1000)));
   const hasNoDrawResponse=pending>0&&(game.can_answer_draw===false||
     (game.can_answer_draw===undefined&&!!game.pending_draw_deadline&&
     new Date(game.pending_draw_deadline).getTime()-new Date(game.turn_started_at).getTime()<10000));
@@ -179,6 +198,25 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
   const nineRemaining=nine?Math.max(0,Math.ceil((new Date(nine.deadline).getTime()-clock)/1000)):0;
   const nineReady=!!nine&&nine.eligible.includes(me)&&!nine.pressed.includes(me);
   const feed = describeAction(game.last_action, me);
+  const turnEnd=game.pending_draw&&game.pending_draw_deadline
+    ?new Date(game.pending_draw_deadline).getTime():deadline;
+  const visualTurnProgress=Math.max(0,Math.min(100,
+    ((turnEnd-clock)/(game.pending_draw&&game.pending_draw_deadline
+      ?Math.max(2000,new Date(game.pending_draw_deadline).getTime()-new Date(game.turn_started_at).getTime())
+      :clockDeadlineMs))*100));
+  const activeSkips=(game.effects||[]).filter(e=>e.type==="skip"&&clock>=e.show_at&&clock<e.show_at+2400);
+  const privateNotice=game.private_notice;
+  const showAutoNotice=privateNotice&&privateNotice.nonce!==dismissedPrivate&&
+    clock-new Date(privateNotice.at).getTime()<3200 &&
+    ["auto_pass","timeout"].includes(privateNotice.kind);
+  const autoDrawNotice=game.last_action?.type==="auto_draw"&&game.last_action.by===me &&
+    game.last_draw&&clock-new Date(game.last_draw.at).getTime()<2600&&
+    !showAutoNotice;
+  useEffect(()=>{
+    const dismiss=()=>setDismissedPrivate(game.private_notice?.nonce??null);
+    window.addEventListener("pointerdown",dismiss,true);
+    return ()=>window.removeEventListener("pointerdown",dismiss,true);
+  },[game.private_notice?.nonce]);
 
   // Server-authoritative card moves are sent to every player. Animate a
   // one-second flight from the player's seat/hand to the discard pile.
