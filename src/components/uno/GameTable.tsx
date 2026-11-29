@@ -490,7 +490,12 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
               </div>
             </DialogContent>
           </Dialog>
-          <span className="whitespace-nowrap text-[11px] font-bold text-foreground sm:text-sm" title="Cartas na sua mão">{myCount} {myCount===1?"carta":"cartas"}{(game.shields?.[me]||0)>0&&<Shield aria-label="Escudo ativo" className="ml-1 inline-block size-3.5 align-[-2px] text-cyan" strokeWidth={2.7}/>}{(game.swords?.[me]||0)>0&&<Sword aria-label="Espada ativa" className="ml-1 inline-block size-3.5 align-[-2px] text-amber-300" strokeWidth={2.7}/>} </span>
+          <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-bold text-foreground" title={`${myCount} cartas na sua mão`}>
+            {myTurn&&<span className="relative mr-1 inline-flex shrink-0 items-center justify-center">
+              <span className="absolute -inset-1 rounded-full" style={{background:`conic-gradient(#22d3ee ${visualTurnProgress}%,#ffffff20 ${visualTurnProgress}%)`}}/>
+              <PlayerAvatar id={me} name={byId.get(me)?.nickname??"Você"} size="sm" className="relative"/>
+            </span>}
+            {myCount}<span className="hidden sm:inline">{myCount===1?" carta":" cartas"}</span>{(game.shields?.[me]||0)>0&&<Shield aria-label="Escudo ativo" className="ml-1 inline-block size-3.5 align-[-2px] text-cyan" strokeWidth={2.7}/>}{(game.swords?.[me]||0)>0&&<Sword aria-label="Espada ativa" className="ml-1 inline-block size-3.5 align-[-2px] text-amber-300" strokeWidth={2.7}/>} </span>
           <HandCardsGuide cards={hand} trigger={
             <button type="button" title="Ver o significado das cartas especiais que tenho"
               className="glass flex min-h-12 min-w-0 w-full max-w-44 items-center justify-center gap-1 rounded-xl px-1.5 py-1 text-[10px] leading-tight sm:px-2 sm:text-xs">
