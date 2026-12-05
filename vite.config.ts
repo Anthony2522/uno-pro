@@ -31,7 +31,17 @@ export default defineConfig({
           if (/^avatar-\d{2}\.webp$/.test(file)) assets.push("/avatars/" + file);
         }
         const unique=[...new Set(assets)].sort();
-        const stamp=createHash("sha256").update(unique.join("|")).digest("hex").slice(0,12);
+        // Public assets are copied byte-for-byte by Vite. Include their actual
+        // contents in the offline cache revision, not just their filenames.
+        const revision=createHash("sha256").update(unique.join("|"));
+        for(const asset of unique){
+          const file=path.join(publicDir,asset.slice(1));
+          if(fs.existsSync(file)&&fs.statSync(file).isFile()){
+            revision.update(asset);
+            revision.update(fs.readFileSync(file));
+          }
+        }
+        const stamp=revision.digest("hex").slice(0,12);
         const template=fs.readFileSync(path.join(root,"scripts/offline-sw-template.js"),"utf8");
         this.emitFile({type:"asset",fileName:"sw.js",source:template.replace("__UNO_CACHE_VERSION__","uno-offline-"+stamp).replace("__UNO_PRECACHE__",JSON.stringify(unique))});
       }
