@@ -288,3 +288,18 @@ test("presence dot is outside the scaled avatar and has a fixed 10px size",()=>{
   assert.match(css,/\.uno-seat-active \.uno-table-presence-dot\{right:calc\(-30% - 2px\);\}/);
   assert.doesNotMatch(css,/--uno-avatar-scale/);
 });
+
+test("duel top avatar keeps its enlarged portrait inside the arena; only local player sees countdown above hand",()=>{
+  const board=read("src/components/uno/GameTable.tsx");
+  const css=read("src/styles.css");
+  assert.match(board,/headToHead=!isSpectator&&seatIds\.length===2/);
+  assert.match(board,/top:headToHead\?"max\(10%, calc\(var\(--duel-seat-size\) \* 1\.1 \+ 24px\)\)"/);
+  assert.match(css,/--duel-seat-size:var\(--seat-size\)/);
+  assert.match(css,/--duel-seat-size:min\(var\(--seat-size\),29px\)/);
+  assert.match(css,/uno-seat-active \.uno-seat-avatar\{scale:1\.6/);
+  assert.match(board,/myTurn&&!nine&&!game\.solo_paused&&<div className="uno-turn-clock" role="timer"/);
+  assert.ok(board.indexOf('className="uno-turn-clock-slot"')<board.indexOf('<section data-my-hand'));
+  assert.match(board,/const serverClock=clock-serverOffset/);
+  assert.doesNotMatch(board,/visualTurnProgress/);
+  assert.match(css,/\.uno-turn-clock-slot\{[^}]*flex:0 0 30px/);
+});

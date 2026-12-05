@@ -95,6 +95,7 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
 
   // Seats stay in turn-order around the ellipse; reversing changes direction, not seats.
   const seatIds=isSpectator?opponents.map(p=>p.id):[me,...opponents.map(p=>p.id)];
+  const headToHead=!isSpectator&&seatIds.length===2;
   const seats=seatIds.map((id,i)=>{
     const angle=2*Math.PI*i/Math.max(1,seatIds.length)+(isSpectator?Math.PI:0);
     return {id,x:50-42*Math.sin(angle),y:50+40*Math.cos(angle)};
@@ -214,7 +215,8 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
   const myPlacement=game.placements?.find(p=>p.id===me);
   const normalDeadline=new Date(game.turn_started_at).getTime()+clockDeadlineMs;
   const deadline=game.offline_deadline_at ? Math.min(normalDeadline,new Date(game.offline_deadline_at).getTime()) : normalDeadline;
-  const remaining=Math.min(20,Math.max(0,Math.ceil((deadline-clock)/1000)));
+  const serverClock=clock-serverOffset;
+  const remaining=Math.min(20,Math.max(0,Math.ceil((deadline-serverClock)/1000)));
   const hasNoDrawResponse=pending>0&&(game.can_answer_draw===false||
     (game.can_answer_draw===undefined&&!!game.pending_draw_deadline&&
     new Date(game.pending_draw_deadline).getTime()-new Date(game.turn_started_at).getTime()<10000));
@@ -224,15 +226,10 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
     :null;
   const revealRemaining=game.round_ends_at?Math.max(0,Math.ceil((new Date(game.round_ends_at).getTime()-clock)/1000)):0;
   const debtRemaining=pending>0&&game.pending_draw_deadline
-    ?Math.max(0,Math.ceil((new Date(game.pending_draw_deadline).getTime()-clock)/1000)):remaining;
+    ?Math.max(0,Math.ceil((new Date(game.pending_draw_deadline).getTime()-serverClock)/1000)):remaining;
   const nineRemaining=nine?Math.max(0,Math.ceil((new Date(nine.deadline).getTime()-clock)/1000)):0;
   const nineReady=!!nine&&nine.eligible.includes(me)&&!nine.pressed.includes(me);
-  const turnEnd=game.pending_draw&&game.pending_draw_deadline
-    ?new Date(game.pending_draw_deadline).getTime():deadline;
-  const visualTurnProgress=Math.max(0,Math.min(100,
-    ((turnEnd-clock)/(game.pending_draw&&game.pending_draw_deadline
-      ?Math.max(2000,new Date(game.pending_draw_deadline).getTime()-new Date(game.turn_started_at).getTime())
-      :clockDeadlineMs))*100));
+  const ownTurnSeconds=pending>0&&game.pending_draw_deadline&&played.length===0?debtRemaining:remaining;
   const activeSkips=(game.effects||[]).filter(e=>e.type==="skip"&&clock>=e.show_at&&clock<e.show_at+2400);
 
   // Server-authoritative card moves are sent to every player. Animate a
@@ -301,14 +298,14 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
         <div className="flex items-center gap-2">{actions.sandboxToggleBot&&<Button variant="glass" size="sm" disabled={busy} onClick={actions.sandboxToggleBot} title="Alternar bot difícil no outro jogador" aria-label="Alternar bot difícil no outro jogador"><Bot className="size-4"/> {state.members.some(p=>p.bot)?"Desativar bot":"Bot difícil"}</Button>}{actions.sandboxGrant&&<SandboxCardPicker disabled={busy} onGrant={actions.sandboxGrant}/>}</div>
       </div>}
       {roundEnding&&<p role="status" className="mx-auto mb-2 w-fit rounded-xl border border-warning/50 bg-navy/95 px-4 py-2 text-center text-xs font-bold text-warning shadow-glow sm:text-sm">{language==="en"?`Final card on the table · Match ends in ${revealRemaining}s`:`Última carta na mesa · Partida termina em ${revealRemaining}s`}</p>}
-      <div className="uno-photo-arena" style={{"--seat-size":seatIds.length<=4?"clamp(44px,13vw,64px)":seatIds.length<=8?"clamp(35px,10vw,49px)":seatIds.length<=12?"clamp(29px,8vw,40px)":"clamp(23px,6.7vw,32px)","--seat-width":seatIds.length<=4?"76px":seatIds.length<=8?"64px":seatIds.length<=12?"53px":"42px"} as CSSProperties}>
+      <div className="uno-photo-arena" data-head-to-head={headToHead?"true":"false"} style={{"--seat-size":seatIds.length<=4?"clamp(44px,13vw,64px)":seatIds.length<=8?"clamp(35px,10vw,49px)":seatIds.length<=12?"clamp(29px,8vw,40px)":"clamp(23px,6.7vw,32px)","--seat-width":seatIds.length<=4?"76px":seatIds.length<=8?"64px":seatIds.length<=12?"53px":"42px"} as CSSProperties}>
       <section aria-label="Adversários" className="uno-opponents uno-seat-grid uno-seat-ring">
         {opponents.map((p) => {
           const turn=game.current_player===p.id&&!dealing;
           const pos=seatById.get(p.id);
           const blocked=activeSkips.some(e=>e.targets?.includes(p.id));
           return (
-            <div key={p.id} data-player-seat={p.id} style={{left:pos?.x+"%",top:pos?.y+"%"}} role={state.room.sandbox?"button":undefined}
+            <div key={p.id} data-player-seat={p.id} style={{left:pos?.x+"%",top:headToHead?"max(10%, calc(var(--duel-seat-size) * 1.1 + 24px))":pos?.y+"%"}} role={state.room.sandbox?"button":undefined}
               tabIndex={state.room.sandbox?0:undefined}
               aria-label={state.room.sandbox?`Controlar ${p.nickname} no Sandbox`:`${p.nickname}, ${p.card_count} cartas`}
               onClick={()=>{if(state.room.sandbox)actions.sandboxSwitch?.(p.id)}}
@@ -321,7 +318,7 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
               <div className="uno-seat-avatar relative">
                 {turn&&<div className="uno-avatar-fire" aria-hidden="true">{Array.from({length:7},(_,i)=><i key={i} style={{"--flame-i":i,"--flame-delay":`${-(i*.23)}s`,"--flame-height":`${70+(i*19)%39}%`} as CSSProperties}/>)}</div>}
                 {turn&&<div className="uno-turn-ring absolute -inset-1.5 rounded-full"
-                  style={{background:`conic-gradient(#71ddff ${visualTurnProgress}%, rgba(255,255,255,.12) ${visualTurnProgress}%)`}}/>}
+                  style={{background:"#71ddff"}}/>}
                 <PlayerAvatar id={p.id} name={p.nickname} size="sm" className="relative z-10"/>
                 {blocked&&<div className="uno-seat-blocked pointer-events-none absolute -inset-1 z-20 grid place-items-center rounded-full">
                   <Ban aria-label="Jogador bloqueado" className="size-7"/>
@@ -488,6 +485,12 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
           🏆 {myPlacement.rank}º colocado! Aguardando os demais vencedores…
         </div>
       )}
+      {/* Reserved space outside the hand: no clock or countdown for opponents. */}
+      {!isSpectator&&!myPlacement&&<div className="uno-turn-clock-slot">
+        {myTurn&&!nine&&!game.solo_paused&&<div className="uno-turn-clock" role="timer" aria-live="off"
+          aria-label={language==="en"?`Your turn: ${ownTurnSeconds} seconds remaining`:`Sua vez: ${ownTurnSeconds} segundos restantes`}
+          data-urgent={ownTurnSeconds<=5?"true":"false"}>{ownTurnSeconds}<span>s</span></div>}
+      </div>}
       {/* Spectators watch the table without a hand or playable controls. */}
       {isSpectator ? <div className="mx-auto w-full rounded-xl border border-glass-border bg-navy/80 px-4 py-4 text-center text-sm text-muted-foreground">{language==="en"?"You are watching this match. You can join the next round if a seat opens up.":"Você está assistindo à partida. Sua vez de jogar será na próxima rodada, quando houver vaga."}</div> : <section data-my-hand aria-label="Sua mão" className={cn("uno-hand shrink-0 z-20 -mx-2 border-t border-glass-border bg-navy/90 px-2 pb-[max(0.3rem,env(safe-area-inset-bottom))] pt-1 backdrop-blur-xl sm:mx-0 sm:rounded-t-3xl sm:border-x",handRows===1?"uno-hand-single":"uno-hand-double",handFan&&"uno-hand-fan-mode")}>
         {myTurn&&<div className="uno-local-flames" aria-hidden="true">{Array.from({length:12},(_,i)=><i key={i} style={{"--flame-i":i,"--flame-delay":`${-(i%5)*.29}s`,"--flame-height":`${34+(i*17)%45}px`} as CSSProperties}/>)}</div>}
