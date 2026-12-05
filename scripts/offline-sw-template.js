@@ -41,6 +41,13 @@ self.addEventListener("fetch",event=>{
     })());
     return;
   }
+  if (url.pathname === "/privacidade.html") {
+    event.respondWith((async () => {
+      const cache = await caches.open(SHELL);
+      return await cache.match("/privacidade.html") ?? fetch(req);
+    })());
+    return;
+  }
   if(req.mode==="navigate"){
     event.respondWith((async()=>{
       const cache=await caches.open(SHELL);
