@@ -20,8 +20,8 @@ const number=(c,mirrorAs="W")=>/^[0-9]$/.test(value(c,mirrorAs));
 const wild=c=>WILDS.has(c);
 const drawValue=(c,mirrorAs="W")=>{const e=resolved(c,mirrorAs);return e==="W5"?5:e==="W4"?4:e?.slice(1)==="D"||e?.slice(1)==="T"?2:0;};
 const attack=(c,mirrorAs="W")=>drawValue(c,mirrorAs)>0;
-const canCounter=(c,uncounterable,mirrorAs="W")=>resolved(c,mirrorAs)==="WD"||
-  (uncounterable?resolved(c,mirrorAs)==="W5":attack(c,mirrorAs));
+const canCounter=(c,uncounterable,mirrorAs="W")=>uncounterable?resolved(c,mirrorAs)==="W5":
+  (resolved(c,mirrorAs)==="WD"||attack(c,mirrorAs));
 const advance=(idx,dir,steps,n)=>(idx+dir*steps%n+n*100)%n;
 const playable=(c,top,color)=>wild(c)||c[0]===color||(!wild(top)&&value(c)===value(top));
 const sum=(a)=>a.reduce((x,y)=>x+y,0);

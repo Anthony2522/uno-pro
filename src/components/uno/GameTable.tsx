@@ -118,7 +118,7 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
   const counterCard=(c:string)=>{
     const e=effectiveCard(c);
     const validKind=state.room.rules.stack &&
-      (e==="WD"||(game.pending_uncounterable?e==="W5":e==="W4"||e==="W5"||cardValue(e)==="D"||cardValue(e)==="T"));
+      (game.pending_uncounterable?e==="W5":e==="WD"||e==="W4"||e==="W5"||cardValue(e)==="D"||cardValue(e)==="T");
     if(!validKind)return false;
     if(game.powerless_remaining?.includes(me))return false;
     // Lock applies on the player’s own turn, not to earlier jump-in chances.
@@ -230,6 +230,9 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
   const nineRemaining=nine?Math.max(0,Math.ceil((new Date(nine.deadline).getTime()-clock)/1000)):0;
   const nineReady=!!nine&&nine.eligible.includes(me)&&!nine.pressed.includes(me);
   const ownTurnSeconds=pending>0&&game.pending_draw_deadline&&played.length===0?debtRemaining:remaining;
+  const turnEnd=pending>0&&game.pending_draw_deadline?Date.parse(game.pending_draw_deadline):deadline;
+  const turnDuration=pending>0&&game.pending_draw_deadline?Math.max(2000,turnEnd-Date.parse(game.turn_started_at)):clockDeadlineMs;
+  const visualTurnProgress=Math.max(0,Math.min(100,(turnEnd-serverClock)/turnDuration*100));
   const activeSkips=(game.effects||[]).filter(e=>e.type==="skip"&&clock>=e.show_at&&clock<e.show_at+2400);
 
   // Server-authoritative card moves are sent to every player. Animate a
@@ -318,7 +321,7 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
               <div className="uno-seat-avatar relative">
                 {turn&&<div className="uno-avatar-fire" aria-hidden="true">{Array.from({length:7},(_,i)=><i key={i} style={{"--flame-i":i,"--flame-delay":`${-(i*.23)}s`,"--flame-height":`${70+(i*19)%39}%`} as CSSProperties}/>)}</div>}
                 {turn&&<div className="uno-turn-ring absolute -inset-1.5 rounded-full"
-                  style={{background:"#71ddff"}}/>}
+                  aria-hidden="true" style={{background:`conic-gradient(#c084fc ${visualTurnProgress}%, #271442 ${visualTurnProgress}%)`}}/>}
                 <PlayerAvatar id={p.id} name={p.nickname} size="sm" className="relative z-10"/>
                 {blocked&&<div className="uno-seat-blocked pointer-events-none absolute -inset-1 z-20 grid place-items-center rounded-full">
                   <Ban aria-label="Jogador bloqueado" className="size-7"/>
@@ -381,8 +384,8 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
               <LockKeyhole className="size-4 shrink-0"/>
               {game.pending_uncounterable
                 ?(language==="en"
-                  ?`Lock (${lockReplyColor}): +5 requires another +5 or Double Wild, but all wilds are blocked. Use Negation if available.`
-                  :`Cadeado (${lockReplyColor}): +5 exige outro +5 ou Coringa Dobro, mas coringas estão proibidos. Use Negação, se tiver.`)
+                  ?`Lock (${lockReplyColor}): +5 requires another +5, but all wilds are blocked. Use Negation if available.`
+                  :`Cadeado (${lockReplyColor}): +5 exige outro +5, mas coringas estão proibidos. Use Negação, se tiver.`)
                 :(language==="en"
                   ?`Lock: counter only with ${lockReplyColor} +2 / +2 Reverse. No draw wilds.`
                   :`Cadeado: só pode revidar com +2 ou +2 Volta ${lockReplyColor}, sem coringas de compra.`)}

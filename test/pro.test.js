@@ -2582,8 +2582,8 @@ test("um Coringa Dobro por baralho; distribuição de 600 cartas permite vários
   assert.equal(newDeck(r.cards_enabled).filter(c=>c==="WD").length,1);
 });
 
-test("Coringa Dobro dobra de +2, +4 e +5; cor é escolhida antes de passar",()=>{
-  for(const [attack,amount] of [["bD",2],["W4",4],["W5",5]]){
+test("Coringa Dobro dobra de +2 e +4; cor é escolhida antes de passar",()=>{
+  for(const [attack,amount] of [["bD",2],["W4",4]]){
     const s=setup(),{g,room,a,b,bot}=s;
     s.setTurn(a.guest_id);g.discard_pile=["b3"];g.current_color="b";
     room.hands.get(a.guest_id).cards=[attack,"r3"];
@@ -2615,8 +2615,8 @@ test("Coringa Dobro dobra de +2, +4 e +5; cor é escolhida antes de passar",()=>
   }
 });
 
-test("Coringa Dobro sobre dívida acumulada dobra o saldo, mesmo com +5",()=>{
-  for(const [owed,uncounterable] of [[4,false],[7,false],[13,true]]){
+test("Coringa Dobro sobre dívida acumulada sem +5 dobra o saldo",()=>{
+  for(const [owed,uncounterable] of [[4,false],[7,false]]){
     const s=setup(),{g,room,a,b,bot}=s;
     g.turn_idx=g.turn_order.indexOf(b.guest_id);
     g.turn_cards=[];g.discard_pile=["bD"];g.current_color="b";
@@ -2786,4 +2786,28 @@ test("bot automatically reclaims its own discard after passing",()=>{
   assert.equal(room.hands.get(bot).cards.filter(c=>c==="b4").length,0);
   assert.equal(g.turn_order[g.turn_idx],bot);
   assert.deepEqual(g.bot_move.plan,["r4"]);
+});
+
+test("Dobro e Espelho copiando Dobro não rebatem dívidas que contêm +5",()=>{
+  for(const owed of [5,7,13]){
+    const s=setup(),{g,room,a,b}=s;s.setTurn(b.guest_id);
+    g.turn_cards=[];g.discard_pile=["W5"];g.current_color="b";
+    g.pending_draw=owed;g.pending_uncounterable=true;g.last_wild="WD";
+    g.pending_source=a.guest_id;g.pending_draw_deadline=Date.now()+20000;
+    room.hands.get(b.guest_id).cards=["WD","Q","r7"];
+    const state=call("get_room_state",{p_token:b.token,p_code:s.code}).game;
+    assert.deepEqual(state.legal_draw_counters,[]);
+    assert.equal(state.can_answer_draw,false);
+    for(const card of ["WD","Q"])assert.throws(()=>s.play(b,card,"r"),/MUST_COUNTER_OR_DRAW/);
+    assert.equal(g.pending_draw,owed);
+    assert.deepEqual(room.hands.get(b.guest_id).cards,["WD","Q","r7"]);
+  }
+});
+test("bot difícil não usa Dobro nem Espelho-Dobro contra +5",()=>{
+  const common={turnOrder:["eu","rival"],turnIndex:0,selfId:"eu",counts:{rival:4},
+    direction:1,rules:{repeat:true,sequence:true,nine:true,cut:true,stack:true},
+    history:{},random:()=>0,currentColor:"r",topCard:"W5",pendingDraw:5,pendingUncounterable:true,mirrorAs:"WD"};
+  assert.equal(chooseHardPlan({...common,hand:["WD","Q","b4"]}).kind,"draw");
+  const valid=chooseHardPlan({...common,hand:["WD","Q","W5","b4"]});
+  assert.equal(valid.kind,"play");assert.equal(valid.cards[0],"W5");
 });

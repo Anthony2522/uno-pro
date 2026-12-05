@@ -117,8 +117,8 @@ test("resposta de compra respeita filtro privado do servidor e avisa a cor do Ca
   assert.match(source,/hand\.some\(c=>counterCard\(c\)&&cardValue\(c\)==="T"\)/);
   assert.match(api,/legal_draw_counters\?: string\[\]/);
   assert.match(server,/viewingDebt\?legalDrawCounters\(r,result\.me\):\[\]/);
-  assert.match(source,/\+5 exige outro \+5 ou Coringa Dobro, mas coringas estão proibidos/);
-  assert.match(source,/\+5 requires another \+5 or Double Wild, but all wilds are blocked/);
+  assert.match(source,/\+5 exige outro \+5, mas coringas estão proibidos/);
+  assert.match(source,/\+5 requires another \+5, but all wilds are blocked/);
   assert.match(dict,/Você não tem como revidar/);
 });
 
@@ -300,6 +300,8 @@ test("duel top avatar keeps its enlarged portrait inside the arena; only local p
   assert.match(board,/myTurn&&!nine&&!game\.solo_paused&&<div className="uno-turn-clock" role="timer"/);
   assert.ok(board.indexOf('className="uno-turn-clock-slot"')<board.indexOf('<section data-my-hand'));
   assert.match(board,/const serverClock=clock-serverOffset/);
-  assert.doesNotMatch(board,/visualTurnProgress/);
+  assert.match(board,/conic-gradient\(#c084fc \$\{visualTurnProgress\}%/);
+  assert.match(board,/turn&&<div className="uno-turn-ring/);
+  assert.match(css,/uno-turn-ring\{filter:drop-shadow\(0 0 5px #a855f7\)/);
   assert.match(css,/\.uno-turn-clock-slot\{[^}]*flex:0 0 30px/);
 });

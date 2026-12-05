@@ -761,7 +761,7 @@
 .uno-avatar-fire i{position:absolute;bottom:0;left:calc(var(--flame-i)*13% - 4%);width:34%;height:var(--flame-height);background:url('/turn-flame.svg') center bottom/100% 100% no-repeat;transform-origin:50% 95%;animation:uno-blue-fire 1.14s cubic-bezier(.45,.05,.5,.95) var(--flame-delay) infinite alternate;filter:drop-shadow(0 0 3px #67d8ff);will-change:transform,opacity;}
 .uno-avatar-fire i:nth-child(2n){animation-duration:.87s;scale:-1 1;}
 .uno-avatar-fire i:nth-child(3n){animation-duration:1.43s;}
-.uno-photo-game .uno-turn-ring{filter:drop-shadow(0 0 6px #71ddff);}
+.uno-photo-game .uno-turn-ring{filter:drop-shadow(0 0 5px #a855f7) drop-shadow(0 0 9px #a855f799);transition:background .3s ease;}
 /* Flame shares the root stacking context: behind the arena, discard, avatars and all hand controls. */
 .uno-photo-game .uno-photo-arena{z-index:1;}
 .uno-photo-game .uno-hand{position:relative;isolation:auto;z-index:auto;}

@@ -80,3 +80,10 @@ test("as regras da sala são repassadas ao manual pela página da partida",()=>{
   assert.match(manual,/roomRules&&roomCards\?rulesForRoom\(roomRules,roomCards\):RULES/);
   assert.match(manual,/GROUPS\.filter\(group=>entries\.some\(r=>r\.group===group\.id\)\)/);
 });
+
+test("manual mantém bloqueio do Dobro contra +5 mesmo com ambas as cartas ativas",()=>{
+  const entries=rulesForRoom(rules,DEFAULT_CARDS_ENABLED);
+  assert.match(find(entries,"W5").descPt,/Só \+5 pode rebater/);
+  assert.match(find(entries,"WD").descPt,/exceto se a dívida contiver \+5/);
+  assert.match(find(entries,"draws").descPt,/desde que não contenha \+5/);
+});

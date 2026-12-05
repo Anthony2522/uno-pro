@@ -35,8 +35,8 @@ export const RULES:ManualEntry[]=[
     descPt:"Jogue sequências da mesma cor, como 3–4–5 ou 5–4–3.",
     descEn:"Play consecutive numbers of one color in ascending or descending order, such as 3–4–5 or 5–4–3."},
   {key:"draws",group:"basics",pt:"Compras e rebatidas",en:"Draws and counters",icon:Layers3,
-    descPt:"Na sua vez, você pode comprar uma carta e decidir se joga ou passa. Se terminar sem jogar nem comprar, compra uma carta e passa. Ao esgotar o tempo, acontece o mesmo; se já comprou, só passa. Cartas de come podem ser rebatidas, somando o total. +5 só pode ser rebatido com +5 ou Coringa Dobro. Quem aceita come todas e passa a vez.",
-    descEn:"On your turn, draw a card and choose to play or pass. Ending without playing or drawing draws one card and passes. At timeout the same happens; if you already drew, you simply pass. Draw cards can be countered, adding to the total. +5 can only be countered by +5 or Double Wild. Accepting means drawing the whole total and passing."},
+    descPt:"Na sua vez, você pode comprar uma carta e decidir se joga ou passa. Se terminar sem jogar nem comprar, compra uma carta e passa. Ao esgotar o tempo, acontece o mesmo; se já comprou, só passa. Cartas de come podem ser rebatidas, somando o total. +5 só pode ser rebatido com outro +5. Quem aceita come todas e passa a vez.",
+    descEn:"On your turn, draw a card and choose to play or pass. Ending without playing or drawing draws one card and passes. At timeout the same happens; if you already drew, you simply pass. Draw cards can be countered, adding to the total. +5 can only be countered by another +5. Accepting means drawing the whole total and passing."},
   {key:"R",group:"colored",pt:"Volta",en:"Reverse",card:"bR",
     descPt:"Inverte o sentido de jogo. Em partidas de dois jogadores, funciona como um bloqueio e você joga novamente.",
     descEn:"Reverses the turn direction. With two players, it skips the opponent and gives you another turn."},
@@ -74,11 +74,11 @@ export const RULES:ManualEntry[]=[
     descPt:"Escolhe a cor e faz o próximo jogador comer quatro cartas.",
     descEn:"Choose a color and make the next player draw four cards."},
   {key:"W5",group:"wild",pt:"Coringa +5",en:"Wild +5",card:"W5",
-    descPt:"Escolhe a cor e faz o próximo jogador comer cinco cartas. Só +5 ou Coringa Dobro podem rebater.",
-    descEn:"Choose a color and make the next player draw five cards. Only +5 or Double Wild can counter."},
+    descPt:"Escolhe a cor e faz o próximo jogador comer cinco cartas. Só +5 pode rebater.",
+    descEn:"Choose a color and make the next player draw five cards. Only +5 can counter."},
   {key:"WD",group:"wild",pt:"Coringa Dobro",en:"Double Wild",card:"WD",
-    descPt:"Dobra o total acumulado na batalha de comes e passa a vez. Você escolhe a cor. Sem batalha, funciona como coringa comum.",
-    descEn:"Double the accumulated draw total and pass your turn. Choose the color. Without a draw battle, acts as a regular wild."},
+    descPt:"Dobra o total acumulado na batalha de comes e passa a vez, exceto se a dívida contiver +5. Você escolhe a cor. Sem batalha, funciona como coringa comum.",
+    descEn:"Double the accumulated draw total and pass your turn, except when the debt includes +5. Choose the color. Without a draw battle, acts as a regular wild."},
   {key:"X",group:"wild",pt:"Coringa Detetive",en:"Detective Wild",card:"X",
     descPt:"Escolhe um adversário, vê sua mão por até dez segundos e depois seleciona uma cor. Você pode encerrar a inspeção antes.",
     descEn:"Choose an opponent, inspect their hand for up to ten seconds, then pick a color. You may end inspection early."},
@@ -120,12 +120,12 @@ export function rulesForRoom(roomRules:RuleSettings,roomCards:Partial<CardSettin
         descPt:"Nesta sala, cartas de come não podem ser rebatidas: quem recebe o ataque come o total e passa a vez.",
         descEn:"Draw attacks cannot be countered here. Whoever receives them draws the whole amount and passes."};
       const extraPt=[
-        enabled.W5?(enabled.WD?"O +5 só pode ser rebatido com outro +5 ou Coringa Dobro.":"O +5 só pode ser rebatido com outro +5."):null,
-        enabled.WD?"O Coringa Dobro dobra o total acumulado da dívida.":null
+        enabled.W5?"O +5 só pode ser rebatido com outro +5.":null,
+        enabled.WD?(enabled.W5?"O Coringa Dobro dobra o total acumulado da dívida, desde que não contenha +5.":"O Coringa Dobro dobra o total acumulado da dívida."):null
       ].filter(Boolean).join(" ");
       const extraEn=[
-        enabled.W5?(enabled.WD?"+5 can only be countered by another +5 or Double Wild.":"+5 can only be countered by another +5."):null,
-        enabled.WD?"Double Wild doubles the entire accumulated debt.":null
+        enabled.W5?"+5 can only be countered by another +5.":null,
+        enabled.WD?(enabled.W5?"Double Wild doubles the entire accumulated debt unless it includes +5.":"Double Wild doubles the entire accumulated debt."):null
       ].filter(Boolean).join(" ");
       return {...entry,
         descPt:`Cartas de come podem ser rebatidas, somando o total. ${extraPt} Quem aceita come tudo e passa a vez.`,

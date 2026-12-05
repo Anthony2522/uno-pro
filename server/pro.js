@@ -88,9 +88,9 @@ function draw(room,id,n){const g=room.game,h=hand(room,id),got=[];
     const card=g.draw_pile.shift();if(card)got.push(card);}
   h.cards.push(...got);h.uno_called=false;h.uno_since=null;h.bot_uno_plan=null;return got;}
 function shuffle(a){const b=[...a];for(let k=b.length-1;k>0;k--){const j=crypto.randomInt(k+1);[b[k],b[j]]=[b[j],b[k]];}return b;}
-// A +5 may be answered by another +5 or Double Wild; +5 can answer +2/+4.
-const canCounter=(g,c)=>reflected(g,c)==="WD"||
-  (g.pending_uncounterable?reflected(g,c)==="W5":(isDraw(reflected(g,c))||reflected(g,c)==="W5"));
+// Once a +5 enters a draw chain, only another +5 (including Mirror copying +5) can stack.
+const canCounter=(g,c)=>g.pending_uncounterable?reflected(g,c)==="W5":
+  (reflected(g,c)==="WD"||isDraw(reflected(g,c))||reflected(g,c)==="W5");
 const counter=(r,id)=>hand(r,id).cards.some(c=>canCounter(r.game,c));
 // Share a single server-authoritative predicate between reply time and UI hints.
 function legalDrawCounters(r,id){
