@@ -187,6 +187,10 @@ function RoomPage() {
   const unoEffects=playing?(g?.effects||[]).filter(e=>e.type==="uno"&&
     !dismissedEffects.has(effectId(g?.round??0,e.id))&&
     effectsClock>=e.show_at&&effectsClock<e.show_at+3200).slice(-1):[];
+  // DESUNO is a public, dismissible announcement independent of the penalty flight.
+  const catchEffects=playing?(g?.effects||[]).filter(e=>e.type==="catch"&&!!e.target&&
+    !dismissedEffects.has(effectId(g?.round??0,e.id))&&
+    effectsClock>=e.show_at&&effectsClock<e.show_at+5000):[];
   const penaltyEffects=(g?.effects||[]).filter(e=>(e.type==="penalty"||e.type==="catch")&&e.target&&e.n&&effectsClock>=e.show_at&&effectsClock<e.show_at+2200);
   const negationEffects=(g?.effects||[]).filter(e=>e.type==="negation"&&!!e.reason&&effectsClock>=e.show_at&&effectsClock<e.show_at+1400).slice(-1);
   // Always play the server event on every client, including the recipient and
@@ -255,8 +259,9 @@ function RoomPage() {
         </p>
       )}
 
+      {(unoEffects.length>0||catchEffects.length>0)&&<div className="pointer-events-none fixed inset-0 z-[78] flex flex-col items-center justify-center gap-2 px-4">
       {unoEffects.map(e=>(
-        <div key={effectId(g?.round??0,e.id)} role="status" aria-live="assertive" className="pointer-events-none fixed inset-0 z-[78] flex items-center justify-center px-4">
+        <div key={effectId(g?.round??0,e.id)} role="status" aria-live="assertive" className="flex items-center justify-center">
           <div className="uno-voice-banner relative flex max-w-[92vw] items-center gap-3 rounded-3xl border-2 border-amber-400/70 bg-navy/95 p-4 shadow-[0_0_60px_#fbbf2488]">
             <div className="rounded-full border-[4px] border-amber-400 p-1 shadow-[0_0_20px_#f59e0b]">
               <PlayerAvatar id={e.by} name={e.name} size="lg"/>
@@ -271,6 +276,33 @@ function RoomPage() {
           </div>
         </div>
       ))}
+      {catchEffects.map(e=>{
+        const targetName=e.target_name??state.members.find(m=>m.id===e.target)?.nickname??(language==="en"?"Player":"Jogador");
+        return <div key={effectId(g?.round??0,e.id)} role="status" aria-live="assertive" className="uno-catch-banner pointer-events-auto w-full max-w-[340px] rounded-3xl border-2 border-rose-400/80 p-3 text-center shadow-[0_0_35px_#fb718566]">
+          <div className="mx-auto mb-2 flex w-fit items-center justify-center gap-2 rounded-2xl border-2 border-amber-200 bg-white px-4 py-1.5 shadow-lg">
+            <ShieldAlert className="size-6 text-rose-700" aria-hidden="true"/>
+            <span className="font-display text-3xl font-black italic leading-none tracking-tight text-violet-900">DESUNO!</span>
+          </div>
+          <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
+            <div className="flex min-w-0 flex-col items-center gap-1">
+              <div className="rounded-full border-[3px] border-amber-300 p-1 shadow-[0_0_12px_#fbbf2477]">
+                <PlayerAvatar id={e.by} name={e.name} size="lg"/>
+              </div>
+              <span className="w-full break-words text-sm font-black leading-tight text-amber-100">{e.name}</span>
+            </div>
+            <span className="text-[11px] font-bold text-white/90">{language==="en"?"caught":"denunciou"}<span aria-hidden="true" className="block text-2xl leading-none text-rose-300">→</span></span>
+            <div className="flex min-w-0 flex-col items-center gap-1">
+              <div className="rounded-full border-[3px] border-rose-400 p-1 shadow-[0_0_12px_#fb718566]">
+                <PlayerAvatar id={e.target!} name={targetName} size="lg"/>
+              </div>
+              <span className="w-full break-words text-sm font-black leading-tight text-rose-100">{targetName}</span>
+            </div>
+          </div>
+          <p className="mt-2 text-xs font-bold text-rose-200">{language==="en"?`+${e.n??2} cards for ${targetName}`:`+${e.n??2} cartas para ${targetName}`}</p>
+          <button type="button" onClick={()=>setDismissedEffects(prev=>new Set([...prev,effectId(g?.round??0,e.id)]))} className="mt-1 rounded-lg px-2 py-1 text-[10px] font-semibold text-white/65 focus-visible:ring-2 focus-visible:ring-rose-300">{language==="en"?"Tap to dismiss":"Toque para fechar"}</button>
+        </div>;
+      })}
+      </div>}
       {penaltyEffects.map(e=><PenaltyFlight key={effectId(g?.round??0,e.id)} target={e.target!} amount={e.n!} at={e.show_at}/>)}
       {negationEffects.map(e=><div key={effectId(g?.round??0,e.id)} className="uno-negation-symbol" role="status" aria-label={language==="en"?"Effect negated":"Efeito anulado"}><ShieldOff/></div>)}
       {visibleEffects.length>0&&(

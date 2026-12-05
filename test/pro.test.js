@@ -100,6 +100,11 @@ test("Desuno denuncia todos após quatro segundos de UNO",()=>{
   assert.throws(()=>call("catch_uno",{p_token:b.token,p_code:s.code}),/CATCH_NOT_ALLOWED/);
   h.uno_since=Date.now()-4100;
   call("catch_uno",{p_token:b.token,p_code:s.code});assert.equal(h.cards.length,3);
+  const publicState=call("get_room_state",{p_token:a.token,p_code:s.code}).game;
+  const event=publicState.effects.findLast(e=>e.type==="catch");
+  assert.equal(event.by,b.guest_id);assert.equal(event.name,"Bruno");
+  assert.equal(event.target,a.guest_id);assert.equal(event.target_name,"Alice");
+  assert.equal(event.n,2);assert.ok(Date.now()-event.show_at<1000);
 });
 test("passagem automática após um minuto, mesmo com jogador online",()=>{
   const s=setup(),{room,g,a}=s;

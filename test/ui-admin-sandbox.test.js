@@ -345,3 +345,15 @@ test("normal public draw flights go from the actual draw pile to the buyer witho
   assert.match(css,/animation:uno-public-draw 600ms/);
   assert.match(css,/translate3d\(var\(--draw-to-x\),var\(--draw-to-y\),0\)/);
 });
+
+test("DESUNO has a public five-second two-portrait announcement, dismissible without changing the penalty animation",()=>{
+  const route=read("src/routes/sala.$code.tsx");
+  assert.match(route,/const catchEffects=playing\?\(g\?\.effects\|\|\[\]\)\.filter\(e=>e\.type==="catch"&&!!e\.target&&\s*!dismissedEffects\.has\(effectId\(g\?\.round\?\?0,e\.id\)\)&&\s*effectsClock>=e\.show_at&&effectsClock<e\.show_at\+5000/);
+  assert.match(route,/catchEffects\.map\(e=>/);
+  assert.match(route,/uno-catch-banner/);
+  assert.match(route,/<PlayerAvatar id=\{e\.by\} name=\{e\.name\} size="lg"\/>/);
+  assert.match(route,/<PlayerAvatar id=\{e\.target!\} name=\{targetName\} size="lg"\/>/);
+  assert.match(route,/"caught":"denunciou"/);
+  assert.match(route,/Toque para fechar/);
+  assert.match(route,/penaltyEffects\.map\(e=><PenaltyFlight/);
+});

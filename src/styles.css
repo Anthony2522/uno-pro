@@ -809,3 +809,7 @@
 .uno-public-draw-flight{position:absolute;left:0;top:0;width:clamp(44px,13vw,76px);pointer-events:none;will-change:transform,opacity;filter:drop-shadow(0 2px 5px #0009);animation:uno-public-draw 600ms cubic-bezier(.2,.72,.35,1) both;}
 @keyframes uno-public-draw{0%{transform:translate3d(var(--draw-from-x),var(--draw-from-y),0) translate(-50%,-50%) scale(1);opacity:1;}85%{opacity:1;}100%{transform:translate3d(var(--draw-to-x),var(--draw-to-y),0) translate(-50%,-50%) scale(.8);opacity:0;}}
 @media(prefers-reduced-motion:reduce){.uno-public-draw-flight{display:none;}}
+
+/* DESUNO uses the same centered announcement language as UNO, with two portraits. */
+.uno-catch-banner{background:linear-gradient(145deg,#241535f7,#101935fa 70%);animation:uno-callout-in .24s cubic-bezier(.2,.8,.2,1);}
+@media(prefers-reduced-motion:reduce){.uno-catch-banner{animation:none;}}
