@@ -5,11 +5,14 @@ import {getLocalMatch,getLocalSandbox,getSoloServerBackup,hasLocalRoom,localRpc,
   getRecoverableSoloRoom,rescueSoloMatch,saveSoloServerBackup,type SoloBackup} from "./offlineRuntime";
 
 export type RuleSettings = { repeat: boolean; sequence: boolean; nine: boolean; cut: boolean; stack: boolean };
-export type Guest = { guest_id: string; token: string; nickname: string;google_linked?:boolean };
+export type Profile = { guest_id: string; nickname: string; avatar_index?: number; avatar_url?: string | null; google_linked?: boolean };
+export type Guest = Profile & { token: string };
+export type ProfileChanges = { nickname: string; avatarIndex?: number | undefined; photo?: string | undefined };
 
 export type Member = {
   id: string;
   avatar_index?: number;
+  avatar_url?: string | null;
   nickname: string;
   online: boolean;
   is_host: boolean;
@@ -180,13 +183,20 @@ async function call<T>(fn: string, args: Record<string, unknown> = {}): Promise<
 }
 
 export const api = {
-  registerGuest: (nickname: string) => call<Guest>("register_guest", { p_nickname: nickname }),
-  authConfig: () => call<{google_client_id:string;persistent_rooms_configured:boolean}>("auth_config"),
-  googleLogin: (credential:string,token?:string) => call<Guest>("google_login",{p_credential:credential,p_token:token??null}),
-  whoami: (token: string) =>
-    call<{ guest_id: string; nickname: string; room_code: string | null;google_linked:boolean }>("whoami", { p_token: token }),
-  updateNickname: (token: string, nickname: string) =>
-    call<{ guest_id: string; nickname: string }>("update_nickname", { p_token: token, p_nickname: nickname }),
+  registerGuest: (nickname: string, avatarIndex?: number) =>
+    call<Guest>("register_guest", { p_nickname: nickname, p_avatar_index: avatarIndex }),
+  authConfig: () => call<{google_client_id: string; persistent_rooms_configured: boolean; profile_photos_configured: boolean}>("auth_config"),
+  googleChallenge: (token?: string) => call<{nonce: string}>("google_challenge", { p_token: token }),
+  googleLogin: (credential: string, nickname?: string, token?: string) =>
+    call<Guest>("google_login", { p_credential: credential, p_nickname: nickname, p_token: token }),
+  whoami: (token: string) => call<Profile & {room_code: string | null}>("whoami", { p_token: token }),
+  updateProfile: (token: string, changes: ProfileChanges) => call<Profile>("update_profile", {
+    p_token: token,
+    p_nickname: changes.nickname,
+    p_avatar_index: changes.avatarIndex,
+    p_image: changes.photo?.split(",")[1],
+  }),
+  logout: (token: string) => call<{ok: boolean}>("logout", { p_token: token }),
   listPublicRooms: () => call<PublicRoom[]>("list_public_rooms"),
   listRejoinableRooms: async (token:string) => {
     let online:RejoinableRoom[]=[];

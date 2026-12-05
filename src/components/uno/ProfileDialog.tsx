@@ -1,0 +1,195 @@
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Loader2, ShieldCheck } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { errorMessage } from "@/lib/uno/errors";
+import { guestPortrait, useReadyGuest } from "@/lib/uno/guest";
+import { useLanguage } from "@/lib/uno/i18n";
+import { AVATAR_COUNT } from "../../../server/avatars.js";
+import { GoogleSignInButton } from "./GoogleSignInButton";
+import { cleanNickname } from "./NicknameForm";
+import { galleryAvatar, PlayerAvatar } from "./PlayerAvatar";
+
+const maxSourceBytes = 12 * 1024 * 1024;
+const cropSize = 256;
+
+export function ProfileDialog({ onClose }: { onClose: () => void }) {
+  const { guest, isDev, activateDev, saveProfile, signOut, authenticateGoogle } = useReadyGuest();
+  const { tr } = useLanguage();
+  const [nickname, setNickname] = useState(guest.nickname);
+  const [selected, setSelected] = useState<number>();
+  const [image, setImage] = useState<HTMLImageElement>();
+  const [zoom, setZoom] = useState(1);
+  const [horizontal, setHorizontal] = useState(50);
+  const [vertical, setVertical] = useState(50);
+  const [busy, setBusy] = useState(false);
+  const [loadingImage, setLoadingImage] = useState(false);
+  const [error, setError] = useState("");
+  const [link, setLink] = useState(false);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const photoRequest = useRef(0);
+  const clean = cleanNickname(nickname);
+  const dirty = clean !== guest.nickname || selected !== undefined || !!image;
+  const length = [...clean].length;
+  const canSave = dirty && length >= 2 && length <= 18;
+  const currentPortrait = guestPortrait(guest);
+
+  useEffect(() => {
+    if (!canvas.current || !image) return;
+    const diameter = Math.min(image.naturalWidth, image.naturalHeight) / zoom;
+    const left = (image.naturalWidth - diameter) * horizontal / 100;
+    const top = (image.naturalHeight - diameter) * vertical / 100;
+    const context = canvas.current.getContext("2d", { alpha: false });
+    if (!context) return;
+    context.fillStyle = "#080f2c";
+    context.fillRect(0, 0, cropSize, cropSize);
+    context.drawImage(image, left, top, diameter, diameter, 0, 0, cropSize, cropSize);
+  }, [image, zoom, horizontal, vertical]);
+
+  async function choosePhoto(file?: File) {
+    if (!file) return;
+    const request = ++photoRequest.current;
+    setError("");
+    setLoadingImage(false);
+    if (file.size > maxSourceBytes) {
+      setError("Escolha uma foto de até 12 MB.");
+      return;
+    }
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) {
+      setError("Escolha uma imagem JPG, PNG ou WebP.");
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    setLoadingImage(true);
+    try {
+      const source = new Image();
+      source.src = url;
+      await source.decode();
+      if (source.naturalWidth * source.naturalHeight > 32_000_000) throw new Error("INVALID_PHOTO");
+      if (photoRequest.current !== request) return;
+      setSelected(undefined);
+      setImage(source);
+      setZoom(1);
+      setHorizontal(50);
+      setVertical(50);
+    } catch (error) {
+      if (photoRequest.current === request) setError(errorMessage(new Error("INVALID_PHOTO")));
+    } finally {
+      URL.revokeObjectURL(url);
+      if (photoRequest.current === request) setLoadingImage(false);
+    }
+  }
+
+  async function action(run: () => Promise<void>) {
+    setBusy(true);
+    setError("");
+    try { await run(); }
+    catch (error) { setError(errorMessage(error)); }
+    finally { setBusy(false); }
+  }
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!canSave || busy || loadingImage) return;
+    void action(async () => {
+      let photo = image ? canvas.current?.toDataURL("image/jpeg", 0.87) : undefined;
+      if (photo && photo.length > 129_000) photo = canvas.current?.toDataURL("image/jpeg", 0.65);
+      await saveProfile({ nickname: clean, avatarIndex: selected, photo });
+      toast.success(tr("Perfil atualizado."));
+      onClose();
+    });
+  }
+
+  return (
+    <DialogContent className="glass-strong max-h-[90dvh] w-[calc(100%_-_1.5rem)] overflow-y-auto rounded-3xl border-glass-border sm:max-w-md">
+      <DialogHeader>
+        <DialogTitle className="font-display">Meu perfil</DialogTitle>
+        <DialogDescription>Seu apelido e sua foto aparecem para os outros jogadores.</DialogDescription>
+      </DialogHeader>
+      <form onSubmit={submit} className="grid gap-3">
+        <div className="flex items-end gap-3">
+          <PlayerAvatar id={guest.guest_id} name={guest.nickname} size="lg"
+            portrait={selected === undefined ? currentPortrait : { avatar_index: selected }} />
+          <label className="grid min-w-0 flex-1 gap-1 text-sm">
+            Apelido
+            <Input autoComplete="nickname" maxLength={36} value={nickname} disabled={busy}
+              onChange={event => setNickname(event.target.value)} aria-invalid={length < 2 || length > 18} />
+          </label>
+        </div>
+        <fieldset className="grid gap-2" disabled={busy}>
+          <legend className="mb-2 text-sm font-semibold">Fotos do acervo</legend>
+          <div className="grid grid-cols-7 gap-2">
+            {Array.from({ length: AVATAR_COUNT }, (_, index) => (
+              <button key={index} type="button" aria-label={`${tr("Foto do acervo")} ${index + 1}`}
+                aria-pressed={!image && (selected === index || (selected === undefined && !currentPortrait.avatar_url && currentPortrait.avatar_index === index))}
+                className="aspect-square overflow-hidden rounded-full border-2 border-transparent focus-visible:outline-2 focus-visible:outline-cyan aria-pressed:border-cyan"
+                onClick={() => { setSelected(index); setImage(undefined); setError(""); ++photoRequest.current; setLoadingImage(false); }}>
+                <img src={galleryAvatar(index)} alt="" className="size-full object-cover" />
+              </button>
+            ))}
+          </div>
+        </fieldset>
+        <label className="grid gap-1 text-sm">
+          Enviar foto da galeria
+          <Input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={event => {
+            void choosePhoto(event.target.files?.[0]);
+            event.currentTarget.value = "";
+          }} />
+        </label>
+        {image && <fieldset className="grid gap-2" disabled={busy}>
+          <legend className="mb-2 text-sm font-semibold">Ajustar enquadramento</legend>
+          <canvas ref={canvas} width={cropSize} height={cropSize} aria-label="Prévia da foto"
+            className="mx-auto size-32 rounded-full ring-2 ring-cyan/50" />
+          <label className="grid grid-cols-[1fr_3fr] items-center gap-2 text-sm">Zoom
+            <input type="range" min={1} max={4} step={0.05} value={zoom} onChange={event => setZoom(+event.target.value)} />
+          </label>
+          <label className="grid grid-cols-[1fr_3fr] items-center gap-2 text-sm">Horizontal
+            <input type="range" min={0} max={100} value={horizontal} onChange={event => setHorizontal(+event.target.value)} />
+          </label>
+          <label className="grid grid-cols-[1fr_3fr] items-center gap-2 text-sm">Vertical
+            <input type="range" min={0} max={100} value={vertical} onChange={event => setVertical(+event.target.value)} />
+          </label>
+        </fieldset>}
+        <Button type="submit" variant="hero" disabled={!canSave || busy || loadingImage}>
+          {(busy || loadingImage) && <Loader2 className="animate-spin" />} Salvar alterações
+        </Button>
+      </form>
+      <div className="grid gap-2 border-t border-glass-border pt-3">
+        {guest.google_linked ? <p className="text-sm text-muted-foreground">Conta Google vinculada</p> : (
+          <>
+            <Button type="button" variant="glass" disabled={busy || dirty || loadingImage || guest.localOnly || guest.pendingProfile}
+              onClick={() => setLink(value => !value)} aria-expanded={link}>
+              Vincular conta Google
+            </Button>
+            {link && <GoogleSignInButton token={guest.token} disabled={busy || dirty || loadingImage || !!guest.pendingProfile}
+              onCredential={async credential => {
+                await authenticateGoogle(credential, undefined, true);
+                toast.success(tr("Conta Google vinculada"));
+                onClose();
+              }} />}
+          </>
+        )}
+        <Button type="button" variant="outline" disabled={busy} onClick={() => void action(signOut)}>Sair da conta</Button>
+      </div>
+      {guest.nickname === "Tony" && <div className="grid gap-2 rounded-xl border border-cyan/30 p-3">
+        <p className="flex items-center gap-2 text-sm font-semibold"><ShieldCheck className="size-4" /> Acesso desenvolvedor {isDev ? "✓" : ""}</p>
+        {!isDev && <form className="flex gap-2" onSubmit={event => {
+          event.preventDefault();
+          const password = new FormData(event.currentTarget).get("adminPassword");
+          event.currentTarget.reset();
+          void action(async () => {
+            await activateDev(String(password ?? ""));
+            toast.success(tr("Dev ativado"));
+          });
+        }}>
+          <Input name="adminPassword" type="password" autoComplete="off" required
+            aria-label="Senha de administrador" placeholder="Senha de administrador" className="min-w-0 flex-1" />
+          <Button disabled={busy} type="submit" variant="cyan">Autenticar</Button>
+        </form>}
+      </div>}
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+    </DialogContent>
+  );
+}

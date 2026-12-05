@@ -1,6 +1,7 @@
 // Additional UNO Pro rules for the standalone Node/Render server.
 import crypto from "node:crypto";
-import {googleLogin,googleClientId} from "./googleAuth.js";
+import {googleChallenge,googleLogin,googleClientId} from "./googleAuth.js";
+import { auth, hashToken, revokeSession } from "./game.js";
 import { BOT_NAMES, BOT_NAMES_EN } from "./botNames.js";
 import { chooseHardPlan } from "./hardBotStrategy.js";
 import { chooseHardPlan as chooseHardPlanBaseline } from "./hardBotStrategyBaseline.js";
@@ -60,7 +61,12 @@ let send=()=>{};
 export function onBumpPro(fn){send=fn;basicOnBump(fn);}
 function bump(room,lobby=false){room.version=(room.version||0)+1;send("room",room.code);if(lobby)send("lobby");}
 function member(room,id){return room.members.some(m=>m.guest_id===id);}
-function authenticate(token){const me=originalRpc("whoami",{p_token:token});return store.guestsById.get(me.guest_id);}
+const authenticate = auth;
+function isDeveloper(guest, token) {
+  if (!guest.is_dev || guest.nickname.trim() !== "Tony") return false;
+  const expected = guest.dev_token_hash ?? (!guest.google_sub ? guest.tokenHash : null);
+  return expected === hashToken(token);
+}
 function find(code){const r=store.roomsByCode.get(String(code||"").trim().toUpperCase());if(!r)fail("ROOM_NOT_FOUND",404);return r;}
 function guard(args){const me=authenticate(args.p_token),r=find(args.p_code);if(!member(r,me.id))fail("NOT_MEMBER",403);return {me,r};}
 function game(r){
@@ -1186,14 +1192,20 @@ export function proSweep(){LIMITS.autoPassMs=20_000;const time=clock();
   }
   if(time-lastBasicSweep>=3000){lastBasicSweep=time;basicSweep();}
 }
-export const RPC_NAMES=[...new Set([...basicNames,"auth_config","google_login","end_turn","accept_draw","press_nine","add_bot","remove_bot","dev_auth","dev_status","dev_delete_public_room","admin_list_rooms","admin_delete_room","update_room_settings","update_winners","negate_effect","accept_skip","resolve_detective","resolve_wild_color","export_solo_snapshot"])];
+export const RPC_NAMES=[...new Set([...basicNames,"auth_config","google_challenge","google_login","logout","end_turn","accept_draw","press_nine","add_bot","remove_bot","dev_auth","dev_status","dev_delete_public_room","admin_list_rooms","admin_delete_room","update_room_settings","update_winners","negate_effect","accept_skip","resolve_detective","resolve_wild_color","export_solo_snapshot"])];
 export function proRpc(fn,args={}){
   if(["play_card","end_turn","pass_turn","draw_card","accept_draw","call_uno","catch_uno","press_nine","negate_effect","resolve_detective","resolve_wild_color","accept_skip"].includes(fn)){
     const {r}=guard(args);
     if(clock()<(r.game?.deal_ends_at||0))fail("DEALING_CARDS",409);
   }
   if(fn==="auth_config")return {google_client_id:googleClientId(),persistent_rooms_configured:!!(process.env.UPSTASH_REDIS_REST_URL&&process.env.UPSTASH_REDIS_REST_TOKEN)};
+  if(fn==="google_challenge")return googleChallenge(args);
   if(fn==="google_login")return googleLogin(args);
+  if(fn==="logout"){
+    const me = authenticate(args.p_token);
+    revokeSession(me, hashToken(args.p_token));
+    return {ok:true};
+  }
   if(fn==="export_solo_snapshot"){
     const {me,r}=guard(args);
     if(!isSoloHumanBotMatch(r)||r.game.status!=="playing"||!r.game.turn_order.includes(me.id))
@@ -1203,7 +1215,8 @@ export function proRpc(fn,args={}){
     const guests=r.members.map(m=>{
       const guest=store.guestsById.get(m.guest_id);
       return {id:guest.id,tokenHash:guest.tokenHash,nickname:guest.nickname,
-        last_seen:guest.last_seen,bot:!!guest.bot,difficulty:guest.difficulty||null};
+        last_seen:guest.last_seen,bot:!!guest.bot,difficulty:guest.difficulty||null,
+        avatar_index:guest.avatar_index,avatar_url:guest.avatar_url??null};
     });
     return {version:1,code:r.code,saved_at:clock(),human_id:me.id,
       room:{...r,hands:[...r.hands]},guests};
@@ -1220,16 +1233,17 @@ export function proRpc(fn,args={}){
     const digestB=crypto.createHash("sha256").update(configured).digest();
     if(!crypto.timingSafeEqual(digestA,digestB))fail("DEV_INVALID_KEY",403);
     me.is_dev=true;
+    me.dev_token_hash=hashToken(args.p_token);
     for(const r of store.rooms.values())if(member(r,me.id)){r.host_id=me.id;bump(r,true);}
     return {is_dev:true};
   }
   if(fn==="dev_status"){
     const me=authenticate(args.p_token);
-    return {is_dev:!!me.is_dev && me.nickname.trim()==="Tony"};
+    return {is_dev:isDeveloper(me, args.p_token)};
   }
   if(fn==="admin_list_rooms"){
     const me=authenticate(args.p_token);
-    if(!me.is_dev||me.nickname.trim()!=="Tony")fail("DEV_ACCESS_DENIED",403);
+    if(!isDeveloper(me, args.p_token))fail("DEV_ACCESS_DENIED",403);
     return [...store.rooms.values()].sort((a,b)=>b.created_at-a.created_at)
       .map(r=>({code:r.code,name:r.name,is_public:r.is_public,
         status:r.status,player_count:r.members.filter(m=>!m.spectator).length,
@@ -1237,7 +1251,7 @@ export function proRpc(fn,args={}){
   }
   if(fn==="admin_delete_room"||fn==="dev_delete_public_room"){
     const me=authenticate(args.p_token);
-    if(!me.is_dev||me.nickname.trim()!=="Tony")fail("DEV_ACCESS_DENIED",403);
+    if(!isDeveloper(me, args.p_token))fail("DEV_ACCESS_DENIED",403);
     const r=find(args.p_code);
     // All server-owned rooms, including private rooms and running matches.
     // Local browser-only matches cannot be seen or deleted by the server.
@@ -1261,7 +1275,7 @@ export function proRpc(fn,args={}){
       r.members.push({guest_id:me.id,joined_at:Math.max(clock(),(r.members.at(-1)?.joined_at||0)+1),spectator:true});
       bump(r,true);return {code:r.code,already:false};
     }
-    if(me.is_dev && me.nickname.trim()==="Tony" &&
+    if(isDeveloper(me, args.p_token) &&
       !member(r,me.id) && (r.status==="playing" || r.members.filter(m=>!m.spectator).length>=r.max_players)){
       // Allow the authenticated developer to host and spectate even full rooms.
       // Spectators do not receive cards and do not occupy a player seat.
@@ -1269,7 +1283,7 @@ export function proRpc(fn,args={}){
       r.host_id=me.id;bump(r,true);return {code:r.code,already:false};
     }
     const result=originalRpc(fn,args);
-    if(me.is_dev && me.nickname.trim()==="Tony" && r.host_id!==me.id){
+    if(isDeveloper(me, args.p_token) && r.host_id!==me.id){
       r.host_id=me.id;bump(r,true);
     }
     return result;
@@ -1360,7 +1374,7 @@ export function proRpc(fn,args={}){
     return result;
   }
   if(fn==="get_room_state"){const result=originalRpc(fn,args),r=find(args.p_code),g=r.game;result.room.rules=ready(r);result.room.cards_enabled=normalizeCardsEnabled(r.cards_enabled);result.room.initial_cards=r.initial_cards??8;result.room.winners_target=r.winners_target??2;
-    result.is_dev=!!authenticate(args.p_token).is_dev;
+    result.is_dev=isDeveloper(authenticate(args.p_token), args.p_token);
     result.members=result.members.map(m=>({ ...m,bot:isBot(m.id),difficulty:store.guestsById.get(m.id)?.difficulty||null,spectator:!!r.members.find(x=>x.guest_id===m.id)?.spectator}));
     if(g&&result.game){result.game.deal_ends_at=g.deal_ends_at?stamp(g.deal_ends_at):null;result.game.turn_cards=[...(g.turn_cards||[])];result.game.pending_draw=g.pending_draw||0;
        result.game.pending_draw_deadline=g.pending_draw&&g.pending_draw_deadline!=null?stamp(g.pending_draw_deadline):null;

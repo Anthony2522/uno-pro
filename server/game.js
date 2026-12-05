@@ -2,7 +2,7 @@
 // Ported 1:1 from the original database functions (register_guest … catch_uno).
 // All state lives in this Node process: a restart (e.g. Render Free going to sleep) wipes it.
 import crypto from "node:crypto";
-import { assignRoomAvatars } from "./avatars.js";
+import { AVATAR_COUNT, assignRoomAvatars, preferredAvatar, validAvatarIndex } from "./avatars.js";
 
 export class RpcError extends Error {
   constructor(code, status = 400) {
@@ -56,7 +56,7 @@ const now = () => clock();
 const iso = (ms) => new Date(ms).toISOString();
 
 // ---------- helpers ----------
-const hashToken = (t) => crypto.createHash("sha256").update(t, "utf8").digest("hex");
+export const hashToken = (t) => crypto.createHash("sha256").update(t, "utf8").digest("hex");
 const len = (s) => [...s].length;
 
 export function cleanText(p) {
@@ -137,10 +137,52 @@ function genCode() {
   }
 }
 
-function auth(token) {
+export function revokeSession(guest, hash) {
+  store.guestsByHash.delete(hash);
+  if (guest.session_expires) delete guest.session_expires[hash];
+  if (guest.dev_token_hash === hash || (!guest.dev_token_hash && guest.tokenHash === hash)) {
+    delete guest.dev_token_hash;
+    guest.is_dev = false;
+  }
+}
+
+export function publicProfile(guest) {
+  return {
+    guest_id: guest.id,
+    nickname: guest.nickname,
+    avatar_index: validAvatarIndex(guest.avatar_index) ? guest.avatar_index : preferredAvatar(guest.id),
+    avatar_url: guest.avatar_url ?? null,
+    google_linked: !!guest.google_sub,
+  };
+}
+
+export function checkedNickname(value) {
+  const nickname = cleanText(value);
+  if (typeof value !== "string" || len(nickname) < 2 || len(nickname) > 18) fail("INVALID_NAME");
+  return nickname;
+}
+
+export function updateProfile(guest, nickname, avatar) {
+  if (guest.nickname !== nickname) {
+    guest.is_dev = false;
+    delete guest.dev_token_hash;
+  }
+  guest.nickname = nickname;
+  if (avatar) Object.assign(guest, avatar);
+  for (const room of store.rooms.values()) if (isMember(room, guest.id)) bump(room);
+  bumpLobby();
+  return publicProfile(guest);
+}
+
+export function auth(token) {
   if (typeof token !== "string" || token.length < 32 || token.length > 128) fail("INVALID_SESSION", 401);
-  const g = store.guestsByHash.get(hashToken(token));
+  const hash = hashToken(token);
+  const g = store.guestsByHash.get(hash);
   if (!g) fail("INVALID_SESSION", 401);
+  if (g.session_expires?.[hash] <= Date.now()) {
+    revokeSession(g, hash);
+    fail("INVALID_SESSION", 401);
+  }
   g.last_seen = now();
   return g;
 }
@@ -292,9 +334,12 @@ export function sweep() {
   const inRoom = new Set();
   for (const r of store.rooms.values()) for (const m of r.members) inRoom.add(m.guest_id);
   for (const g of [...store.guestsById.values()]) {
-    if (g.last_seen < t - LIMITS.guestExpireMs && !inRoom.has(g.id)) {
+    if (!g.google_sub && g.last_seen < t - LIMITS.guestExpireMs && !inRoom.has(g.id)) {
       store.guestsById.delete(g.id);
-      store.guestsByHash.delete(g.tokenHash);
+      revokeSession(g, g.tokenHash);
+    }
+    for (const [hash, expires] of Object.entries(g.session_expires || {})) {
+      if (expires <= Date.now()) revokeSession(g, hash);
     }
   }
 }
@@ -307,16 +352,16 @@ function lockedGame(room) {
 
 // ---------- RPC handlers (same names & payloads as src/lib/uno/api.ts) ----------
 const handlers = {
-  register_guest({ p_nickname }) {
-    const nm = cleanText(p_nickname);
-    if (len(nm) < 2 || len(nm) > 18) fail("INVALID_NAME");
+  register_guest({ p_nickname, p_avatar_index }) {
+    const nm = checkedNickname(p_nickname);
     if (store.guestsById.size >= LIMITS.maxGuests) sweep();
     if (store.guestsById.size >= LIMITS.maxGuests) fail("SERVER_BUSY", 503);
     const token = crypto.randomBytes(32).toString("hex");
-    const g = { id: crypto.randomUUID(), tokenHash: hashToken(token), nickname: nm, last_seen: now() };
+    const g = { id: crypto.randomUUID(), tokenHash: hashToken(token), nickname: nm, last_seen: now(),
+      avatar_index: validAvatarIndex(p_avatar_index) ? p_avatar_index : crypto.randomInt(AVATAR_COUNT) };
     store.guestsById.set(g.id, g);
     store.guestsByHash.set(g.tokenHash, g);
-    return { guest_id: g.id, token, nickname: nm };
+    return { ...publicProfile(g), token };
   },
 
   whoami({ p_token }) {
@@ -330,17 +375,13 @@ const handlers = {
         code = r.code;
       }
     }
-    return { guest_id: me.id, nickname: me.nickname, room_code: code,google_linked:!!me.google_sub };
+    return { ...publicProfile(me), room_code: code };
   },
 
   update_nickname({ p_token, p_nickname }) {
     const me = auth(p_token);
-    const nm = cleanText(p_nickname);
-    if (len(nm) < 2 || len(nm) > 18) fail("INVALID_NAME");
-    me.nickname = nm;
-    for (const r of store.rooms.values()) if (isMember(r, me.id)) bump(r);
-    bumpLobby();
-    return { guest_id: me.id, nickname: nm };
+    const profile = updateProfile(me, checkedNickname(p_nickname));
+    return { guest_id: profile.guest_id, nickname: profile.nickname };
   },
 
   list_rejoinable_rooms({p_token}) {
@@ -441,13 +482,17 @@ const handlers = {
     if (!isMember(r, me.id)) fail("NOT_MEMBER", 403);
     const t = now();
     // Shared by online and offline engines; every viewer gets identical assignments.
-    assignRoomAvatars(r.members,id=>!store.guestsById.get(id)?.bot);
+    assignRoomAvatars(r.members, id => {
+      const guest = store.guestsById.get(id);
+      return guest && !guest.bot ? guest : false;
+    });
     const members = r.members.map((m) => {
       const g = store.guestsById.get(m.guest_id);
       const h = r.hands.get(m.guest_id);
       return {
         id: m.guest_id,
         avatar_index: m.avatar_index,
+        avatar_url: g?.bot ? null : g?.avatar_url ?? null,
         nickname: g?.nickname ?? "?",
         online: (g?.last_seen ?? 0) > t - LIMITS.onlineMs,
         is_host: m.guest_id === r.host_id,

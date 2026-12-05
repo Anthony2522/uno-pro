@@ -1,67 +1,146 @@
-// Google Identity Services sign-in. Verify signatures server-side against Google's public JWKs.
+// Google Identity Services returns a signed ID token. The browser receives only
+// the public client ID and a short-lived nonce, never an OAuth client secret.
 import crypto from "node:crypto";
-import {RpcError,store,cleanText} from "./game.js";
-let keys=null,expires=0;
-export const googleClientId=()=>process.env.GOOGLE_CLIENT_ID?.trim()||"";
-async function googleKeys(){
-  if(keys&&Date.now()<expires)return keys;
-  const response=await fetch("https://www.googleapis.com/oauth2/v3/certs",{signal:AbortSignal.timeout(6500)});
-  if(!response.ok)throw new RpcError("GOOGLE_VERIFICATION_UNAVAILABLE",503);
-  const data=await response.json();
-  if(!Array.isArray(data.keys))throw new RpcError("GOOGLE_VERIFICATION_UNAVAILABLE",503);
-  keys=data.keys;
-  const maxAge=Number(/max-age=(\d+)/.exec(response.headers.get("cache-control")||"")?.[1]||"3600");
-  expires=Date.now()+Math.max(60,Math.min(maxAge,86400))*1000;
-  return keys;
-}
-export async function verifyGoogleCredential(credential){
-  const clientId=googleClientId();
-  if(!clientId)throw new RpcError("GOOGLE_NOT_CONFIGURED",503);
-  if(typeof credential!=="string"||credential.length>16000)throw new RpcError("INVALID_GOOGLE_TOKEN",401);
-  const parts=credential.split(".");
-  if(parts.length!==3)throw new RpcError("INVALID_GOOGLE_TOKEN",401);
-  let header,payload;
-  try{
-    header=JSON.parse(Buffer.from(parts[0],"base64url").toString("utf8"));
-    payload=JSON.parse(Buffer.from(parts[1],"base64url").toString("utf8"));
-  }catch{throw new RpcError("INVALID_GOOGLE_TOKEN",401)}
-  if(header.alg!=="RS256"||typeof header.kid!=="string")throw new RpcError("INVALID_GOOGLE_TOKEN",401);
-  const now=Math.floor(Date.now()/1000);
-  if(payload.aud!==clientId||!["accounts.google.com","https://accounts.google.com"].includes(payload.iss)||
-    typeof payload.sub!=="string"||!payload.sub||typeof payload.exp!=="number"||payload.exp<=now||
-    (payload.iat&&payload.iat>now+60)||payload.email_verified!==true)throw new RpcError("INVALID_GOOGLE_TOKEN",401);
-  let jwks;
-  try{jwks=await googleKeys()}catch(e){if(e instanceof RpcError)throw e;throw new RpcError("GOOGLE_VERIFICATION_UNAVAILABLE",503)}
-  const jwk=jwks.find(k=>k.kid===header.kid&&k.kty==="RSA"&&(!k.use||k.use==="sig"));
-  if(!jwk)throw new RpcError("INVALID_GOOGLE_TOKEN",401);
-  let valid=false;
-  try{
-    valid=crypto.verify("RSA-SHA256",Buffer.from(parts[0]+"."+parts[1]),
-      crypto.createPublicKey({key:jwk,format:"jwk"}),Buffer.from(parts[2],"base64url"));
-  }catch{valid=false}
-  if(!valid)throw new RpcError("INVALID_GOOGLE_TOKEN",401);
-  return {sub:payload.sub,nickname:cleanText(payload.name||payload.given_name||"Jogador Google").slice(0,18)};
-}
-function tokenHash(value){return crypto.createHash("sha256").update(value).digest("hex")}
-export async function googleLogin({p_credential,p_token}={}){
-  const google=await verifyGoogleCredential(p_credential);
-  const existing=[...store.guestsById.values()].find(g=>g.google_sub===google.sub);
-  let guest=existing;
-  if(!guest && p_token){
-    const maybe=store.guestsByHash.get(tokenHash(p_token));
-    if(maybe && !maybe.bot && (!maybe.google_sub||maybe.google_sub===google.sub))guest=maybe;
+import {
+  auth, checkedNickname, LIMITS, hashToken, publicProfile, revokeSession, RpcError, store,
+} from "./game.js";
+import { AVATAR_COUNT } from "./avatars.js";
+
+const challenges = new Map();
+const challengeTtl = 10 * 60_000;
+export const GOOGLE_SESSION_TTL = 30 * 24 * 60 * 60_000;
+let keys = null;
+let keysExpire = 0;
+let keyFetch;
+let lastKeyFetch = 0;
+
+export const googleClientId = () => {
+  const remote = process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN;
+  if ((process.env.RENDER || process.env.NODE_ENV === "production") && !remote) return "";
+  return process.env.GOOGLE_CLIENT_ID?.trim() || "";
+};
+
+export function googleChallenge({ p_token } = {}) {
+  if (!googleClientId()) throw new RpcError("GOOGLE_NOT_CONFIGURED", 503);
+  if (p_token != null) auth(p_token);
+  const now = Date.now();
+  for (const [nonce, challenge] of challenges) {
+    if (challenge.expires > now) break;
+    challenges.delete(nonce);
   }
-  if(!guest){
-    if(store.guestsById.size>=20000)throw new RpcError("SERVER_BUSY",503);
-    const id=crypto.randomUUID(),name=google.nickname.length>=2?google.nickname:"Jogador Google";
-    guest={id,nickname:name,last_seen:Date.now(),google_sub:google.sub};
-    store.guestsById.set(id,guest);
+  if (challenges.size >= 5000) throw new RpcError("RATE_LIMITED", 429);
+  const nonce = crypto.randomBytes(32).toString("hex");
+  challenges.set(nonce, { expires: now + challengeTtl, tokenHash: p_token ? hashToken(p_token) : null });
+  return { nonce };
+}
+
+async function googleKey(kid) {
+  const find = () => keys?.find(key => key.kid === kid && key.kty === "RSA" && (!key.use || key.use === "sig"));
+  const now = Date.now();
+  if (now >= keysExpire || (!find() && now - lastKeyFetch > 60_000)) {
+    if (!keyFetch) {
+      lastKeyFetch = now;
+      keyFetch = fetch("https://www.googleapis.com/oauth2/v3/certs", { signal: AbortSignal.timeout(6500) })
+        .then(async response => {
+          if (!response.ok) throw new Error("Google JWKS HTTP " + response.status);
+          const data = await response.json();
+          if (!Array.isArray(data.keys)) throw new Error("Invalid Google JWKS");
+          keys = data.keys;
+          const maxAge = Number(/max-age=(\d+)/.exec(response.headers.get("cache-control") || "")?.[1] || "3600");
+          keysExpire = Date.now() + Math.max(60, Math.min(maxAge, 86400)) * 1000;
+        })
+        .finally(() => { keyFetch = null; });
+    }
+    try {
+      await keyFetch;
+    } catch {
+      throw new RpcError("GOOGLE_VERIFICATION_UNAVAILABLE", 503);
+    }
   }
-  if(guest.google_sub && guest.google_sub!==google.sub)throw new RpcError("GOOGLE_ALREADY_LINKED",409);
-  guest.google_sub=google.sub;guest.last_seen=Date.now();
-  const token=crypto.randomBytes(32).toString("hex");
-  const hash=tokenHash(token);
-  guest.tokenHash??=hash;
-  store.guestsByHash.set(hash,guest);
-  return {guest_id:guest.id,nickname:guest.nickname,token,google_linked:true};
+  return find();
+}
+
+export async function verifyGoogleCredential(credential) {
+  const clientId = googleClientId();
+  if (!clientId) throw new RpcError("GOOGLE_NOT_CONFIGURED", 503);
+  const invalid = new RpcError("INVALID_GOOGLE_TOKEN", 401);
+  if (typeof credential !== "string" || credential.length > 16000) throw invalid;
+  const parts = credential.split(".");
+  if (parts.length !== 3 || parts.some(part => !/^[\w-]+$/.test(part))) throw invalid;
+  let header, payload;
+  try {
+    header = JSON.parse(Buffer.from(parts[0], "base64url").toString("utf8"));
+    payload = JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8"));
+  } catch {
+    throw invalid;
+  }
+  if (header?.alg !== "RS256" || typeof header.kid !== "string") throw invalid;
+  const now = Math.floor(Date.now() / 1000);
+  if (payload?.aud !== clientId || !["accounts.google.com", "https://accounts.google.com"].includes(payload.iss) ||
+      (payload.azp != null && payload.azp !== clientId) ||
+      typeof payload.sub !== "string" || !payload.sub || payload.sub.length > 255 ||
+      !Number.isFinite(payload.exp) || payload.exp <= now ||
+      !Number.isFinite(payload.iat) || payload.iat > now + 60 || payload.email_verified !== true ||
+      typeof payload.nonce !== "string" || !/^[a-f0-9]{64}$/.test(payload.nonce)) throw invalid;
+  const jwk = await googleKey(header.kid);
+  if (!jwk) throw invalid;
+  let valid;
+  try {
+    valid = crypto.verify("RSA-SHA256", Buffer.from(parts[0] + "." + parts[1]),
+      crypto.createPublicKey({ key: jwk, format: "jwk" }), Buffer.from(parts[2], "base64url"));
+  } catch {
+    throw invalid;
+  }
+  if (!valid) throw invalid;
+  return { sub: payload.sub, nonce: payload.nonce };
+}
+
+function issueGoogleSession(guest) {
+  const token = crypto.randomBytes(32).toString("hex");
+  const hash = hashToken(token);
+  guest.session_expires ??= {};
+  const sessions = Object.keys(guest.session_expires);
+  for (const old of sessions.slice(0, Math.max(0, sessions.length - 9))) revokeSession(guest, old);
+  guest.session_expires[hash] = Date.now() + GOOGLE_SESSION_TTL;
+  guest.tokenHash ??= hash;
+  store.guestsByHash.set(hash, guest);
+  return { ...publicProfile(guest), token };
+}
+
+export async function googleLogin({ p_credential, p_token, p_nickname } = {}) {
+  const google = await verifyGoogleCredential(p_credential);
+  const challenge = challenges.get(google.nonce);
+  const visitor = p_token == null ? null : auth(p_token);
+  if (!challenge || challenge.expires <= Date.now() ||
+      challenge.tokenHash !== (visitor ? hashToken(p_token) : null)) {
+    throw new RpcError("INVALID_GOOGLE_CHALLENGE", 401);
+  }
+  challenges.delete(google.nonce);
+
+  const existing = [...store.guestsById.values()].find(guest => guest.google_sub === google.sub);
+  if (visitor && (visitor.bot || visitor.google_sub || (existing && existing !== visitor))) {
+    throw new RpcError("GOOGLE_ALREADY_LINKED", 409);
+  }
+  const guest = existing ?? visitor ?? {
+    id: crypto.randomUUID(),
+    nickname: checkedNickname(p_nickname ?? "Jogador"),
+    avatar_index: crypto.randomInt(AVATAR_COUNT),
+  };
+  if (!existing && !visitor) {
+    if (store.guestsById.size >= LIMITS.maxGuests) throw new RpcError("SERVER_BUSY", 503);
+    store.guestsById.set(guest.id, guest);
+  }
+  if (visitor) {
+    // Invalidate every visitor token so a pre-link browser session cannot
+    // inherit the linked account or any password-authenticated admin role.
+    for (const [hash, owner] of store.guestsByHash) {
+      if (owner === visitor) revokeSession(visitor, hash);
+    }
+    delete guest.tokenHash;
+    delete guest.is_dev;
+    delete guest.dev_token_hash;
+  }
+  guest.google_sub = google.sub;
+  guest.last_seen = Date.now();
+  return issueGoogleSession(guest);
 }

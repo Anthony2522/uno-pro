@@ -20,11 +20,15 @@ export default defineConfig({
     {
       name:"uno-browser-offline-shell",apply:"build" as const,
       generateBundle(_options,bundle){
-        const assets=["/",...Object.keys(bundle).filter(x=>/\.(js|css|woff2|svg|png|webp)$/.test(x)).map(x=>"/"+x)];
+        const assets=["/","/privacidade.html",...Object.keys(bundle).filter(x=>/\.(js|css|woff2|svg|png|webp)$/.test(x)).map(x=>"/"+x)];
         const publicDir=path.join(root,"public");
         if(fs.existsSync(publicDir))for(const entry of fs.readdirSync(publicDir)){
           const file=path.join(publicDir,entry);
           if(fs.statSync(file).isFile()&&/\.(svg|png|webp|ico|json|woff2)$/.test(entry))assets.push("/"+entry);
+        }
+        const avatars = path.join(publicDir, "avatars");
+        for (const file of fs.readdirSync(avatars)) {
+          if (/^avatar-\d{2}\.webp$/.test(file)) assets.push("/avatars/" + file);
         }
         const unique=[...new Set(assets)].sort();
         const stamp=createHash("sha256").update(unique.join("|")).digest("hex").slice(0,12);

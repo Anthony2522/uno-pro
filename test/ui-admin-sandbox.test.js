@@ -36,12 +36,12 @@ test("apontamento ao manual aparece uma vez, fica 8s e fecha ao tocar na tela",(
   assert.ok(header.includes("<FirstVisitManualHint />"));
 });
 test("Tony pede senha sem expor senha no front ou atribuir privilégio apenas pelo apelido",()=>{
-  const form=read("src/components/uno/NicknameForm.tsx");
+  const form=read("src/components/uno/ProfileDialog.tsx");
   const provider=read("src/lib/uno/guest.tsx");
   const server=read("server/pro.js");
-  assert.ok(form.includes('clean==="Tony"'));
+  assert.ok(form.includes('guest.nickname === "Tony"'));
   assert.ok(form.includes('type="password"'));
-  assert.ok(provider.includes("await api.devAuth(g.token,adminPassword"));
+  assert.ok(provider.includes("await api.devAuth(session.token, key"));
   assert.ok(server.includes("process.env.UNO_ADMIN_PASSWORD"));
   assert.ok(server.includes("crypto.timingSafeEqual"));
   assert.ok(server.includes('me.nickname.trim()!=="Tony"'));

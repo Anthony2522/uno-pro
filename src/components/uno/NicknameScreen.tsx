@@ -1,12 +1,15 @@
 import { useEffect, useState } from "react";
 import { Ticket } from "lucide-react";
 import { Logo } from "./Logo";
+import { GoogleSignInButton } from "./GoogleSignInButton";
+import { useLanguage } from "@/lib/uno/i18n";
 import { NicknameForm } from "./NicknameForm";
 import { CardBack, UnoCard } from "./UnoCard";
 import { useGuest } from "@/lib/uno/guest";
 
 export function NicknameScreen() {
-  const { register, lastName } = useGuest();
+  const { register, authenticateGoogle, lastName } = useGuest();
+  const { language } = useLanguage();
   const [invite, setInvite] = useState<string | null>(null);
   useEffect(() => {
     const m = window.location.pathname.match(/\/sala\/([A-Za-z0-9]+)/);
@@ -31,13 +34,20 @@ export function NicknameScreen() {
           <div className="mt-5 flex items-center gap-3 rounded-2xl border border-cyan/30 bg-cyan/10 px-4 py-3 text-sm">
             <Ticket className="size-5 shrink-0 text-cyan" aria-hidden />
             <span>
-              Você foi convidado para a sala <strong className="font-display tracking-widest">{invite}</strong>. Depois do apelido, você entra direto.
+              Você foi convidado para a sala <strong className="font-display tracking-widest">{invite}</strong>. Entre para acessar a sala.
             </span>
           </div>
         )}
         <div className="mt-6">
-          <NicknameForm initial={lastName} onSubmit={register} adminOnTony />
+          <NicknameForm initial={lastName} onSubmit={register} google={(nickname, busy) => (
+            <GoogleSignInButton disabled={busy || (!!nickname && ([...nickname].length < 2 || [...nickname].length > 18))}
+              onCredential={credential => authenticateGoogle(credential, nickname || (language === "pt" ? "Jogador" : "Player"))} />
+          )} />
         </div>
+        <a href={language === "pt" ? "/privacidade.html" : "/privacidade.html#en"}
+          target="_blank" rel="noopener" className="mt-5 block text-center text-xs text-muted-foreground underline">
+          Política de privacidade
+        </a>
       </section>
     </main>
   );

@@ -1,6 +1,7 @@
 // Optional durable state for a single UNO Pro Node instance.
 // Configure UPSTASH_REDIS_REST_URL/TOKEN on Render; NEVER send the token to the browser.
 import {store} from "./game.js";
+import {GOOGLE_SESSION_TTL} from "./googleAuth.js";
 import fs from "node:fs/promises";
 import path from "node:path";
 const url=process.env.UPSTASH_REDIS_REST_URL?.replace(/\/$/,"");
@@ -27,7 +28,13 @@ export function hydrateState(snapshot){
     guests.set(guest.id,guest);
   }
   for(const [hash,id] of snapshot.tokens){
-    if(typeof hash==="string"&&guests.has(id))tokens.set(hash,guests.get(id));
+    if(typeof hash !== "string" || !guests.has(id)) continue;
+    const guest = guests.get(id);
+    if (guest.google_sub && guest.session_expires?.[hash] === undefined) {
+      guest.session_expires ??= {};
+      guest.session_expires[hash] = Date.now() + GOOGLE_SESSION_TTL;
+    }
+    if (!(guest.session_expires?.[hash] <= Date.now())) tokens.set(hash, guest);
   }
   for(const r of snapshot.rooms){
     if(!r||typeof r.id!=="string"||typeof r.code!=="string"||!Array.isArray(r.hands))continue;
@@ -37,8 +44,8 @@ export function hydrateState(snapshot){
   store.guestsById=guests;store.guestsByHash=tokens;
   store.rooms=rooms;store.roomsByCode=codes;
 }
-async function command(...args){
-  if(!persistenceEnabled())return null;
+export async function redisCommand(...args){
+  if(!remotePersistenceEnabled())throw new Error("Redis is not configured");
   const response=await fetch(url,{method:"POST",headers:{
     Authorization:"Bearer "+token,"Content-Type":"application/json"
   },body:JSON.stringify(args),signal:AbortSignal.timeout(8000)});
@@ -47,17 +54,36 @@ async function command(...args){
   if(data.error)throw Error("Upstash Redis: "+String(data.error));
   return data.result;
 }
-export async function restoreState(){
-  try{
-    const saved=remotePersistenceEnabled()?await command("GET",key):await fs.readFile(filePath,"utf8").catch(error=>{if(error.code==="ENOENT")return null;throw error});
-    if(saved){hydrateState(JSON.parse(saved));return true;}
-  }catch(error){console.error("[persistence] could not restore:",error);
-    // Do not silently serve an empty game after a storage outage.
+export async function restoreState() {
+  const localSnapshot = () => fs.readFile(filePath, "utf8").catch(error => {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  });
+  try {
+    let saved = remotePersistenceEnabled() ? await redisCommand("GET", key) : await localSnapshot();
+    if (!saved && remotePersistenceEnabled()) {
+      const local = await localSnapshot();
+      if (local) {
+        // Preserve an existing local snapshot when attaching an empty Redis.
+        // An existing Redis snapshot always takes precedence.
+        hydrateState(JSON.parse(local));
+        const imported = await redisCommand("SET", key, local, "NX");
+        saved = imported ? local : await redisCommand("GET", key);
+        if (!saved) throw new Error("Could not migrate the local UNO Pro snapshot");
+      }
+    }
+    if (saved) {
+      hydrateState(JSON.parse(saved));
+      return true;
+    }
+  } catch (error) {
+    console.error("[persistence] could not restore:", error);
     throw error;
   }
   return false;
 }
 let version=0,savedVersion=0,timer=null,active=null;
+export const profilePhotoKey = id => `${key}:profile-photo:${id}`;
 export function scheduleSave(){
   if(!persistenceEnabled())return;
   version++;
@@ -67,10 +93,13 @@ export function scheduleSave(){
 }
 export async function flushState(){
   if(!persistenceEnabled())return;
-  if(active){await active;if(savedVersion>=version)return;}
+  if (active) {
+    await active;
+    return flushState();
+  }
   if(savedVersion>=version)return;
   const target=version,payload=JSON.stringify(serializeState());
-  active=remotePersistenceEnabled()?command("SET",key,payload):(async()=>{
+  active=remotePersistenceEnabled()?redisCommand("SET",key,payload):(async()=>{
     const temp=filePath+".tmp";
     await fs.mkdir(path.dirname(filePath),{recursive:true});
     await fs.writeFile(temp,payload,{encoding:"utf8",mode:0o600});
