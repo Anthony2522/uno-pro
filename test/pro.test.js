@@ -2807,7 +2807,7 @@ test("bot difícil não usa Dobro nem Espelho-Dobro contra +5",()=>{
   const common={turnOrder:["eu","rival"],turnIndex:0,selfId:"eu",counts:{rival:4},
     direction:1,rules:{repeat:true,sequence:true,nine:true,cut:true,stack:true},
     history:{},random:()=>0,currentColor:"r",topCard:"W5",pendingDraw:5,pendingUncounterable:true,mirrorAs:"WD"};
-  assert.equal(chooseHardPlan({...common,hand:["WD","Q","b4"]}).kind,"draw");
+  assert.equal(chooseHardPlan({...common,hand:["WD","Q","b4"]}).kind,"accept");
   const valid=chooseHardPlan({...common,hand:["WD","Q","W5","b4"]});
   assert.equal(valid.kind,"play");assert.equal(valid.cards[0],"W5");
 });

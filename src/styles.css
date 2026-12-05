@@ -723,7 +723,7 @@
 .uno-photo-game .uno-seat-ring .uno-seat-active{scale:1.17;z-index:8;transform-origin:0 0;filter:drop-shadow(0 0 8px #22d3ee);}
 .uno-photo-game .uno-seat-ring .uno-seat-avatar>span>span:first-child{width:var(--seat-size);height:var(--seat-size);border-radius:22%;box-shadow:0 2px 8px #0009;ring:none;}
 .uno-photo-game .uno-seat-ring .uno-seat-avatar img{border-radius:20%;}
-.uno-photo-game .uno-seat-ring .uno-turn-ring{border-radius:24%;inset:-3px;}
+.uno-photo-game .uno-seat-ring .uno-turn-ring{position:absolute;inset:-6px;width:calc(100% + 12px);height:calc(100% + 12px);max-width:none;overflow:visible;z-index:22;pointer-events:none;}
 .uno-photo-game .uno-seat-ring .uno-seat-name{margin:1px 0 0;padding:2px 3px;border-radius:7px;background:#0a1439df;color:white;font-size:clamp(8px,2.4vw,11px);line-height:1.1;}
 .uno-photo-game .uno-seat-ring [data-seat-cards]{background:#0a1439db;border-radius:7px;padding:0 4px;min-height:13px;gap:2px;line-height:1;}
 .uno-photo-game .uno-seat-ring [data-seat-cards] span{font-size:10px;}
@@ -761,7 +761,10 @@
 .uno-avatar-fire i{position:absolute;bottom:0;left:calc(var(--flame-i)*13% - 4%);width:34%;height:var(--flame-height);background:url('/turn-flame.svg') center bottom/100% 100% no-repeat;transform-origin:50% 95%;animation:uno-blue-fire 1.14s cubic-bezier(.45,.05,.5,.95) var(--flame-delay) infinite alternate;filter:drop-shadow(0 0 3px #67d8ff);will-change:transform,opacity;}
 .uno-avatar-fire i:nth-child(2n){animation-duration:.87s;scale:-1 1;}
 .uno-avatar-fire i:nth-child(3n){animation-duration:1.43s;}
-.uno-photo-game .uno-turn-ring{filter:drop-shadow(0 0 5px #a855f7) drop-shadow(0 0 9px #a855f799);transition:background .3s ease;}
+.uno-photo-game .uno-turn-ring{filter:drop-shadow(0 0 3px #a855f7);fill:none;transition:none;}
+.uno-turn-ring-track{stroke:#241034;stroke-width:9;stroke-linejoin:round;}
+.uno-turn-ring-progress{stroke:#d8a5ff;stroke-width:6.5;stroke-linejoin:round;stroke-linecap:butt;transition:stroke-dashoffset .3s linear;filter:drop-shadow(0 0 2px #a855f7);}
+@media(prefers-reduced-motion:reduce){.uno-turn-ring-progress{transition:none;}}
 /* Flame shares the root stacking context: behind the arena, discard, avatars and all hand controls. */
 .uno-photo-game .uno-photo-arena{z-index:1;}
 .uno-photo-game .uno-hand{position:relative;isolation:auto;z-index:auto;}

@@ -300,8 +300,9 @@ test("duel top avatar keeps its enlarged portrait inside the arena; only local p
   assert.match(board,/myTurn&&!nine&&!game\.solo_paused&&<div className="uno-turn-clock" role="timer"/);
   assert.ok(board.indexOf('className="uno-turn-clock-slot"')<board.indexOf('<section data-my-hand'));
   assert.match(board,/const serverClock=clock-serverOffset/);
-  assert.match(board,/conic-gradient\(#c084fc \$\{visualTurnProgress\}%/);
-  assert.match(board,/turn&&<div className="uno-turn-ring/);
-  assert.match(css,/uno-turn-ring\{filter:drop-shadow\(0 0 5px #a855f7\)/);
+  assert.match(board,/turn&&!roundEnding&&<svg className="uno-turn-ring"/);
+  assert.match(board,/pathLength=\{100\} strokeDasharray="100 100" strokeDashoffset=\{100-visualTurnProgress\}/);
+  assert.match(css,/uno-turn-ring\{position:absolute;inset:-6px;[^}]*z-index:22/);
+  assert.match(css,/uno-turn-ring-progress\{stroke:#d8a5ff;stroke-width:6.5/);
   assert.match(css,/\.uno-turn-clock-slot\{[^}]*flex:0 0 30px/);
 });

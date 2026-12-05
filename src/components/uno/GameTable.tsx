@@ -320,9 +320,12 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
               <div className="uno-seat-portrait relative">
               <div className="uno-seat-avatar relative">
                 {turn&&<div className="uno-avatar-fire" aria-hidden="true">{Array.from({length:7},(_,i)=><i key={i} style={{"--flame-i":i,"--flame-delay":`${-(i*.23)}s`,"--flame-height":`${70+(i*19)%39}%`} as CSSProperties}/>)}</div>}
-                {turn&&<div className="uno-turn-ring absolute -inset-1.5 rounded-full"
-                  aria-hidden="true" style={{background:`conic-gradient(#c084fc ${visualTurnProgress}%, #271442 ${visualTurnProgress}%)`}}/>}
                 <PlayerAvatar id={p.id} name={p.nickname} size="sm" className="relative z-10"/>
+                {turn&&!roundEnding&&<svg className="uno-turn-ring" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+                  <path className="uno-turn-ring-track" d="M50 7 H75 Q93 7 93 25 V75 Q93 93 75 93 H25 Q7 93 7 75 V25 Q7 7 25 7 Z"/>
+                  <path className="uno-turn-ring-progress" d="M50 7 H75 Q93 7 93 25 V75 Q93 93 75 93 H25 Q7 93 7 75 V25 Q7 7 25 7 Z"
+                    pathLength={100} strokeDasharray="100 100" strokeDashoffset={100-visualTurnProgress}/>
+                </svg>}
                 {blocked&&<div className="uno-seat-blocked pointer-events-none absolute -inset-1 z-20 grid place-items-center rounded-full">
                   <Ban aria-label="Jogador bloqueado" className="size-7"/>
                 </div>}
