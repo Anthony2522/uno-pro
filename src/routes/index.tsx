@@ -1,132 +1,42 @@
-import { useEffect, useRef, useState } from "react";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowRight, DoorOpen, Plus, WifiOff, X, FlaskConical } from "lucide-react";
-import { AppHeader } from "@/components/uno/AppHeader";
-import {AdminRoomsPanel} from "@/components/uno/AdminRoomsPanel";
-import { CreateRoomDialog } from "@/components/uno/CreateRoomDialog";
-import { JoinByCode } from "@/components/uno/JoinByCode";
-import { PublicRooms } from "@/components/uno/PublicRooms";
-import { UnoCard } from "@/components/uno/UnoCard";
-import { Button } from "@/components/ui/button";
-import { api } from "@/lib/uno/api";
-import { useReadyGuest } from "@/lib/uno/guest";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { ArrowRight, LayoutGrid, UserRound } from "lucide-react";
+import { useReadyGuest, guestPortrait } from "@/lib/uno/guest";
 import { useLanguage } from "@/lib/uno/i18n";
-import {getLocalMatch,getLocalSandbox,discardOfflineMatch,discardSandboxMatch,startLocalSandbox} from "@/lib/uno/offlineRuntime";
-
-export const Route = createFileRoute("/")({
-  head: () => ({
-    meta: [
-      { title: "Jogue UNO pro: o UNO melhorado" },
-      { name: "description", content: "Jogue com amigos online e contra bots" },
-      { property: "og:title", content: "Jogue UNO pro: o UNO melhorado" },
-      { property: "og:description", content: "Jogue com amigos online e contra bots" },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-    ],
-  }),
-  component: Home,
-});
-
-function Home() {
-  const { guest } = useReadyGuest();
-  const {tr}=useLanguage();
-  const navigate=useNavigate();
-  const [,refreshOffline]=useState(0);
-  const localMatch=getLocalMatch();
-  const sandbox=getLocalSandbox();
-  const [createOpen, setCreateOpen] = useState(false);
-  const [offlineCreateOpen,setOfflineCreateOpen]=useState(false);
-  const [activeRoom, setActiveRoom] = useState<string | null>(null);
-  const codeRef = useRef<HTMLInputElement>(null);
-  const roomsRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    setActiveRoom(null);
-    if (guest.localOnly) return;
-    api.whoami(guest.token).then((w) => setActiveRoom(w.room_code)).catch(() => {});
-  }, [guest.token, guest.localOnly]);
-
-  return (
-    <div className="min-h-dvh">
-      <AppHeader />
-      <main className="mx-auto max-w-6xl px-4 pb-16 pt-8 sm:px-6 sm:pt-12">
-        <section className="relative overflow-hidden rounded-[2rem] border border-glass-border bg-felt px-5 py-8 sm:px-10 sm:py-12">
-          <div className="pointer-events-none absolute -right-6 top-1/2 hidden -translate-y-1/2 md:block" aria-hidden>
-            <div className="relative h-56 w-72">
-              <UnoCard card="W4" size="lg" rotate={-16} className="absolute left-0 top-6 animate-float [--rot:-16deg]" />
-              <UnoCard card="bR" size="lg" rotate={2} className="absolute left-20 top-0 animate-float [--rot:2deg] [animation-delay:0.8s]" />
-              <UnoCard card="r7" size="lg" rotate={18} className="absolute left-40 top-8 animate-float [--rot:18deg] [animation-delay:1.6s]" />
-            </div>
-          </div>
-          <p className="text-sm font-semibold uppercase tracking-[0.2em] text-cyan">Bem-vindo de volta</p>
-          <h1 className="mt-2 max-w-xl text-3xl font-black leading-tight sm:text-5xl">
-            Bora jogar, <span className="text-gradient">{guest.nickname}</span>?
-          </h1>
-          <p className="mt-3 max-w-md text-muted-foreground">Crie uma sala e mande o link, ou entre numa sala aberta. Tudo em tempo real.</p>
-          <div className="mt-7 grid max-w-xl gap-3 sm:grid-cols-2">
-            <Button variant="hero" size="xl" onClick={() => setCreateOpen(true)}>
-              <Plus /> Criar sala
-            </Button>
-            <Button
-              variant="glass"
-              size="xl"
-              onClick={() => {
-                roomsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-                setTimeout(() => codeRef.current?.focus({ preventScroll: true }), 350);
-              }}
-            >
-              <DoorOpen /> Entrar em uma sala
-            </Button>
-          </div>
-          <div className="mt-4 max-w-xl space-y-2">
-            <div className="flex gap-2">
-              <Button variant="glass" size="xl" className="min-w-0 flex-1 rounded-2xl border border-cyan/40 bg-cyan/10 text-cyan" onClick={()=>{
-                if(localMatch?.playing)void navigate({to:"/sala/$code",params:{code:localMatch.code}});
-                else setOfflineCreateOpen(true);
-              }}>
-                <WifiOff className="size-5 shrink-0"/> {localMatch?.playing?"Voltar para a sala offline":"Criar sala offline com bots"}
-              </Button>
-              {localMatch?.playing&&<Button variant="glass" size="iconLg"
-                className="h-14 w-12 shrink-0 rounded-2xl border border-destructive/35 text-destructive"
-                title="Excluir sala offline salva" aria-label="Excluir sala offline"
-                onClick={()=>{
-                  if(!window.confirm(tr("Excluir sua partida offline salva neste aparelho? Esta ação não pode ser desfeita.")))return;
-                  if(discardOfflineMatch())refreshOffline(n=>n+1);
-                }}><X className="size-5"/></Button>}
-            </div>
-            <div className="flex gap-2"><Button variant="glass" size="lg" className="min-w-0 flex-1 rounded-2xl border border-violet-400/40 bg-violet-500/10 text-violet-200"
-              onClick={()=>{
-                const code=sandbox?.playing?sandbox.code:startLocalSandbox(guest.nickname);
-                void navigate({to:"/sala/$code",params:{code}});
-              }}>
-              <FlaskConical className="size-5"/> {sandbox?.playing?"Continuar sala Sandbox":"Criar sala Sandbox (teste de cartas)"}
-            </Button>
-              {sandbox&&<Button variant="glass" size="iconLg" className="h-11 w-12 shrink-0 rounded-2xl border border-destructive/35 text-destructive" title="Excluir sala Sandbox" aria-label="Excluir sala Sandbox" onClick={()=>{if(!window.confirm(tr("Excluir sua sala Sandbox salva neste aparelho? Esta ação não pode ser desfeita.")))return;if(discardSandboxMatch())refreshOffline(n=>n+1);}}><X className="size-5"/></Button>}</div>
-            <p className="text-xs text-muted-foreground">Partidas offline e Sandbox ficam apenas neste aparelho. No Sandbox você controla os dois jogadores.</p>
-          </div>
-          {activeRoom && (
-            <Link
-              to="/sala/$code"
-              params={{ code: activeRoom }}
-              className="mt-5 inline-flex items-center gap-2 rounded-full border border-cyan/40 bg-cyan/10 px-4 py-2 text-sm font-semibold text-cyan transition-colors hover:bg-cyan/20"
-            >
-              Você ainda está na sala {activeRoom} — voltar <ArrowRight className="size-4" />
-            </Link>
-          )}
-        </section>
-
-
-
-        <AdminRoomsPanel />
-        <div ref={roomsRef} className="mt-8 grid scroll-mt-24 gap-6 lg:grid-cols-[1fr_22rem]">
-          <PublicRooms onCreate={() => setCreateOpen(true)} />
-          <div className="lg:sticky lg:top-24 lg:self-start">
-            <JoinByCode ref={codeRef} />
-          </div>
-        </div>
-      </main>
-      <CreateRoomDialog open={createOpen} onOpenChange={setCreateOpen} />
-      <CreateRoomDialog open={offlineCreateOpen} onOpenChange={setOfflineCreateOpen} offline/>
-    </div>
-  );
+import { PlayerAvatar } from "@/components/uno/PlayerAvatar";
+import { ProfileDialog } from "@/components/uno/ProfileDialog";
+import { Dialog } from "@/components/ui/dialog";
+import { DosLogo } from "@/components/dos/DosLogo";
+export const Route=createFileRoute("/")({component:GamePicker,head:()=>({meta:[{title:"Escolha seu jogo — UNO Pro & DOS Pro"}]})});
+function GamePicker(){
+  const {guest}=useReadyGuest();const {language,toggleLanguage}=useLanguage();
+  const en=language==="en";const [profile,setProfile]=useState(false);
+  return <div className="min-h-dvh bg-[#0a0a0c] text-white" style={{backgroundImage:"radial-gradient(ellipse at 50% 0%,#34343b 0%,#121216 42%,#08080a 90%)"}}>
+    <header className="mx-auto flex max-w-6xl items-center justify-between border-b border-white/10 px-5 py-5 sm:px-8">
+      <div className="flex items-center gap-2 text-sm font-extrabold tracking-[0.23em]"><LayoutGrid className="size-5"/> CARD GAMES</div>
+      <div className="flex items-center gap-2"><button onClick={toggleLanguage} className="rounded-xl border border-white/15 px-3 py-2 text-sm">{en?"PT":"EN"}</button>
+        <button onClick={()=>setProfile(true)} className="flex items-center gap-2 rounded-full border border-white/20 bg-white/5 p-1.5 pr-3"><PlayerAvatar id={guest.guest_id} name={guest.nickname} size="sm" portrait={guestPortrait(guest)}/><span className="max-w-32 truncate text-sm">{guest.nickname}</span><UserRound className="hidden size-4 sm:block"/></button></div>
+    </header>
+    <main className="mx-auto max-w-5xl px-5 pb-16 pt-12 sm:px-8 sm:pt-20">
+      <p className="text-xs font-semibold uppercase tracking-[0.3em] text-white/50">{en?"Your game library":"Sua biblioteca de jogos"}</p>
+      <h1 className="mt-3 text-4xl font-black tracking-tight sm:text-6xl">{en?"What are we playing?":"Qual vamos jogar hoje?"}</h1>
+      <p className="mt-4 max-w-xl text-base text-white/60">{en?"Choose a game and invite your friends.":"Escolha um jogo e desafie seus amigos."}</p>
+      <div className="mt-10 grid gap-5 sm:grid-cols-2">
+        <Link to="/uno" className="group relative overflow-hidden rounded-[2rem] border border-white/15 bg-gradient-to-br from-[#14172b] via-[#24204d] to-[#3c2870] p-6 shadow-2xl transition hover:-translate-y-1 hover:border-violet-300/60 focus-visible:outline-2 focus-visible:outline-white sm:p-8">
+          <div className="absolute -right-20 -top-20 size-72 rounded-full bg-indigo-500/20 blur-3xl" aria-hidden/>
+          <div className="relative flex h-44 items-center justify-center sm:h-52"><img src="/logo-uno-pro.webp" alt="UNO Pro" className="h-full w-full object-contain drop-shadow-2xl"/></div>
+          <p className="mt-5 text-2xl font-black">UNO Pro</p><p className="mt-2 text-sm text-white/70">{en?"Expanded rules and exclusive cards.":"Regras expandidas e cartas exclusivas."}</p>
+          <span className="mt-6 flex items-center justify-between rounded-xl bg-white px-4 py-3 font-bold text-black">{en?"Play UNO":"Jogar UNO"}<ArrowRight className="size-5 transition group-hover:translate-x-1"/></span>
+        </Link>
+        <Link to="/dos" className="group relative overflow-hidden rounded-[2rem] border border-white/15 bg-gradient-to-br from-[#281111] via-[#581a14] to-[#872d12] p-6 shadow-2xl transition hover:-translate-y-1 hover:border-orange-300/60 focus-visible:outline-2 focus-visible:outline-white sm:p-8">
+          <div className="absolute -right-20 -top-20 size-72 rounded-full bg-orange-500/30 blur-3xl" aria-hidden/>
+          <div className="relative flex h-44 items-center justify-center sm:h-52"><DosLogo className="h-full w-full"/></div>
+          <p className="mt-5 text-2xl font-black">DOS Pro</p><p className="mt-2 text-sm text-white/70">{en?"Original DOS · Number combinations.":"DOS original · Combinações numéricas."}</p>
+          <span className="mt-6 flex items-center justify-between rounded-xl bg-white px-4 py-3 font-bold text-black">{en?"Play DOS":"Jogar DOS"}<ArrowRight className="size-5 transition group-hover:translate-x-1"/></span>
+        </Link>
+      </div>
+      <p className="mt-9 text-center text-xs uppercase tracking-[0.24em] text-white/40">{en?"More games coming":"Mais jogos futuramente"}</p>
+    </main>
+    <Dialog open={profile} onOpenChange={setProfile}>{profile&&<ProfileDialog onClose={()=>setProfile(false)}/>}</Dialog>
+  </div>;
 }
