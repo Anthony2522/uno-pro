@@ -89,7 +89,6 @@ const dictionary:Record<string,string>={
   "Barata": "Cockroach",
   "1 por cor. Cria uma cópia aleatória; cada cadeia passa uma só vez por jogador.": "One per color. Creates a random-color copy; each chain reaches each player at most once.",
   "Só outro +5 pode rebater.": "Only another +5 can counter.",
-  "Só outro +5 pode rebater.": "Only another +5 can counter.",
   "Coringa Dobro": "Double Wild",
   "Dobro": "Double",
   "Rebate dívidas sem +5, dobra o saldo e passa ao próximo jogador.": "Counters draw debts without +5, doubles the balance and passes to the next player.",

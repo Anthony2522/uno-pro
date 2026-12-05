@@ -319,7 +319,7 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
                 !p.online&&"opacity-60")} aria-current={turn?"true":undefined}>
               <div className="uno-seat-portrait relative">
               <div className="uno-seat-avatar relative">
-                {turn&&<div className="uno-avatar-fire" aria-hidden="true">{Array.from({length:7},(_,i)=><i key={i} style={{"--flame-i":i,"--flame-delay":`${-(i*.23)}s`,"--flame-height":`${70+(i*19)%39}%`} as CSSProperties}/>)}</div>}
+                {turn&&<div className="uno-avatar-fire" aria-hidden="true">{Array.from({length:12},(_,i)=><i key={i} style={{"--flame-i":i,"--flame-delay":`${-(i%5)*.29}s`,"--flame-height":`${70+(i*17)%45}%`} as CSSProperties}/>)}</div>}
                 <PlayerAvatar id={p.id} name={p.nickname} size="sm" className="relative z-10"/>
                 {turn&&!roundEnding&&<svg className="uno-turn-ring" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
                   <path className="uno-turn-ring-track" d="M50 7 H75 Q93 7 93 25 V75 Q93 93 75 93 H25 Q7 93 7 75 V25 Q7 7 25 7 Z"/>

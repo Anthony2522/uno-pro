@@ -273,7 +273,10 @@ test("opponent turn flame is light blue; local turn hides profile and restores b
   assert.match(css,/\.uno-hand > :not\(\.uno-local-flames\)\{position:relative;z-index:20/);
   assert.match(css,/uno-avatar-fire\{[^}]*z-index:-1/);
   assert.match(css,/uno-seat-active \.uno-seat-avatar\{scale:1\.6/);
-  assert.match(css,/uno-blue-fire/);
+  assert.match(css,/\.uno-avatar-fire i, \.uno-local-flames i\{[^}]*animation:uno-hand-fire/);
+  assert.match(css,/uno-avatar-fire\{[^}]*clip-path:inset/);
+  assert.match(css,/uno-seat-name,\.uno-photo-game \.uno-seat-ring \[data-seat-cards\]\{position:relative;z-index:3;background:#0a1439/);
+  assert.match(css,/uno-seat-active \.uno-seat-name\{[^}]*background:#08112f;color:white/);
   assert.match(flame,/linearGradient/);
   assert.match(flame,/#46c8ff/);
 });

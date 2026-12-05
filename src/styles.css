@@ -757,10 +757,7 @@
 .uno-table-presence-dot{position:absolute;width:10px;height:10px;right:-2px;bottom:-2px;z-index:25;pointer-events:none;transition:right .3s cubic-bezier(.2,.75,.25,1);}
 .uno-photo-game .uno-seat-active .uno-table-presence-dot{right:calc(-30% - 2px);}
 @media(prefers-reduced-motion:reduce){.uno-table-presence-dot{transition:none;}}
-.uno-avatar-fire{position:absolute;inset:-58% -27% -9%;z-index:-1;pointer-events:none;overflow:visible;isolation:isolate;}
-.uno-avatar-fire i{position:absolute;bottom:0;left:calc(var(--flame-i)*13% - 4%);width:34%;height:var(--flame-height);background:url('/turn-flame.svg') center bottom/100% 100% no-repeat;transform-origin:50% 95%;animation:uno-blue-fire 1.14s cubic-bezier(.45,.05,.5,.95) var(--flame-delay) infinite alternate;filter:drop-shadow(0 0 3px #67d8ff);will-change:transform,opacity;}
-.uno-avatar-fire i:nth-child(2n){animation-duration:.87s;scale:-1 1;}
-.uno-avatar-fire i:nth-child(3n){animation-duration:1.43s;}
+.uno-avatar-fire{position:absolute;inset:-10% -32% 4%;z-index:-1;pointer-events:none;overflow:visible;isolation:isolate;clip-path:inset(-55% -12% 0 -12%);background:radial-gradient(ellipse at center top,#67d8ff99,transparent 68%);}
 .uno-photo-game .uno-turn-ring{filter:drop-shadow(0 0 3px #a855f7);fill:none;transition:none;}
 .uno-turn-ring-track{stroke:#241034;stroke-width:9;stroke-linejoin:round;}
 .uno-turn-ring-progress{stroke:#d8a5ff;stroke-width:6.5;stroke-linejoin:round;stroke-linecap:butt;transition:stroke-dashoffset .3s linear;filter:drop-shadow(0 0 2px #a855f7);}
@@ -770,15 +767,19 @@
 .uno-photo-game .uno-hand{position:relative;isolation:auto;z-index:auto;}
 .uno-photo-game .uno-hand > :not(.uno-local-flames){position:relative;z-index:20;}
 .uno-local-flames{position:absolute;z-index:0;pointer-events:none;inset:-12px 0 0;overflow:visible;background:radial-gradient(ellipse at center top,#67d8ff99,transparent 68%);}
-.uno-local-flames i{position:absolute;left:calc(var(--flame-i) * 8.3%);top:0;width:13%;height:var(--flame-height);border-radius:60% 40% 60% 25%;background:radial-gradient(ellipse at 50% 90%,#d7f8ff 0%,#74d9ff 27%,#28b9ee88 60%,transparent 79%);filter:blur(4px);transform-origin:50% 100%;animation:uno-hand-fire 1.6s ease-in-out var(--flame-delay) infinite alternate;}
-@keyframes uno-blue-fire{0%{transform:scale(.85,.78) skewX(-11deg);opacity:.76}45%{transform:scale(1.04,1.12) skewX(9deg);opacity:1}100%{transform:scale(.92,1.28) skewX(-5deg);opacity:.85}}
+.uno-avatar-fire i, .uno-local-flames i{position:absolute;left:calc(var(--flame-i) * 8.3%);top:0;width:13%;height:var(--flame-height);border-radius:60% 40% 60% 25%;background:radial-gradient(ellipse at 50% 90%,#d7f8ff 0%,#74d9ff 27%,#28b9ee88 60%,transparent 79%);filter:blur(4px);transform-origin:50% 100%;animation:uno-hand-fire 1.6s ease-in-out var(--flame-delay) infinite alternate;}
+.uno-avatar-fire i{top:24%;width:17%;filter:blur(2.5px);}
+/* Keep the name and card count above the portrait, flames and glow. */
+.uno-photo-game .uno-seat-ring .uno-seat-portrait{position:relative;z-index:1;}
+.uno-photo-game .uno-seat-ring .uno-seat-name,.uno-photo-game .uno-seat-ring [data-seat-cards]{position:relative;z-index:3;background:#0a1439;}
+.uno-photo-game .uno-seat-ring .uno-seat-active .uno-seat-name{width:max-content;max-width:min(140px,35vw);margin-top:5px;padding:3px 7px;border:1px solid #71ddff80;background:#08112f;color:white;font-size:clamp(10px,2.6vw,12px);line-height:1.2;box-shadow:0 2px 6px #0008;}
 @keyframes uno-hand-fire{0%{transform:translateY(-40%) scale(.8,.8) skewX(-12deg);opacity:.55}50%{transform:translateY(-69%) scale(1.1,1.35) skewX(12deg);opacity:.95}100%{transform:translateY(-52%) scale(.9,1.06) skewX(-4deg);opacity:.75}}
 .uno-photo-game .uno-hand-fan-mode{height:min(34dvh,calc(var(--uno-hand-col)*1.8 + 84px));}
 .uno-fan-scroll{touch-action:pan-x;overscroll-behavior-x:contain;scrollbar-width:thin;}
 .uno-fan-scroll .uno-fan-card{touch-action:pan-x;}
 .uno-hand-fan{min-height:calc(var(--uno-hand-col)*1.82 + 12px);}
 .uno-discard-outline{outline:1px solid white;outline-offset:4px;}
-@media(prefers-reduced-motion:reduce){.uno-avatar-fire i,.uno-local-flames i{animation:none;}.uno-local-flames i{transform:translateY(-50%);}.uno-photo-game .uno-seat-avatar{transition:none;}}
+@media(prefers-reduced-motion:reduce){.uno-avatar-fire i,.uno-local-flames i{animation:none;}.uno-avatar-fire i,.uno-local-flames i{transform:translateY(-50%);}.uno-photo-game .uno-seat-avatar{transition:none;}}
 
 .uno-buy-shortcut{position:absolute;bottom:calc(100% + 9px);left:50%;transform:translateX(-50%);white-space:nowrap;z-index:14;}
 
