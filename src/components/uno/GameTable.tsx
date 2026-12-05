@@ -35,6 +35,29 @@ export type GameActions = {
   sandboxToggleBot?: (()=>void)|undefined;
 };
 
+// Preserve the seat width. Measure actual rendered text, not nickname length:
+ // narrow and wide letters, font loading, and active-seat styling all affect fit.
+function SeatName({name}:{name:string}){
+  const viewportRef=useRef<HTMLSpanElement>(null);
+  const textRef=useRef<HTMLSpanElement>(null);
+  const [overflow,setOverflow]=useState(0);
+  useEffect(()=>{
+    const viewport=viewportRef.current,text=textRef.current;
+    if(!viewport||!text)return;
+    const measure=()=>setOverflow(Math.max(0,Math.ceil(text.scrollWidth-viewport.clientWidth)));
+    measure();
+    const observer=new ResizeObserver(measure);
+    observer.observe(viewport);observer.observe(text);
+    return ()=>observer.disconnect();
+  },[name]);
+  return <p className="uno-seat-name" title={name}>
+    <span ref={viewportRef} className="uno-seat-name-window" data-overflow={overflow>0?"true":"false"}
+      style={{"--name-travel":`-${overflow}px`,"--name-duration":`${Math.max(4,2+overflow/12)}s`} as CSSProperties}>
+      <span ref={textRef} className="uno-seat-name-text">{name}</span>
+    </span>
+  </p>;
+}
+
 export function GameTable({ state, busy, actions }: { state: RoomState; busy: boolean; actions: GameActions }) {
   const game = state.game!;
   const {language,tr}=useLanguage();
@@ -333,7 +356,7 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
                 {/* Presence lives outside the scaled portrait, including its glow. */}
                 <span className={cn("uno-table-presence-dot rounded-full ring-2 ring-navy",p.online?"bg-success":"bg-muted-foreground/60")} role="img" aria-label={p.online?"Online":"Offline"}/>
               </div>
-              <p className="uno-seat-name mt-1 w-full truncate px-1 text-center text-[11px] font-black leading-tight" title={p.nickname}>{p.nickname}</p>
+              <SeatName name={p.nickname}/>
               <div data-seat-cards className="flex items-center justify-center gap-1" aria-label={`${p.card_count} ${language==="en"?"cards":"cartas"}`}>
                 <span className="relative flex h-4 w-3 items-center"><CardBack size="xs" className="!absolute !h-4 !w-2.5 !rounded-[2px] shadow-sm"/></span>
                 <span className="text-xs font-black tabular-nums text-white">{visibleCount(p.id,p.card_count)}</span>
@@ -349,7 +372,7 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
           <div className="uno-seat-avatar relative">
             <PlayerAvatar id={me} name={byId.get(me)?.nickname??"Você"} size="sm" className="relative z-10"/>
           </div>
-          <p className="uno-seat-name w-full truncate text-center font-black" title={byId.get(me)?.nickname}>{byId.get(me)?.nickname??"Você"}</p>
+          <SeatName name={byId.get(me)?.nickname??"Você"}/>
           <span data-seat-cards className="text-xs font-bold">{visibleCount(me,myCount)}</span>
         </div>}
       </section>

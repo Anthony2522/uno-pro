@@ -772,7 +772,7 @@
 /* Keep the name and card count above the portrait, flames and glow. */
 .uno-photo-game .uno-seat-ring .uno-seat-portrait{position:relative;z-index:1;}
 .uno-photo-game .uno-seat-ring .uno-seat-name,.uno-photo-game .uno-seat-ring [data-seat-cards]{position:relative;z-index:3;background:#0a1439;}
-.uno-photo-game .uno-seat-ring .uno-seat-active .uno-seat-name{width:max-content;max-width:min(140px,35vw);margin-top:5px;padding:3px 7px;border:1px solid #71ddff80;background:#08112f;color:white;font-size:clamp(10px,2.6vw,12px);line-height:1.2;box-shadow:0 2px 6px #0008;}
+.uno-photo-game .uno-seat-ring .uno-seat-active .uno-seat-name{width:100%;max-width:100%;margin-top:5px;padding:3px 7px;border:1px solid #71ddff80;background:#08112f;color:white;font-size:clamp(10px,2.6vw,12px);line-height:1.2;box-shadow:0 2px 6px #0008;}
 @keyframes uno-hand-fire{0%{transform:translateY(-40%) scale(.8,.8) skewX(-12deg);opacity:.55}50%{transform:translateY(-69%) scale(1.1,1.35) skewX(12deg);opacity:.95}100%{transform:translateY(-52%) scale(.9,1.06) skewX(-4deg);opacity:.75}}
 .uno-photo-game .uno-hand-fan-mode{height:min(34dvh,calc(var(--uno-hand-col)*1.8 + 84px));}
 .uno-fan-scroll{touch-action:pan-x;overscroll-behavior-x:contain;scrollbar-width:thin;}
@@ -794,3 +794,12 @@
 .uno-turn-clock{display:flex;align-items:baseline;gap:1px;padding:2px 12px;min-width:58px;justify-content:center;border:1px solid #71ddff80;border-radius:999px;background:#080f2cf2;color:#fff;font-size:19px;font-weight:900;font-variant-numeric:tabular-nums;line-height:1.15;box-shadow:0 2px 12px #0008;}
 .uno-turn-clock span{font-size:12px;font-weight:700;}
 .uno-turn-clock[data-urgent=true]{border-color:#ff7777;color:#ffb3b3;}
+
+/* Long nicknames scroll only inside their fixed-width, foreground label.
+   Short names stay centered and still; no ellipsis or overlapping seats. */
+.uno-photo-game .uno-seat-ring .uno-seat-name{width:100%;max-width:100%;min-width:0;font-weight:900;text-align:center;}
+.uno-seat-name-window{display:block;width:100%;min-width:0;overflow:hidden;white-space:nowrap;}
+.uno-seat-name-text{display:block;width:max-content;max-width:none;margin-inline:auto;white-space:nowrap;}
+.uno-seat-name-window[data-overflow=true] .uno-seat-name-text{margin-inline:0;animation:uno-seat-name-scroll var(--name-duration,4s) ease-in-out infinite;}
+@keyframes uno-seat-name-scroll{0%,15%{transform:translateX(0)}45%,60%{transform:translateX(var(--name-travel))}90%,100%{transform:translateX(0)}}
+@media(prefers-reduced-motion:reduce){.uno-seat-name-window[data-overflow=true]{overflow-x:auto;scrollbar-width:none;}.uno-seat-name-window[data-overflow=true] .uno-seat-name-text{animation:none;transform:none;}}

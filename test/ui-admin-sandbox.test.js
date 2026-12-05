@@ -309,3 +309,18 @@ test("duel top avatar keeps its enlarged portrait inside the arena; only local p
   assert.match(css,/uno-turn-ring-progress\{stroke:#d8a5ff;stroke-width:6.5/);
   assert.match(css,/\.uno-turn-clock-slot\{[^}]*flex:0 0 30px/);
 });
+
+test("seat names stay in their own fixed label and scroll only when the actual text overflows",()=>{
+  const board=read("src/components/uno/GameTable.tsx");
+  const css=read("src/styles.css");
+  assert.match(board,/<SeatName name=\{p\.nickname\}\/>/);
+  assert.match(board,/<SeatName name=\{byId\.get\(me\)\?\.nickname/);
+  assert.match(board,/text\.scrollWidth-viewport\.clientWidth/);
+  assert.match(board,/observer\.observe\(viewport\);observer\.observe\(text\)/);
+  assert.match(board,/data-overflow=\{overflow>0\?"true":"false"\}/);
+  assert.doesNotMatch(board,/className="uno-seat-name[^"]*truncate/);
+  assert.match(css,/uno-seat-name-window\[data-overflow=true\] \.uno-seat-name-text\{[^}]*animation:uno-seat-name-scroll/);
+  assert.match(css,/45%,60%\{transform:translateX\(var\(--name-travel\)\)\}/);
+  assert.match(css,/uno-seat-name-window\{[^}]*overflow:hidden/);
+  assert.match(css,/uno-seat-active \.uno-seat-name\{width:100%;max-width:100%/);
+});
