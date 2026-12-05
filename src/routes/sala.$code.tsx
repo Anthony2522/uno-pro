@@ -138,7 +138,7 @@ function RoomPage() {
 
   const doLeave = async () => {
     await leave();
-    navigate({ to: "/" });
+    navigate({ to: "/uno" });
   };
 
   if (fatal) {
@@ -155,7 +155,7 @@ function RoomPage() {
           </h1>
           <p className="mt-2 text-muted-foreground">{fatal.message}</p>
           <div className="mt-6 flex gap-2">
-            <Button asChild variant="hero" className="h-12 rounded-xl px-6"><Link to="/">Voltar ao início</Link></Button>
+            <Button asChild variant="hero" className="h-12 rounded-xl px-6"><Link to="/uno">Voltar ao início</Link></Button>
             {(gameStarted || fatal.code === "ROOM_FULL") && (
               <Button variant="glass" className="h-12 rounded-xl" onClick={() => window.location.reload()}>Tentar de novo</Button>
             )}

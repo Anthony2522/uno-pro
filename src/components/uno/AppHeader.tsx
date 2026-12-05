@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Pencil, Volume2, VolumeX, ShieldCheck } from "lucide-react";
+import { Pencil, Volume2, VolumeX, ShieldCheck, LayoutGrid } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Logo } from "./Logo";
@@ -27,10 +27,11 @@ export function AppHeader({ children, manualRules, manualCards }: {
   return (
     <header className="sticky top-0 z-30 border-b border-glass-border bg-navy/70 backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-3 sm:px-6">
-        <Link to="/" className="mr-auto rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label="UNO Pro — início">
+        <Link to="/uno" className="mr-auto rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label="UNO Pro — início">
           <Logo size="sm" />
         </Link>
         {children}
+        <Link to="/" aria-label="Escolher jogo" title="Escolher jogo" className="rounded-xl border border-glass-border p-2"><LayoutGrid className="size-5"/></Link>
         <Button variant="glass" size="iconLg" className="h-10 w-10 shrink-0 rounded-xl p-1" onClick={toggleLanguage}
           aria-label={language==="pt"?"Switch to English":"Mudar para português"}
           title={language==="pt"?"English":"Português"}>

@@ -6,6 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { RpcError } from "./server/game.js";
+import { DOS_RPC, dosRpc, sweepDos } from "./server/dosRooms.js";
 import { proRpc as rpc, RPC_NAMES, onBumpPro as onBump, proSweep as sweep } from "./server/pro.js";
 import { TokenBucket } from "./server/rateLimit.js";
 import { scheduleSave, restoreState, flushState, persistenceEnabled } from "./server/persistence.js";
@@ -156,7 +157,7 @@ async function handleRpc(req, res, url) {
   // Accept POST /api/rpc/<fn> {args} or POST /api/rpc {fn, args}
   const fn = fromPath || (body && typeof body.fn === "string" ? body.fn : "");
   const args = (fromPath ? body : body?.args) ?? {};
-  if (!RPC_NAMES.includes(fn) && fromPath !== "update_profile") return json(res, 404, { error: { code: "UNKNOWN_FUNCTION", message: "UNKNOWN_FUNCTION" } });
+  if (!RPC_NAMES.includes(fn) && !DOS_RPC.includes(fn) && fromPath !== "update_profile") return json(res, 404, { error: { code: "UNKNOWN_FUNCTION", message: "UNKNOWN_FUNCTION" } });
   if (fn === "register_guest" && !registerLimiter.take(ip)) {
     return json(res, 429, { error: { code: "RATE_LIMITED", message: "Muitos apelidos criados. Tente de novo em alguns minutos." } });
   }
@@ -166,11 +167,12 @@ async function handleRpc(req, res, url) {
   if (fn === "dev_auth" && !developerLimiter.take(ip)) {
     return json(res,429,{error:{code:"RATE_LIMITED",message:"Muitas tentativas de autenticação."}});
   }
-  if (fn === "create_room" && !createLimiter.take(ip)) {
+  if (["create_room","dos_create"].includes(fn) && !createLimiter.take(ip)) {
     return json(res, 429, { error: { code: "RATE_LIMITED", message: "Muitas salas criadas. Aguarde um minuto." } });
   }
   try {
-    const data = await (fn === "update_profile" ? saveProfile(args) : rpc(fn, args));
+    const data = DOS_RPC.includes(fn) ? dosRpc(fn,args,await rpc("whoami",{p_token:args.p_token})) : await (fn === "update_profile" ? saveProfile(args) : rpc(fn, args));
+    if (DOS_RPC.includes(fn) && !["dos_state","dos_list"].includes(fn)) scheduleSave();
     if (fn === "auth_config") data.profile_photos_configured = photosEnabled();
     if (["register_guest", "dev_auth", "google_login", "logout"].includes(fn)) scheduleSave();
     if (fn === "google_login" && args.p_token) await retainLinkedPhoto(data.avatar_url);
@@ -292,7 +294,7 @@ if (isMain) {
   const server = createServer();
   server.keepAliveTimeout = 65_000;
   server.headersTimeout = 66_000;
-  const sweeper = setInterval(sweep, 250);
+  const sweeper = setInterval(() => { sweep(); if(sweepDos())scheduleSave(); }, 250);
   const limiterGc = setInterval(() => {
     ipLimiter.gc();
     registerLimiter.gc();
