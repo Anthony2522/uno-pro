@@ -73,9 +73,10 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
   const dealElapsed=Math.max(0,8000-(dealEnd-clock));
 
   const lastMoveId=useRef<number|null>(null);
+  const animatedCutMoves=useRef(new Set<number>());
   const motionTimers=useRef(new Map<number,ReturnType<typeof setTimeout>>());
   const [flights,setFlights]=useState<Array<{id:number;card:string;mirrorAs:string|null|undefined;fromX:number;fromY:number;toX:number;toY:number}>>([]);
-  const [cutFlights,setCutFlights]=useState<Array<{id:number;by:string;name:string;card:string;mirrorAs?:string|null;fromX:number;fromY:number;nearX:number;nearY:number;toX:number;toY:number;size:number;angle:number}>>([]);
+  const [cutFlights,setCutFlights]=useState<Array<{id:number;by:string;name:string;card:string;mirrorAs:string|null|undefined;fromX:number;fromY:number;nearX:number;nearY:number;toX:number;toY:number;size:number;angle:number}>>([]);
   const [pileCover,setPileCover]=useState<{id:number;card:string}|null>(null);
   const handViewportRef=useRef<HTMLDivElement|null>(null);
   const [fitColumns,setFitColumns]=useState(6);
@@ -266,7 +267,7 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
   useEffect(()=>{
     const moves=game.card_moves||[];
     const newest=moves.at(-1)?.id??0;
-    if(lastMoveId.current===null||newest<lastMoveId.current){lastMoveId.current=newest;return;}
+    if(lastMoveId.current===null||newest<lastMoveId.current){lastMoveId.current=newest;animatedCutMoves.current.clear();return;}
     const arrivals=moves.filter(m=>m.id>lastMoveId.current!&&Date.now()-serverOffset-m.at<5000);
     lastMoveId.current=newest;
     if(!arrivals.length)return;
@@ -274,7 +275,10 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
     if(!discard)return;
     const d=discard.getBoundingClientRect();
     for(const m of arrivals){
+      if(m.cut&&animatedCutMoves.current.has(m.id))continue;
       if(m.cut&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches){
+        animatedCutMoves.current.add(m.id);
+        if(animatedCutMoves.current.size>80)for(const id of animatedCutMoves.current)if(id<newest-80)animatedCutMoves.current.delete(id);
         const seat=Array.from(document.querySelectorAll<HTMLElement>("[data-player-seat]"))
           .find(el=>el.dataset['playerSeat']===m.by);
         const portrait=seat?.querySelector<HTMLElement>(".uno-seat-avatar");

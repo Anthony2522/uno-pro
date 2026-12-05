@@ -696,7 +696,7 @@ function play(r,id,card,color,targetId,options={}){
   const previousTop=top(g);
   g.discard_pile.push(card);g.current_color=wild(card)?(color||g.current_color):card[0];
   g.card_moves??=[];g.card_move_seq=(g.card_move_seq||0)+1;
-  g.card_moves.push({id:g.card_move_seq,by:id,name:name(id),card,mirror_as:card==="Q"?effective:null,previous_top:previousTop,cut:cutting,at:clock()});
+  g.card_moves.push({id:g.card_move_seq,by:id,name:name(id),card,mirror_as:card==="Q"?effective:null,previous_top:previousTop,cut:cutting&&series.length===0,at:clock()});
   g.cut_open_at=clock()+CUT_DELAY_MS;
   // If this card achieves the winning threshold, skip every special effect.
   if(h.cards.length===0 && terminalCard(r,id)){

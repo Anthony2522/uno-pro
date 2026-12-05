@@ -363,7 +363,7 @@ test("cut moves use a three-second portrait sword attack and the played card ins
   const route=read("src/routes/sala.$code.tsx");
   const css=read("src/styles.css");
   const engine=read("server/pro.js");
-  assert.match(engine,/previous_top:previousTop,cut:cutting,at:clock\(\)/);
+  assert.match(engine,/previous_top:previousTop,cut:cutting&&series\.length===0,at:clock\(\)/);
   assert.match(board,/if\(m\.cut&&/);
   assert.match(board,/setCutFlights\(v=>\[\.\.\.v,/);
   assert.match(board,/continue; \/\/ the cut has its own flight/);
@@ -376,4 +376,11 @@ test("cut moves use a three-second portrait sword attack and the played card ins
   assert.match(css,/\.uno-seat-cutting \.uno-seat-avatar\{visibility:hidden/);
   assert.match(route,/"double","uno","skip","cut","penalty"/);
   assert.doesNotMatch(route,/jumped in against|cortou \$\{e\.target_name/);
+});
+
+test("a cut animation is consumed once per public card-move ID",()=>{
+  const board=read("src/components/uno/GameTable.tsx");
+  assert.match(board,/if\(m\.cut&&animatedCutMoves\.current\.has\(m\.id\)\)continue;/);
+  assert.match(board,/animatedCutMoves\.current\.add\(m\.id\)/);
+  assert.match(board,/animatedCutMoves\.current\.clear\(\)/);
 });

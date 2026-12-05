@@ -2842,3 +2842,15 @@ test("normal purchases expose only a public anonymous draw event to opponents",(
   assert.equal(g.draw_moves[1].to,b.guest_id);
   assert.equal(g.draw_moves[1].id,2);
 });
+
+test("only the first card of a cut combo triggers the sword animation",()=>{
+  const s=setup(),{room,g,a,b}=s;
+  s.setTurn(a.guest_id);g.discard_pile=["b3"];g.current_color="b";
+  room.hands.get(b.guest_id).cards=["b3","b4","b5","r8"];
+  s.play(b,"b3");
+  s.play(b,"b4");
+  s.play(b,"b5");
+  const moves=call("get_room_state",{p_token:a.token,p_code:s.code}).game.card_moves;
+  assert.deepEqual(moves.slice(-3).map(m=>[m.card,m.cut]),[["b3",true],["b4",false],["b5",false]]);
+  assert.equal(g.effects.filter(e=>e.type==="cut").length,1);
+});
