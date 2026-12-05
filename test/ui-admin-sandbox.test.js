@@ -324,3 +324,12 @@ test("seat names stay in their own fixed label and scroll only when the actual t
   assert.match(css,/uno-seat-name-window\{[^}]*overflow:hidden/);
   assert.match(css,/uno-seat-active \.uno-seat-name\{width:100%;max-width:100%/);
 });
+
+test("opponent ring always displays the standard 20-second window, regardless of real debt deadline",()=>{
+  const board=read("src/components/uno/GameTable.tsx");
+  assert.match(board,/const clockDeadlineMs=20000;/);
+  assert.match(board,/const normalDeadline=new Date\(game\.turn_started_at\)\.getTime\(\)\+clockDeadlineMs;/);
+  assert.match(board,/const visualTurnProgress=Math\.max\(0,Math\.min\(100,\(normalDeadline-serverClock\)\/clockDeadlineMs\*100\)\);/);
+  assert.match(board,/const ownTurnSeconds=pending>0&&game\.pending_draw_deadline&&played\.length===0\?debtRemaining:remaining;/);
+  assert.match(board,/strokeDashoffset=\{100-visualTurnProgress\}/);
+});

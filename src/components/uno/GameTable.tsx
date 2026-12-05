@@ -253,9 +253,10 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
   const nineRemaining=nine?Math.max(0,Math.ceil((new Date(nine.deadline).getTime()-clock)/1000)):0;
   const nineReady=!!nine&&nine.eligible.includes(me)&&!nine.pressed.includes(me);
   const ownTurnSeconds=pending>0&&game.pending_draw_deadline&&played.length===0?debtRemaining:remaining;
-  const turnEnd=pending>0&&game.pending_draw_deadline?Date.parse(game.pending_draw_deadline):deadline;
-  const turnDuration=pending>0&&game.pending_draw_deadline?Math.max(2000,turnEnd-Date.parse(game.turn_started_at)):clockDeadlineMs;
-  const visualTurnProgress=Math.max(0,Math.min(100,(turnEnd-serverClock)/turnDuration*100));
+  // Opponent portraits always display the standard 20-second turn clock.
+  // Never reveal a shortened debt reply window or a bot's private decision time.
+  // The real deadline still controls gameplay and the local player's countdown.
+  const visualTurnProgress=Math.max(0,Math.min(100,(normalDeadline-serverClock)/clockDeadlineMs*100));
   const activeSkips=(game.effects||[]).filter(e=>e.type==="skip"&&clock>=e.show_at&&clock<e.show_at+2400);
 
   // Server-authoritative card moves are sent to every player. Animate a
