@@ -357,3 +357,23 @@ test("DESUNO has a public five-second two-portrait announcement, dismissible wit
   assert.match(route,/Toque para fechar/);
   assert.match(route,/penaltyEffects\.map\(e=><PenaltyFlight/);
 });
+
+test("cut moves use a three-second portrait sword attack and the played card instead of a text notice",()=>{
+  const board=read("src/components/uno/GameTable.tsx");
+  const route=read("src/routes/sala.$code.tsx");
+  const css=read("src/styles.css");
+  const engine=read("server/pro.js");
+  assert.match(engine,/previous_top:previousTop,cut:cutting,at:clock\(\)/);
+  assert.match(board,/if\(m\.cut&&/);
+  assert.match(board,/setCutFlights\(v=>\[\.\.\.v,/);
+  assert.match(board,/continue; \/\/ the cut has its own flight/);
+  assert.match(board,/<PlayerAvatar id=\{f\.by\} name=\{f\.name\} size="lg" className="uno-cut-portrait"\/>/);
+  assert.match(board,/<Sword className="uno-cut-blade"/);
+  assert.match(board,/<div className="uno-cut-thrown-card"><UnoCard card=\{f\.card\}/);
+  assert.match(board,/},3000\);\s*motionTimers\.current\.set\(m\.id,timer\)/);
+  assert.match(css,/uno-cut-lunge 3s/);
+  assert.match(css,/uno-cut-card-launch 3s/);
+  assert.match(css,/\.uno-seat-cutting \.uno-seat-avatar\{visibility:hidden/);
+  assert.match(route,/"double","uno","skip","cut","penalty"/);
+  assert.doesNotMatch(route,/jumped in against|cortou \$\{e\.target_name/);
+});

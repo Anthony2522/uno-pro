@@ -79,7 +79,7 @@ export type GameState = {
   skip_reaction?: {target:string|null;expires_at:string}|null;
   detective?: {target:string;target_name:string;cards:string[];expires_at:string}|null;
   draw_moves?: Array<{id:number;to:string;at:number}>;
-  card_moves?: Array<{id:number;by:string;name:string;card:string;mirror_as?:string|null;previous_top:string;at:number}>;
+  card_moves?: Array<{id:number;by:string;name:string;card:string;mirror_as?:string|null;previous_top:string;cut?:boolean;at:number}>;
   offline_deadline_at?: string|null;
   last_action: LastAction;
   round: number;

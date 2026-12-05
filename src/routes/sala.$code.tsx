@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { AlertTriangle, Ban, Bomb, Loader2, Scissors, Megaphone, Shield, ShieldAlert, ShieldOff, ZapOff, Crosshair, Beer, LockKeyhole, Sword, WifiOff } from "lucide-react";
+import { AlertTriangle, Ban, Bomb, Loader2, Megaphone, Shield, ShieldAlert, ShieldOff, ZapOff, Crosshair, Beer, LockKeyhole, Sword, WifiOff } from "lucide-react";
 import { toast } from "sonner";
 import { AppHeader } from "@/components/uno/AppHeader";
 import { GameTable, type GameActions } from "@/components/uno/GameTable";
@@ -181,7 +181,7 @@ function RoomPage() {
   const g = state.game;
   const playing = state.room.status === "playing" && g?.status === "playing";
   const visibleEffects=playing?(g?.effects||[]).filter(e=>
-    !["shield_defense","roach","reverse","color_wave","shield_armed","roach_end","sword_armed","sword_boost","double","uno","skip","penalty","lock","negation","powerless","catch","bomb","beer","beer_forced","draw2","draw4","draw5"].includes(e.type) &&
+    !["shield_defense","roach","reverse","color_wave","shield_armed","roach_end","sword_armed","sword_boost","double","uno","skip","cut","penalty","lock","negation","powerless","catch","bomb","beer","beer_forced","draw2","draw4","draw5"].includes(e.type) &&
     !dismissedEffects.has(effectId(g?.round??0,e.id)) &&
     effectsClock>=e.show_at&&effectsClock<e.show_at+5000).slice(-3):[];
   const unoEffects=playing?(g?.effects||[]).filter(e=>e.type==="uno"&&
@@ -323,7 +323,6 @@ function RoomPage() {
                  e.type==="sword_armed"||e.type==="sword_boost"||e.type==="sword_strike"?<Sword className="size-6"/>:
                  e.type==="shield_armed"||e.type==="shield_defense"?<Shield className="size-6"/>:
                  e.type==="uno"?<Megaphone className="size-6"/>:
-                 e.type==="cut"?<Scissors className="size-6"/>:
                  e.type==="catch"?<ShieldAlert className="size-6"/>:
                  e.type==="penalty"?<span className="font-bold">+{e.n??2}</span>:
                  <span className="size-6 rounded-full" style={{background:({r:"#e94b58",y:"#ffd34c",g:"#2fc18c",b:"#48beff"} as Record<string,string>)[e.color??"b"]}}/>}
@@ -347,7 +346,6 @@ function RoomPage() {
                  e.type==="sword_strike"?language==="en"?`Sword hit ${e.target_name??"a player"}!`:`Espada atingiu ${e.target_name??"um jogador"}!`:
                  e.type==="shield_defense"?language==="en"?`${e.target_name??e.name} was protected by Shield`:`${e.target_name??e.name} foi defendido(a) pelo Escudo`:
                 e.type==="uno"?language==="en"?`${e.name} called UNO!`:`${e.name} gritou UNO!`:
-                e.type==="cut"?language==="en"?`${e.name} jumped in against ${e.target_name??"a player"}`:`${e.name} cortou ${e.target_name??"um jogador"}`:
                 e.name}
               </p>
               {e.type==="machinegun" && !!e.revealed?.length && (

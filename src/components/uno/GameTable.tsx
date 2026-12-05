@@ -75,6 +75,7 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
   const lastMoveId=useRef<number|null>(null);
   const motionTimers=useRef(new Map<number,ReturnType<typeof setTimeout>>());
   const [flights,setFlights]=useState<Array<{id:number;card:string;mirrorAs:string|null|undefined;fromX:number;fromY:number;toX:number;toY:number}>>([]);
+  const [cutFlights,setCutFlights]=useState<Array<{id:number;by:string;name:string;card:string;mirrorAs?:string|null;fromX:number;fromY:number;nearX:number;nearY:number;toX:number;toY:number;size:number;angle:number}>>([]);
   const [pileCover,setPileCover]=useState<{id:number;card:string}|null>(null);
   const handViewportRef=useRef<HTMLDivElement|null>(null);
   const [fitColumns,setFitColumns]=useState(6);
@@ -265,14 +266,41 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
   useEffect(()=>{
     const moves=game.card_moves||[];
     const newest=moves.at(-1)?.id??0;
-    if(lastMoveId.current===null){lastMoveId.current=newest;return;}
-    const arrivals=moves.filter(m=>m.id>lastMoveId.current!&&Date.now()-m.at<5000);
+    if(lastMoveId.current===null||newest<lastMoveId.current){lastMoveId.current=newest;return;}
+    const arrivals=moves.filter(m=>m.id>lastMoveId.current!&&Date.now()-serverOffset-m.at<5000);
     lastMoveId.current=newest;
     if(!arrivals.length)return;
     const discard=document.querySelector<HTMLElement>("[data-discard-pile]");
     if(!discard)return;
     const d=discard.getBoundingClientRect();
     for(const m of arrivals){
+      if(m.cut&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches){
+        const seat=Array.from(document.querySelectorAll<HTMLElement>("[data-player-seat]"))
+          .find(el=>el.dataset['playerSeat']===m.by);
+        const portrait=seat?.querySelector<HTMLElement>(".uno-seat-avatar");
+        const origin=portrait?.getBoundingClientRect()??seat?.getBoundingClientRect();
+        const fromX=origin?origin.left+origin.width/2:window.innerWidth/2;
+        const fromY=origin?origin.top+origin.height/2:window.innerHeight*.72;
+        const toX=d.left+d.width/2,toY=d.top+d.height/2;
+        const dx=toX-fromX,dy=toY-fromY,dist=Math.max(1,Math.hypot(dx,dy));
+        const step=Math.max(0,dist-Math.min(95,dist*.45));
+        const nearX=fromX+dx/dist*step,nearY=fromY+dy/dist*step;
+        setCutFlights(v=>[...v,{id:m.id,by:m.by,name:m.name,card:m.card,mirrorAs:m.mirror_as,
+          fromX,fromY,nearX,nearY,toX,toY,size:Math.max(32,Math.min(90,origin?.width||48)),
+          angle:Math.atan2(dy,dx)*180/Math.PI}]);
+        setPileCover({id:m.id,card:m.previous_top});
+        const impactTimer=setTimeout(()=>{
+          setPileCover(v=>v?.id===m.id?null:v);
+          motionTimers.current.delete(-m.id);
+        },1650);
+        motionTimers.current.set(-m.id,impactTimer);
+        const timer=setTimeout(()=>{
+          setCutFlights(v=>v.filter(f=>f.id!==m.id));
+          motionTimers.current.delete(m.id);
+        },3000);
+        motionTimers.current.set(m.id,timer);
+        continue; // the cut has its own flight; never launch the same card twice
+      }
       let source:HTMLElement|null=null;
       if(m.by===me){
         source=Array.from(document.querySelectorAll<HTMLElement>("[data-hand-card]"))
@@ -294,7 +322,7 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
       },1000);
       motionTimers.current.set(m.id,timer);
     }
-  },[game.card_moves,me]);
+  },[game.card_moves,me,serverOffset]);
   // All viewers animate the same anonymous purchase from the actual pile.
   useEffect(()=>{
     const moves=game.draw_moves||[];
@@ -371,6 +399,7 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
               className={cn("uno-seat relative flex min-w-0 flex-col items-center justify-center rounded-xl border border-white/10 bg-navy/55 py-1 transition-all",
                 state.room.sandbox&&"cursor-pointer focus-visible:ring-2 focus-visible:ring-cyan",
                 turn&&"uno-seat-active",
+                cutFlights.some(f=>f.by===p.id)&&"uno-seat-cutting",
                 !p.online&&"opacity-60")} aria-current={turn?"true":undefined}>
               <div className="uno-seat-portrait relative">
               <div className="uno-seat-avatar relative">
@@ -400,7 +429,7 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
           );
         })}
         {!isSpectator&&<div data-player-seat={me} style={{left:"50%",top:"90%"}} aria-current={myTurn?"true":undefined}
-          className={cn("uno-seat uno-local-seat",myTurn&&"uno-local-seat-hidden")} aria-hidden={myTurn?true:undefined}>
+          className={cn("uno-seat uno-local-seat",myTurn&&"uno-local-seat-hidden",cutFlights.some(f=>f.by===me)&&"uno-seat-cutting")} aria-hidden={myTurn?true:undefined}>
           <div className="uno-seat-avatar relative">
             <PlayerAvatar id={me} name={byId.get(me)?.nickname??"Você"} size="sm" className="relative z-10"/>
           </div>
@@ -643,6 +672,24 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
             </div>
           ))}
         </div>
+      )}
+      {cutFlights.length>0&&typeof document!=="undefined"&&createPortal(
+        <div className="uno-cut-layer" aria-hidden="true">
+          {cutFlights.map(f=><div key={f.id} className="uno-cut-scene" style={{
+            "--cut-from-x":f.fromX+"px","--cut-from-y":f.fromY+"px",
+            "--cut-near-x":f.nearX+"px","--cut-near-y":f.nearY+"px",
+            "--cut-to-x":f.toX+"px","--cut-to-y":f.toY+"px",
+            "--cut-size":f.size+"px","--cut-angle":f.angle+"deg"
+          } as CSSProperties}>
+            <div className="uno-cut-attacker">
+              <PlayerAvatar id={f.by} name={f.name} size="lg" className="uno-cut-portrait"/>
+              <div className="uno-cut-sword-pivot"><Sword className="uno-cut-blade" strokeWidth={2.3}/></div>
+            </div>
+            <div className="uno-cut-slash"><svg viewBox="0 0 160 160" fill="none"><path d="M25 125 Q70 8 143 33" stroke="#a855f7" strokeWidth="18" strokeLinecap="round"/><path d="M25 125 Q70 8 143 33" stroke="#f4e8ff" strokeWidth="5" strokeLinecap="round"/></svg></div>
+            <div className="uno-cut-thrown-card"><UnoCard card={f.card} mirrorAs={f.mirrorAs} size="md" className="!w-full"/></div>
+            <div className="uno-cut-impact"/>
+          </div>)}
+        </div>,document.body
       )}
       {drawFlights.length>0&&typeof document!=="undefined"&&createPortal(
         <div className="uno-public-draw-layer" aria-hidden="true">

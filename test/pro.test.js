@@ -70,6 +70,8 @@ test("corte rouba a vez e passa para o jogador seguinte",()=>{
   s.setTurn(a.guest_id);g.discard_pile=["b1"];g.current_color="b";
   room.hands.get(b.guest_id).cards=["b1","g2","r2"];
   s.play(b,"b1");assert.equal(g.turn_order[g.turn_idx],b.guest_id);
+  const move=call("get_room_state",{p_token:a.token,p_code:s.code}).game.card_moves.at(-1);
+  assert.equal(move.cut,true);assert.equal(move.by,b.guest_id);assert.equal(move.card,"b1");
   s.end(b);assert.equal(g.turn_order[g.turn_idx],s.bot);
 });
 test("rebater compra acumula e pessoa sem defesa compra automaticamente",()=>{
@@ -965,6 +967,7 @@ test("animação de carta inclui jogador, topo anterior e sequência para todos"
   assert.equal(e.by,a.guest_id);
   assert.equal(e.card,"b3");
   assert.equal(e.previous_top,"b3");
+  assert.equal(e.cut,false);
   const publicState=call("get_room_state",{p_token:b.token,p_code:s.code});
   assert.equal(publicState.game.card_moves.at(-1).id,e.id);
 });
