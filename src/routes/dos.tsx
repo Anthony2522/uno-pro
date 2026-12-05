@@ -89,7 +89,7 @@ function DosPage(){
     if(!localOpen||!saved||saved.sandbox)return;
     const game=saved.game;
     if(game.phase==="finished"||game.phase==="round-end")return;
-    const bot=saved.players.find(p=>p.bot&&game.dos[p.id]==="open")??saved.players.find(p=>p.bot&&p.id===game.turn);
+    const bot=saved.players.find(p=>p.bot&&game.dos[p.id]==="open")??saved.players.find(p=>p.bot&&p.id===game.turn)??(game.ids.some(id=>game.dos[id]==="open")?saved.players.find(p=>p.bot):undefined);
     if(!bot)return;
     const a=botAction(game,bot.id,bot.hard);if(!a)return;
     const timer=window.setTimeout(()=>save({...saved,game:act(game,bot.id,a)}),1100);
@@ -113,7 +113,7 @@ function DosPage(){
     <header className="sticky top-0 z-30 border-b border-white/10 bg-[#170b0be8] backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-3 sm:px-6">
         <button onClick={back} className="mr-auto" aria-label={t("Lobby DOS","DOS lobby")}><DosLogo className="h-12 w-28"/></button>
-        <Link to="/" search={{}} aria-label={t("Escolher jogo","Choose game")} className={secondary+" !p-2"}><LayoutGrid className="size-5"/></Link>
+        <Link to="/" aria-label={t("Escolher jogo","Choose game")} className={secondary+" !p-2"}><LayoutGrid className="size-5"/></Link>
         <button onClick={toggleLanguage} className={secondary+" !p-2"}>{en?"PT":"EN"}</button>
         <button onClick={()=>setManual(true)} className={secondary+" !p-2"} aria-label={t("Manual DOS","DOS rulebook")}><BookOpen className="size-5"/></button>
         <button onClick={()=>setProfile(true)} className={secondary+" !p-1.5"} aria-label={t("Meu perfil","My profile")}><PlayerAvatar id={guest.guest_id} name={guest.nickname} size="sm" portrait={guestPortrait(guest)}/><span className="hidden max-w-24 truncate sm:block">{guest.nickname}</span></button>
@@ -140,9 +140,9 @@ function DosPage(){
           <h1 className="mt-3 max-w-xl text-3xl font-black sm:text-5xl">{t("Bora jogar, ","Let's play, ")}<span className="text-orange-300">{guest.nickname}</span>?</h1>
           <p className="mt-3 max-w-md text-white/65">{t("Combine números, some cartas e chegue a 200 pontos.","Match numbers, add cards and reach 200 points.")}</p>
           <div className="mt-6 grid max-w-xl gap-3 sm:grid-cols-2">
-            <button className={primary} disabled={guest.localOnly} onClick={()=>setCreating(!creating)}><Plus/>{t("Criar sala","Create room")}</button>
-            <button className={secondary} onClick={()=>document.getElementById("dos-join")?.focus()}><DoorOpen/>{t("Entrar em uma sala","Join room")}</button>
-            <button className={secondary} onClick={()=>saved?setLocalOpen(true):setOffline(!offline)}><WifiOff/>{saved?t("Voltar à partida local","Resume local game"):t("Criar sala offline com bots","Play offline with bots")}</button>
+            <button className={primary} disabled={guest.localOnly} onClick={()=>{setCreating(!creating);setOffline(false);}}><Plus/>{t("Criar sala","Create room")}</button>
+            <button className={secondary} onClick={()=>{const field=document.getElementById("dos-join");field?.scrollIntoView({behavior:"smooth",block:"center"});field?.focus({preventScroll:true});}}><DoorOpen/>{t("Entrar em uma sala","Join room")}</button>
+            <button className={secondary} onClick={()=>{if(saved)setLocalOpen(true);else{setOffline(!offline);setCreating(false);}}}><WifiOff/>{saved?t("Voltar à partida local","Resume local game"):t("Criar sala offline com bots","Play offline with bots")}</button>
             <button className={secondary} onClick={()=>openLocal(true)}><FlaskConical/>{t("Criar Sandbox local","Local sandbox")}</button>
           </div>
           {saved&&<button className="mt-3 text-sm text-orange-200 underline" onClick={()=>{if(window.confirm(t("Excluir partida local DOS?","Delete local DOS match?")))save(null);}}>{t("Excluir partida local salva","Delete saved local game")}</button>}
@@ -195,11 +195,12 @@ function DosTable({game,players,me,act:apply,en,disabled,canNext}:{game:View;pla
   const finished=game.phase==="finished"||game.phase==="round-end";
   const hand=[...game.hand].sort((a,b)=>{const n=(c:Card)=>c.face==="W2"?2:c.face.endsWith("#")?11:Number(c.face.slice(1));return n(a)-n(b)||a.face.localeCompare(b.face);});
   const select=(id:number)=>{setChoice(0);setSelected(prev=>prev.includes(id)?prev.filter(n=>n!==id):prev.length===2?[id]:[...prev,id]);};
-  const describe=(a:Assignment)=>a.played.map(p=>p.n+" "+({r:t("vermelho","red"),y:t("amarelo","yellow"),g:t("verde","green"),b:t("azul","blue")}[p.color]??p.color)).join(" + ")+" = "+a.target.n+" · "+({r:t("vermelho","red"),y:t("amarelo","yellow"),g:t("verde","green"),b:t("azul","blue")}[a.target.color]??a.target.color)+(a.colorBonus?" ★":"");
+  const colorNames:Record<string,string>={r:t("vermelho","red"),y:t("amarelo","yellow"),g:t("verde","green"),b:t("azul","blue")};
+  const describe=(a:Assignment)=>a.played.map(p=>p.n+" "+(colorNames[p.color]??p.color)).join(" + ")+" = "+a.target.n+" · "+(colorNames[a.target.color]??a.target.color)+(a.colorBonus?" ★":"");
   return <section className="mx-auto max-w-4xl space-y-3">
     <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-black/20 p-3"><span className="font-bold">{t("Rodada","Round")} {game.round}</span><span className="text-sm text-orange-200">{t("Meta: 200 pontos","Goal: 200 points")}</span><span className="text-sm">{finished?t("Rodada encerrada","Round finished"):mine?t("Sua vez","Your turn"):nameOf(players,game.turn)}</span></div>
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{players.map(p=><div key={p.id} className={"rounded-2xl border p-3 "+(game.turn===p.id&&!finished?"border-orange-400 bg-orange-500/20 shadow-[0_0_25px_#f973163b]":"border-white/10 bg-white/5")}>
-      <div className="flex items-center gap-2"><PlayerAvatar id={p.id} name={p.name} size="sm" portrait={{avatar_index:p.avatar_index??0,avatar_url:p.avatar_url??null}}/><span className="truncate text-sm font-bold">{p.name}</span></div>
+      <div className="flex items-center gap-2"><PlayerAvatar id={p.id} name={p.name} size="sm" portrait={{...(p.avatar_index===undefined?{}:{avatar_index:p.avatar_index}),avatar_url:p.avatar_url??null}}/><span className="truncate text-sm font-bold">{p.name}</span></div>
       <p className="mt-2 text-sm">{game.counts[p.id]} {t("cartas","cards")} · {game.scores[p.id]} pts</p>
       {game.dos[p.id]==="called"&&<p className="font-black text-orange-300">DOS!</p>}
       {p.id!==me&&game.dos[p.id]==="open"&&!finished&&<button disabled={disabled} className="mt-2 rounded bg-orange-600 px-2 py-1 text-xs font-bold" onClick={()=>apply({type:"catch",target:p.id})}>{t("Denunciar DOS","Catch DOS")}</button>}

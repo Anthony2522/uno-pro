@@ -31,7 +31,7 @@ test("manual inicial conserva a lista integral de regras e cartas",()=>{
   assert.ok(original.includes("nine")&&original.includes("cut")&&original.includes("sequence"));
   assert.ok(original.includes("WD")&&original.includes("A")&&original.includes("M"));
   const header=read("src/components/uno/AppHeader.tsx");
-  const home=read("src/routes/index.tsx");
+  const home=read("src/routes/uno.tsx");
   assert.match(header,/<HowToPlayDialog roomRules=\{manualRules\} roomCards=\{manualCards\}/);
   assert.match(home,/<AppHeader \/>/);
 });

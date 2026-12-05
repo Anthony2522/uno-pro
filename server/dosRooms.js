@@ -10,7 +10,7 @@ const row=r=>({code:r.code,name:r.name,host:r.host,public:r.public,max:r.max,sta
 const view=(r,id)=>({...row(r),me:id,game:r.game?publicView(r.game,id):null});
 function advanceBot(r,now=Date.now()){
   if(!r.game||r.botAt>now||["finished","round-end"].includes(r.game.phase))return false;
-  const bot=r.players.find(p=>p.bot&&r.game.dos[p.id]==="open")||r.players.find(p=>p.bot&&p.id===r.game.turn);
+  const bot=r.players.find(p=>p.bot&&r.game.dos[p.id]==="open")||r.players.find(p=>p.bot&&p.id===r.game.turn)||(r.game.ids.some(id=>r.game.dos[id]==="open")?r.players.find(p=>p.bot):null);
   if(!bot)return false;
   const action=botAction(r.game,bot.id,bot.hard);
   if(!action)return false;
@@ -54,7 +54,7 @@ export function dosRpc(fn,args,profile){
   if(fn==="dos_leave"){
     if(r.game&&r.game.phase!=="finished")fail("GAME_IN_PROGRESS",409);
     r.players=r.players.filter(p=>p.id!==id);
-    if(!r.players.some(p=>!p.bot)||r.game){dosRooms.delete(r.code);return null;}
+    if(!r.players.some(p=>!p.bot)){dosRooms.delete(r.code);return null;}
     if(r.host===id)r.host=r.players.find(p=>!p.bot).id;r.updated=now;return null;
   }
   if(fn==="dos_bot"){

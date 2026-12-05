@@ -65,10 +65,10 @@ export function options(s,id) {
   return out;
 }
 function settle(s,random) {
+  s.center=s.center.filter(slot=>{if(!slot.played.length)return true;s.discard.push(slot.card,...slot.played);return false;});
   // Double color penalties are resolved even on a winning turn.
   for(const id of s.ids)if(id!==s.turn&&s.attacks)add(s,id,s.attacks,random);
   s.attacks=0;
-  s.center=s.center.filter(slot=>{if(!slot.played.length)return true;s.discard.push(slot.card,...slot.played);return false;});
   while(s.center.length<2){const c=draw(s,random);if(!c)break;s.center.push({card:c,played:[]});}
 }
 function end(s,random) {
@@ -145,6 +145,8 @@ export function publicView(s,id) {
 }
 export function botAction(s,id,hard=true,random=Math.random) {
   if(s.dos[id]==="open")return {type:"dos"};
+  const missed=s.ids.find(p=>p!==id&&s.dos[p]==="open");
+  if(missed)return {type:"catch",target:missed};
   if(s.turn!==id||["finished","round-end"].includes(s.phase))return null;
   if(s.phase==="place"||s.phase==="bonus"){
     const h=[...s.hands[id]].sort((a,b)=>value(b)-value(a));
