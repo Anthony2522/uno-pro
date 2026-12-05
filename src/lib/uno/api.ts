@@ -78,6 +78,7 @@ export type GameState = {
   machine_gun_new?: {card:string;nonce:number;at:string}|null;
   skip_reaction?: {target:string|null;expires_at:string}|null;
   detective?: {target:string;target_name:string;cards:string[];expires_at:string}|null;
+  draw_moves?: Array<{id:number;to:string;at:number}>;
   card_moves?: Array<{id:number;by:string;name:string;card:string;mirror_as?:string|null;previous_top:string;at:number}>;
   offline_deadline_at?: string|null;
   last_action: LastAction;

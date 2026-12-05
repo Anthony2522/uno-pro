@@ -77,7 +77,7 @@ function game(r){
 }
 function ready(room){if(!room.rules)room.rules={...DEFAULT_RULES};return room.rules;}
 function hand(room,id){const h=room.hands.get(id);if(!h)fail("NOT_MEMBER",403);return h;}
-function draw(room,id,n){const g=room.game,h=hand(room,id),got=[];
+function draw(room,id,n,animateNormalDraw=false){const g=room.game,h=hand(room,id),got=[];
   for(let k=0;k<n;k++){if(!g.draw_pile.length){
     g.draw_pile=newDeck(room.cards_enabled);
     // Mirror remains unique to the match. Double Wild is one per new deck:
@@ -86,7 +86,15 @@ function draw(room,id,n){const g=room.game,h=hand(room,id),got=[];
       g.draw_pile=g.draw_pile.filter(c=>c!=="Q");
   }
     const card=g.draw_pile.shift();if(card)got.push(card);}
-  h.cards.push(...got);h.uno_called=false;h.uno_since=null;h.bot_uno_plan=null;return got;}
+  h.cards.push(...got);h.uno_called=false;h.uno_since=null;h.bot_uno_plan=null;
+  // Public animation events contain only the recipient and timestamp, never the card face.
+  // Separate from discard moves so a purchase cannot change the cut rules.
+  if(animateNormalDraw&&got.length===1){
+    g.draw_moves??=[];g.draw_move_seq=(g.draw_move_seq||0)+1;
+    g.draw_moves.push({id:g.draw_move_seq,to:id,at:clock()});
+    if(g.draw_moves.length>40)g.draw_moves.shift();
+  }
+  return got;}
 function shuffle(a){const b=[...a];for(let k=b.length-1;k>0;k--){const j=crypto.randomInt(k+1);[b[k],b[j]]=[b[j],b[k]];}return b;}
 // Once a +5 enters a draw chain, only another +5 (including Mirror copying +5) can stack.
 const canCounter=(g,c)=>g.pending_uncounterable?reflected(g,c)==="W5":
@@ -549,7 +557,7 @@ function finish(r,automatic=false,deferDebt=false){const g=game(r);if(g.nine)fai
     if(g.skip_carry?.remaining){
       completePowerlessTurn(g,actor);
       const pending=g.skip_carry;g.skip_carry=null;
-      if(!g.has_drawn)draw(r,actor,1);
+      if(!g.has_drawn)draw(r,actor,1,true);
       g.last_action={type:automatic?"auto":"pass",by:actor,name:name(actor)};
       continueSkips(r,pending.source,pending.remaining,g.turn_idx);
       return;
@@ -557,7 +565,7 @@ function finish(r,automatic=false,deferDebt=false){const g=game(r);if(g.nine)fai
     completePowerlessTurn(g,actor);
     if(g.pending_draw){const owed=g.pending_draw,attacker=g.pending_source||actor;
       observePublic(r,actor,{kind:"forced_draw",color:g.current_color,n:owed});draw(r,actor,owed);swordStrikeIfDrawn(r,actor);clearSwordDebt(g);g.pending_draw=0;g.pending_uncounterable=false;g.pending_source=null;g.pending_draw_deadline=null;g.last_action={type:"stack_take",by:actor,name:name(actor),n:owed};effect(r,"penalty",attacker,null,null,{target:actor,target_name:name(actor),n:owed});}
-    else {if(!g.has_drawn)draw(r,actor,1);
+    else {if(!g.has_drawn)draw(r,actor,1,true);
       observePublic(r,actor,{kind:"pass",color:g.turn_start_color??g.current_color});
       g.last_action={type:automatic?"auto":"pass",by:actor,name:name(actor)};}
     nextTurn(r,g,advance(g.turn_idx,g.direction,1,n));g.seq++;bump(r);return;
@@ -894,7 +902,7 @@ function hardBotTick(r,id,h){
       if(g.pending_draw){turn.acceptDebt=true;return;}
       if(g.has_drawn){finish(r,true);return;}
       const previousColor=g.current_color;
-      const drawn=draw(r,id,1)[0]||null;
+      const drawn=draw(r,id,1,true)[0]||null;
       g.has_drawn=true;g.drawn_card=drawn;
       rememberDraw(r,id,drawn);
       observePublic(r,id,{kind:"voluntary_draw",color:previousColor});
@@ -934,7 +942,7 @@ function beerTick(r){
     (g.pending_draw?(ready(r).stack&&canCounter(g,c)):playable(c,g)));
   if(!options.length && !g.pending_draw){
     const previousColor=g.current_color;
-    const newCard=draw(r,actor,1)[0]||null;
+    const newCard=draw(r,actor,1,true)[0]||null;
     g.has_drawn=true;g.drawn_card=newCard;
     rememberDraw(r,actor,newCard);
     observePublic(r,actor,{kind:"no_play_draw",color:previousColor});
@@ -1004,7 +1012,7 @@ function botTick(r){
     options=h.cards.filter(c=>allowedDuringRestrictions(g,c)&&(g.pending_draw?(rules.stack&&canCounter(g,c)):playable(c,g)));
     if(!options.length && !g.pending_draw && !g.has_drawn){
       const previousColor=g.current_color;
-      const drawn=draw(r,id,1)[0];g.has_drawn=true;g.drawn_card=drawn||null;rememberDraw(r,id,drawn);
+      const drawn=draw(r,id,1,true)[0];g.has_drawn=true;g.drawn_card=drawn||null;rememberDraw(r,id,drawn);
       observePublic(r,id,{kind:"voluntary_draw",color:previousColor});
       g.last_action={type:"draw",by:id,name:name(id)};g.seq++;bump(r);
       g.bot_move.due=clock()+chooseBotPassDelay();return;
@@ -1361,7 +1369,7 @@ export function proRpc(fn,args={}){
     }
     const result=originalRpc(fn,args),g=r.game;
     r.winners_target=Math.min(r.winners_target??2,g.turn_order.length-1);
-    Object.assign(g,{turn_cards:[],turn_mode:null,turn_step:0,pending_draw:0,pending_draw_deadline:null,pending_uncounterable:false,pending_source:null,nine:null,effects:[],event_seq:0,last_draw_by_id:{},draw_nonce:0,bot_cut:null,bot_move:null,visual_until:0,offline_since:null,card_moves:[],card_move_seq:0,public_history:{},turn_start_color:g.current_color,winners_target:r.winners_target,round_ends_at:null,timeout_counts:{},private_notices:{},private_notice_seq:0,powerless_target:null,powerless_remaining:[],last_wild:null,mirror_played_as:null,roach_chains:{},lock_target:null,lock_color:null,lock_remaining:[],shields:{},swords:{},turn_sword_bonus:0,pending_sword_bonus:0,pending_sword_source:null,solo_paused_at:null,solo_recovery_until:null,solo_force_pause:false,beer_remaining:[],beer_resolving:false,beer_due:null,vortex_queue:null,wild_pending_color:null,wild_pending_since:null,detective_pending_color:null,machine_gun_hits:[],machine_gun_new_by_id:{},machine_gun_seq:0,skip_reaction:null,skip_carry:0});
+    Object.assign(g,{turn_cards:[],turn_mode:null,turn_step:0,pending_draw:0,pending_draw_deadline:null,pending_uncounterable:false,pending_source:null,nine:null,effects:[],event_seq:0,last_draw_by_id:{},draw_nonce:0,bot_cut:null,bot_move:null,visual_until:0,offline_since:null,card_moves:[],card_move_seq:0,draw_moves:[],draw_move_seq:0,public_history:{},turn_start_color:g.current_color,winners_target:r.winners_target,round_ends_at:null,timeout_counts:{},private_notices:{},private_notice_seq:0,powerless_target:null,powerless_remaining:[],last_wild:null,mirror_played_as:null,roach_chains:{},lock_target:null,lock_color:null,lock_remaining:[],shields:{},swords:{},turn_sword_bonus:0,pending_sword_bonus:0,pending_sword_source:null,solo_paused_at:null,solo_recovery_until:null,solo_force_pause:false,beer_remaining:[],beer_resolving:false,beer_due:null,vortex_queue:null,wild_pending_color:null,wild_pending_since:null,detective_pending_color:null,machine_gun_hits:[],machine_gun_new_by_id:{},machine_gun_seq:0,skip_reaction:null,skip_carry:0});
     // New game clients opt into a synchronized eight-second opening. Legacy engine
     // callers retain immediate starts for backwards compatibility.
     if(args.p_deal_animation===true){
@@ -1417,6 +1425,7 @@ export function proRpc(fn,args={}){
       result.game.last_wild=g.last_wild||null;
       result.game.mirror_played_as=g.mirror_played_as||null;
       result.game.card_moves=[...(g.card_moves||[])];
+      result.game.draw_moves=(g.draw_moves||[]).map(({id,to,at})=>({id,to,at}));
       result.game.cut_available_at=stamp(cutOpenAt(g,result.me));
       result.game.cut_retry_at=g.cut_denied_until?.[result.me]?stamp(g.cut_denied_until[result.me]):null;
       result.game.offline_deadline_at=g.solo_paused_at?null:g.offline_since && current(g)===result.game.current_player
@@ -1463,7 +1472,7 @@ export function proRpc(fn,args={}){
   if(fn==="draw_card"){const {me,r}=guard(args),g=game(r);if(current(g)!==me.id)fail("NOT_YOUR_TURN");if((g.beer_remaining||[]).includes(me.id))fail("BEER_FORCED");assertActionOpen(r);
     if(g.nine)fail("NINE_ACTIVE");if(g.pending_draw)fail("MUST_COUNTER_OR_DRAW");
     if(g.turn_cards?.length)fail("ALREADY_PLAYED");if(g.has_drawn)fail("ALREADY_DRAWN");
-    const card=draw(r,me.id,1)[0]||null;g.has_drawn=true;g.drawn_card=card;rememberDraw(r,me.id,card);g.timeout_counts[me.id]=0;
+    const card=draw(r,me.id,1,true)[0]||null;g.has_drawn=true;g.drawn_card=card;rememberDraw(r,me.id,card);g.timeout_counts[me.id]=0;
     observePublic(r,me.id,{kind:"voluntary_draw",color:g.current_color});
     g.last_action={type:"draw",by:me.id,name:me.nickname};g.seq++;bump(r);
     const canPlayDrawn=!!card&&playable(card,g)&&allowedDuringRestrictions(g,card);

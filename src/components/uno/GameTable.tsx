@@ -161,7 +161,10 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
       toast.info(tr(notice.message),{duration:4600});
   },[game.private_notice?.nonce]);
   const [recentDraw,setRecentDraw] = useState<{card:string;nonce:number;at:number}|null>(null);
-  const [drawFlight,setDrawFlight] = useState<number|null>(null);
+  const lastDrawMoveId=useRef<number|null>(null);
+  const drawMoveTimers=useRef(new Map<number,ReturnType<typeof setTimeout>>());
+  const [drawFlights,setDrawFlights]=useState<Array<{id:number;fromX:number;fromY:number;toX:number;toY:number}>>([]);
+  useEffect(()=>()=>{for(const timer of drawMoveTimers.current.values())clearTimeout(timer);},[]);
   const lastSeenDraw = useRef<number|null>(null);
   useEffect(()=>{
     const d=game.last_draw;
@@ -170,9 +173,7 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
     const age=Date.now()-new Date(d.at).getTime();
     if(age<0||age>8000)return;
     setRecentDraw({card:d.card,nonce:d.nonce,at:new Date(d.at).getTime()});
-    if(age<1500)setDrawFlight(d.nonce);
-    const t=setTimeout(()=>setDrawFlight(v=>v===d.nonce?null:v),Math.max(100,750-age));
-    return ()=>clearTimeout(t);
+
   },[game.last_draw?.nonce]);
   const freshIndex=recentDraw?hand.lastIndexOf(recentDraw.card):-1;
   const replacement=game.machine_gun_new;
@@ -294,6 +295,36 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
       motionTimers.current.set(m.id,timer);
     }
   },[game.card_moves,me]);
+  // All viewers animate the same anonymous purchase from the actual pile.
+  useEffect(()=>{
+    const moves=game.draw_moves||[];
+    const newest=moves.at(-1)?.id??0;
+    if(lastDrawMoveId.current===null||newest<lastDrawMoveId.current){
+      lastDrawMoveId.current=newest;return;
+    }
+    const arrivals=moves.filter(m=>m.id>lastDrawMoveId.current!&&Date.now()-serverOffset-m.at<5000);
+    lastDrawMoveId.current=newest;
+    if(!arrivals.length)return;
+    const pile=document.querySelector<HTMLElement>("[data-draw-pile]");
+    if(!pile)return;
+    const from=pile.getBoundingClientRect();
+    for(const m of arrivals){
+      const target=m.to===me&&!isSpectator
+        ?document.querySelector<HTMLElement>("[data-my-hand]")
+        :Array.from(document.querySelectorAll<HTMLElement>("[data-player-seat]"))
+          .find(el=>el.dataset.playerSeat===m.to)?.querySelector<HTMLElement>("[data-seat-cards]");
+      if(!target)continue;
+      const to=target.getBoundingClientRect();
+      const item={id:m.id,fromX:from.left+from.width/2,fromY:from.top+from.height/2,
+        toX:to.left+to.width/2,toY:m.to===me&&!isSpectator?to.top+Math.min(48,to.height/2):to.top+to.height/2};
+      setDrawFlights(v=>[...v,item]);
+      const timer=setTimeout(()=>{
+        setDrawFlights(v=>v.filter(f=>f.id!==m.id));
+        drawMoveTimers.current.delete(m.id);
+      },320);
+      drawMoveTimers.current.set(m.id,timer);
+    }
+  },[game.draw_moves,me,isSpectator,serverOffset]);
   function onCard(c: string) {
     if(dealing)return;
     if(!myTurn&&!isSpectator&&state.room.rules.cut&&!nine&&!busy){
@@ -464,6 +495,7 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
             type="button"
             onClick={actions.draw}
             disabled={!canDrawNormal || busy}
+            data-draw-pile
             aria-label="Comprar carta do baralho infinito"
             className={cn(
               "group relative rounded-[12%] transition-transform focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring disabled:cursor-default",
@@ -612,10 +644,13 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
           ))}
         </div>
       )}
-      {drawFlight!==null && (
-        <div key={drawFlight} className="uno-draw-flight pointer-events-none absolute z-40" aria-hidden>
-          <CardBack size="md"/>
-        </div>
+      {drawFlights.length>0&&typeof document!=="undefined"&&createPortal(
+        <div className="uno-public-draw-layer" aria-hidden="true">
+          {drawFlights.map(f=><div key={f.id} className="uno-public-draw-flight" style={{
+            "--draw-from-x":f.fromX+"px","--draw-from-y":f.fromY+"px",
+            "--draw-to-x":f.toX+"px","--draw-to-y":f.toY+"px"
+          } as CSSProperties}><CardBack size="sm" className="!w-full"/></div>)}
+        </div>,document.body
       )}
       <Dialog open={!!pendingDetective} onOpenChange={open=>{if(!open)setPendingDetective(null)}}>
         <DialogContent className="glass-strong rounded-3xl border-glass-border sm:max-w-md">

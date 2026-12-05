@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, BookOpen, Copy, DoorOpen, FlaskConical, LayoutGrid, Plus, WifiOff, X } from "lucide-react";
+import { ArrowLeft, BookOpen, Copy, DoorOpen, FlaskConical, Plus, WifiOff, X } from "lucide-react";
 import { guestPortrait, useReadyGuest } from "@/lib/uno/guest";
 import { useLanguage } from "@/lib/uno/i18n";
 import { PlayerAvatar } from "@/components/uno/PlayerAvatar";
@@ -113,7 +113,6 @@ function DosPage(){
     <header className="sticky top-0 z-30 border-b border-white/10 bg-[#170b0be8] backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-3 sm:px-6">
         <button onClick={back} className="mr-auto" aria-label={t("Lobby DOS","DOS lobby")}><DosLogo className="h-12 w-28"/></button>
-        <Link to="/" aria-label={t("Escolher jogo","Choose game")} className={secondary+" !p-2"}><LayoutGrid className="size-5"/></Link>
         <button onClick={toggleLanguage} className={secondary+" !p-2"}>{en?"PT":"EN"}</button>
         <button onClick={()=>setManual(true)} className={secondary+" !p-2"} aria-label={t("Manual DOS","DOS rulebook")}><BookOpen className="size-5"/></button>
         <button onClick={()=>setProfile(true)} className={secondary+" !p-1.5"} aria-label={t("Meu perfil","My profile")}><PlayerAvatar id={guest.guest_id} name={guest.nickname} size="sm" portrait={guestPortrait(guest)}/><span className="hidden max-w-24 truncate sm:block">{guest.nickname}</span></button>

@@ -7,3 +7,10 @@ test("Both game lobbies offer a visible link to the game picker",()=>{
     assert.match(source,/<Link to="\/"[^>]*>(?:(?!<\/Link>)[\s\S])*?Escolher outro jogo(?:(?!<\/Link>)[\s\S])*?<\/Link>/);
   }
 });
+
+test("Header has no redundant game picker icon; lobby links remain",()=>{
+  for(const path of ["src/components/uno/AppHeader.tsx","src/routes/dos.tsx"]){
+    const source=readFileSync(new URL("../"+path,import.meta.url),"utf8");
+    assert.doesNotMatch(source,/LayoutGrid/);
+  }
+});

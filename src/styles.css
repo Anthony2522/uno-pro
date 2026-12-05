@@ -803,3 +803,9 @@
 .uno-seat-name-window[data-overflow=true] .uno-seat-name-text{margin-inline:0;animation:uno-seat-name-scroll var(--name-duration,4s) ease-in-out infinite;}
 @keyframes uno-seat-name-scroll{0%,15%{transform:translateX(0)}45%,60%{transform:translateX(var(--name-travel))}90%,100%{transform:translateX(0)}}
 @media(prefers-reduced-motion:reduce){.uno-seat-name-window[data-overflow=true]{overflow-x:auto;scrollbar-width:none;}.uno-seat-name-window[data-overflow=true] .uno-seat-name-text{animation:none;transform:none;}}
+
+/* The draw animation uses only a card back, in viewport coordinates. */
+.uno-public-draw-layer{position:fixed;inset:0;z-index:65;pointer-events:none;}
+.uno-public-draw-flight{position:absolute;left:0;top:0;width:clamp(26px,8vw,48px);pointer-events:none;will-change:transform,opacity;filter:drop-shadow(0 2px 5px #0009);animation:uno-public-draw 300ms cubic-bezier(.2,.72,.35,1) both;}
+@keyframes uno-public-draw{0%{transform:translate3d(var(--draw-from-x),var(--draw-from-y),0) translate(-50%,-50%) scale(1);opacity:1;}85%{opacity:1;}100%{transform:translate3d(var(--draw-to-x),var(--draw-to-y),0) translate(-50%,-50%) scale(.48);opacity:0;}}
+@media(prefers-reduced-motion:reduce){.uno-public-draw-flight{display:none;}}

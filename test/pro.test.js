@@ -2811,3 +2811,26 @@ test("bot difícil não usa Dobro nem Espelho-Dobro contra +5",()=>{
   const valid=chooseHardPlan({...common,hand:["WD","Q","W5","b4"]});
   assert.equal(valid.kind,"play");assert.equal(valid.cards[0],"W5");
 });
+
+test("normal purchases expose only a public anonymous draw event to opponents",()=>{
+  const s=setup(),{a,b,g,room,code}=s;
+  s.setTurn(a.guest_id);
+  g.draw_pile=["g7","y8","b4"];
+  const before=room.hands.get(a.guest_id).cards.length;
+  const drawn=call("draw_card",{p_token:a.token,p_code:code});
+  assert.equal(drawn.card,"g7");
+  assert.equal(room.hands.get(a.guest_id).cards.length,before+1);
+  const own=call("get_room_state",{p_token:a.token,p_code:code}).game;
+  const other=call("get_room_state",{p_token:b.token,p_code:code}).game;
+  assert.deepEqual(other.draw_moves,own.draw_moves);
+  assert.deepEqual(other.draw_moves,[{id:1,to:a.guest_id,at:g.draw_moves[0].at}]);
+  assert.equal(other.last_draw,null);
+  assert.equal(other.card_moves.length,0);
+  s.end(a);
+  assert.equal(g.draw_moves.length,1,"ending after buying does not animate a second card");
+  s.setTurn(b.guest_id);
+  s.end(b);
+  assert.equal(g.draw_moves.length,2);
+  assert.equal(g.draw_moves[1].to,b.guest_id);
+  assert.equal(g.draw_moves[1].id,2);
+});
