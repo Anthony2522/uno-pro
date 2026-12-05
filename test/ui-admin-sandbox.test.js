@@ -339,9 +339,9 @@ test("normal public draw flights go from the actual draw pile to the buyer witho
   const css=read("src/styles.css");
   assert.match(board,/const moves=game\.draw_moves\|\|\[\]/);
   assert.match(board,/querySelector<HTMLElement>\("\[data-draw-pile\]"\)/);
-  assert.match(board,/el\.dataset\.playerSeat===m\.to/);
+  assert.match(board,/el\.dataset\['playerSeat'\]===m\.to/);
   assert.match(board,/drawFlights\.map\(f=>/);
   assert.match(board,/as CSSProperties\}><CardBack size="sm" className="!w-full"\/>/);
-  assert.match(css,/animation:uno-public-draw 300ms/);
+  assert.match(css,/animation:uno-public-draw 600ms/);
   assert.match(css,/translate3d\(var\(--draw-to-x\),var\(--draw-to-y\),0\)/);
 });

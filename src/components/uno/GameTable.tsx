@@ -312,7 +312,7 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
       const target=m.to===me&&!isSpectator
         ?document.querySelector<HTMLElement>("[data-my-hand]")
         :Array.from(document.querySelectorAll<HTMLElement>("[data-player-seat]"))
-          .find(el=>el.dataset.playerSeat===m.to)?.querySelector<HTMLElement>("[data-seat-cards]");
+          .find(el=>el.dataset['playerSeat']===m.to)?.querySelector<HTMLElement>("[data-seat-cards]");
       if(!target)continue;
       const to=target.getBoundingClientRect();
       const item={id:m.id,fromX:from.left+from.width/2,fromY:from.top+from.height/2,
@@ -321,7 +321,7 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
       const timer=setTimeout(()=>{
         setDrawFlights(v=>v.filter(f=>f.id!==m.id));
         drawMoveTimers.current.delete(m.id);
-      },320);
+      },640);
       drawMoveTimers.current.set(m.id,timer);
     }
   },[game.draw_moves,me,isSpectator,serverOffset]);
