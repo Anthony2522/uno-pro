@@ -134,6 +134,7 @@ function DosPage(){
           <button className={secondary+" mt-4"} onClick={()=>void call("leave",{code:online.code})}>{t("Sair da sala","Leave room")}</button>
         </>:<p>{t("Conectando à sala…","Connecting to room…")}</p>}
       </section>:<>
+        <Link to="/" className={secondary+" mb-4 inline-flex min-h-11 w-fit text-sm focus-visible:ring-2 focus-visible:ring-orange-300"}><ArrowLeft className="size-4" aria-hidden />{t("Escolher outro jogo","Choose another game")}</Link>
         <section className="relative overflow-hidden rounded-[2rem] border border-orange-400/20 bg-gradient-to-br from-[#321211] to-[#681d10] p-6 sm:p-10">
           <DosLogo className="pointer-events-none absolute right-5 top-1/2 hidden h-48 w-72 -translate-y-1/2 md:block"/>
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-orange-300">{t("DOS original · 2018","Original DOS · 2018")}</p>

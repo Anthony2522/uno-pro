@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowRight, DoorOpen, Plus, WifiOff, X, FlaskConical } from "lucide-react";
+import { ArrowLeft, ArrowRight, DoorOpen, Plus, WifiOff, X, FlaskConical } from "lucide-react";
 import { AppHeader } from "@/components/uno/AppHeader";
 import {AdminRoomsPanel} from "@/components/uno/AdminRoomsPanel";
 import { CreateRoomDialog } from "@/components/uno/CreateRoomDialog";
@@ -29,7 +29,7 @@ export const Route = createFileRoute("/uno")({
 
 function Home() {
   const { guest } = useReadyGuest();
-  const {tr}=useLanguage();
+  const {tr,language}=useLanguage();
   const navigate=useNavigate();
   const [,refreshOffline]=useState(0);
   const localMatch=getLocalMatch();
@@ -50,6 +50,7 @@ function Home() {
     <div className="min-h-dvh">
       <AppHeader />
       <main className="mx-auto max-w-6xl px-4 pb-16 pt-8 sm:px-6 sm:pt-12">
+        <Link to="/" className="mb-4 inline-flex min-h-11 items-center gap-2 rounded-xl border border-glass-border bg-white/5 px-4 py-2.5 text-sm font-semibold transition hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-cyan"><ArrowLeft className="size-4" aria-hidden />{language==="en"?"Choose another game":"Escolher outro jogo"}</Link>
         <section className="relative overflow-hidden rounded-[2rem] border border-glass-border bg-felt px-5 py-8 sm:px-10 sm:py-12">
           <div className="pointer-events-none absolute -right-6 top-1/2 hidden -translate-y-1/2 md:block" aria-hidden>
             <div className="relative h-56 w-72">
