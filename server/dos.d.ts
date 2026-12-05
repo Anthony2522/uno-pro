@@ -1,0 +1,14 @@
+export type Card={face:string;id:number};
+export type Assignment={target:{color:string;n:number};played:{color:string;n:number}[];colorBonus:boolean};
+export type Slot={card:Card;played:Card[];choice?:Assignment};
+export type Action={type:"next"|"dos"|"catch"|"match"|"draw"|"finish"|"place"|"skip-bonus";target?:number|string;cards?:number[];choice?:Assignment;card?:number};
+export type Phase="play"|"place"|"bonus"|"round-end"|"finished";
+export type State={ids:string[];scores:Record<string,number>;round:number;winner:string|null;seq:number;stock:Card[];discard:Card[];center:Slot[];hands:Record<string,Card[]>;dos:Record<string,string>;deferred:Record<string,number>;dealer:string;turn:string;phase:Phase;drawn:boolean;bonus:number;attacks:number;roundWinner:string|null};
+export type View=Omit<State,"stock"|"discard"|"hands"|"deferred">&{hand:Card[];counts:Record<string,number>;drawCount:number};
+export function start(ids:string[],random?:()=>number):State;
+export function assignments(center:Card,cards:Card[]):Assignment[];
+export function act(state:State,id:string,action:Action,random?:()=>number):State;
+export function publicView(state:State,id:string):View;
+export function botAction(state:State,id:string,hard?:boolean,random?:()=>number):Action|null;
+export function deck():Card[];
+export function value(card:Card):number;
