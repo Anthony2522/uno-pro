@@ -10,3 +10,4 @@ dist
 # Optimized user-supplied Barata artwork assembled from committed binary fragments.
 public/roach-top.webp
 public/roach-front.webp
+.uno-profile-photos/

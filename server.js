@@ -1,6 +1,6 @@
 // UNO Pro — Node server for Render (or any Node host).
 // Serves the built React app from dist/, the game API at /api/rpc and live updates at /api/events.
-// No database, no external services: rooms live in this process' memory.
+// Rooms run in memory and can be restored from persistent storage.
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
@@ -9,6 +9,7 @@ import { RpcError } from "./server/game.js";
 import { proRpc as rpc, RPC_NAMES, onBumpPro as onBump, proSweep as sweep } from "./server/pro.js";
 import { TokenBucket } from "./server/rateLimit.js";
 import { scheduleSave, restoreState, flushState, persistenceEnabled } from "./server/persistence.js";
+import { maxProfileBody, photosEnabled, retainLinkedPhoto, saveProfile, serveProfilePhoto } from "./server/profilePhotos.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST = path.join(__dirname, "dist");
@@ -22,6 +23,8 @@ const ipLimiter = new TokenBucket({ capacity: 150, refillPerSec: 40 });
 const registerLimiter = new TokenBucket({ capacity: 15, refillPerSec: 15 / 600 }); // ~15 new nicknames / 10 min / IP
 const createLimiter = new TokenBucket({ capacity: 10, refillPerSec: 10 / 60 });
 const developerLimiter = new TokenBucket({ capacity: 5, refillPerSec: 5 / 600 }); // ~10 rooms / min / IP
+const googleLimiter = new TokenBucket({ capacity: 30, refillPerSec: 30 / 600 });
+const profileLimiter = new TokenBucket({ capacity: 20, refillPerSec: 20 / 600 });
 const SSE_PER_IP = 40;
 const sseCount = new Map();
 
@@ -50,6 +53,12 @@ onBump((scope, code) => {
     if (set) for (const res of set) send(res, "bump", { scope: "room" });
   }
 });
+
+function accountIp(req) {
+  const forwarded = req.headers["x-forwarded-for"];
+  return (process.env.RENDER && typeof forwarded === "string" ? forwarded.split(",").at(-1)?.trim() : null)
+    || req.socket.remoteAddress || "unknown";
+}
 
 function handleEvents(req, res, url) {
   const ip = clientIp(req);
@@ -108,18 +117,18 @@ function json(res, status, body) {
   res.end(s);
 }
 
-function readBody(req) {
+function readBody(req, limit = MAX_BODY) {
   return new Promise((resolve, reject) => {
     let size = 0;
     const chunks = [];
     req.on("data", (c) => {
       size += c.length;
-      if (size > MAX_BODY) {
+      if (size > limit) {
         reject(new RpcError("PAYLOAD_TOO_LARGE", 413));
-        req.destroy();
+        chunks.length = 0;
       } else chunks.push(c);
     });
-    req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
+    req.on("end", () => { if (size <= limit) resolve(Buffer.concat(chunks).toString("utf8")); });
     req.on("error", reject);
   });
 }
@@ -130,21 +139,29 @@ async function handleRpc(req, res, url) {
   if (!ipLimiter.take(ip)) {
     return json(res, 429, { error: { code: "RATE_LIMITED", message: "Muitas ações em pouco tempo. Aguarde um instante." } });
   }
+  const fromPath = url.pathname.slice("/api/rpc".length).replace(/^\//, "");
+  if (fromPath === "update_profile" && !profileLimiter.take(accountIp(req))) {
+    return json(res, 429, { error: { code: "RATE_LIMITED", message: "RATE_LIMITED" } });
+  }
   let body;
   try {
-    const raw = await readBody(req);
+    const limit = fromPath === "update_profile" ? maxProfileBody : fromPath === "google_login" ? 24 * 1024 : MAX_BODY;
+    const raw = await readBody(req, limit);
     body = raw ? JSON.parse(raw) : {};
   } catch (e) {
     const status = e instanceof RpcError ? e.status : 400;
-    return json(res, status, { error: { code: "BAD_REQUEST", message: "BAD_REQUEST" } });
+    const code = e instanceof RpcError ? e.code : "BAD_REQUEST";
+    return json(res, status, { error: { code, message: code } });
   }
   // Accept POST /api/rpc/<fn> {args} or POST /api/rpc {fn, args}
-  const fromPath = url.pathname.slice("/api/rpc".length).replace(/^\//, "");
   const fn = fromPath || (body && typeof body.fn === "string" ? body.fn : "");
-  const args = fromPath ? body : body?.args;
-  if (!RPC_NAMES.includes(fn)) return json(res, 404, { error: { code: "UNKNOWN_FUNCTION", message: "UNKNOWN_FUNCTION" } });
+  const args = (fromPath ? body : body?.args) ?? {};
+  if (!RPC_NAMES.includes(fn) && fromPath !== "update_profile") return json(res, 404, { error: { code: "UNKNOWN_FUNCTION", message: "UNKNOWN_FUNCTION" } });
   if (fn === "register_guest" && !registerLimiter.take(ip)) {
     return json(res, 429, { error: { code: "RATE_LIMITED", message: "Muitos apelidos criados. Tente de novo em alguns minutos." } });
+  }
+  if (["google_login", "google_challenge"].includes(fn) && !googleLimiter.take(accountIp(req))) {
+    return json(res, 429, { error: { code: "RATE_LIMITED", message: "RATE_LIMITED" } });
   }
   if (fn === "dev_auth" && !developerLimiter.take(ip)) {
     return json(res,429,{error:{code:"RATE_LIMITED",message:"Muitas tentativas de autenticação."}});
@@ -153,8 +170,11 @@ async function handleRpc(req, res, url) {
     return json(res, 429, { error: { code: "RATE_LIMITED", message: "Muitas salas criadas. Aguarde um minuto." } });
   }
   try {
-    const data = await rpc(fn, args);
-    if (fn === "register_guest" || fn === "google_login") scheduleSave();
+    const data = await (fn === "update_profile" ? saveProfile(args) : rpc(fn, args));
+    if (fn === "auth_config") data.profile_photos_configured = photosEnabled();
+    if (["register_guest", "dev_auth", "google_login", "logout"].includes(fn)) scheduleSave();
+    if (fn === "google_login" && args.p_token) await retainLinkedPhoto(data.avatar_url);
+    if (["google_login", "logout"].includes(fn)) await flushState();
     return json(res, 200, { data });
   } catch (e) {
     if (e instanceof RpcError) return json(res, e.status, { error: { code: e.code, message: e.code } });
@@ -232,6 +252,7 @@ function handleStatic(req, res, url) {
     .replace(/(<meta property="og:url" content=")[^"]*(")/,
       (_match, before, after) => before + origin + url.pathname + after);
   res.writeHead(200, {
+    "Cross-Origin-Opener-Policy": "same-origin-allow-popups",
     "Content-Type": "text/html; charset=utf-8",
     "Cache-Control": "no-cache",
     "X-Content-Type-Options": "nosniff",
@@ -251,6 +272,13 @@ export function createServer() {
       });
       return;
     }
+    if (url.pathname.startsWith("/profile-photos/")) {
+      return serveProfilePhoto(req, res, url.pathname).catch(() => {
+        console.error("[profile] Could not read stored photo");
+        if (!res.headersSent) res.writeHead(503);
+        res.end();
+      });
+    }
     if (url.pathname === "/api/events") return handleEvents(req, res, url);
     if (url.pathname === "/api/health") return json(res, 200, { ok: true, uptime: Math.round(process.uptime()) });
     if (url.pathname.startsWith("/api/")) return json(res, 404, { error: { code: "NOT_FOUND", message: "NOT_FOUND" } });
@@ -269,6 +297,9 @@ if (isMain) {
     ipLimiter.gc();
     registerLimiter.gc();
     createLimiter.gc();
+    developerLimiter.gc();
+    googleLimiter.gc();
+    profileLimiter.gc();
   }, 60_000);
   restoreState().then(restored => {
     console.log(`[startup] persistent state: ${persistenceEnabled() ? (restored ? "restored" : "fresh") : "not configured"}`);

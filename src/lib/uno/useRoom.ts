@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type RoomState } from "./api";
 import { GameError, toGameError } from "./errors";
-import { useReadyGuest } from "./guest";
-import {hasLocalRoom,getRecoverableSoloRoom} from "./offlineRuntime";
+import { guestPortrait, useReadyGuest } from "./guest";
+import {hasLocalRoom,getRecoverableSoloRoom,setLocalOwnerProfile} from "./offlineRuntime";
 
 export type Connection = "ok" | "reconnecting";
 
 export function useRoom(code: string) {
   const { guest, resetSession } = useReadyGuest();
   const token = guest.token;
+  const owner = useRef(guest);
+  owner.current = guest;
   const [state, setState] = useState<RoomState | null>(null);
   const [fatal, setFatal] = useState<GameError | null>(null);
   const [connection, setConnection] = useState<Connection>("ok");
@@ -21,7 +23,14 @@ export function useRoom(code: string) {
     if (leaving.current) return;
     const id = ++reqId.current;
     try {
-      const s = await api.getRoomState(token, code);
+      let s = await api.getRoomState(token, code);
+      if (s.room.local_only) {
+        const profile = owner.current;
+        const portrait = guestPortrait(profile);
+        if (setLocalOwnerProfile(code, { nickname: profile.nickname, ...portrait, avatar_url: profile.localPhoto || portrait.avatar_url })) {
+          s = await api.getRoomState(token, code);
+        }
+      }
       if (id < applied.current || leaving.current) return;
       applied.current = id;
       setState(s);
@@ -60,6 +69,11 @@ export function useRoom(code: string) {
     setFatal(null);
     leaving.current = false;
     const attempt = async () => {
+      if (owner.current.localOnly && !hasLocalRoom(code) && !getRecoverableSoloRoom(code)) {
+        setConnection("reconnecting");
+        retry = setTimeout(attempt, 2500);
+        return;
+      }
       try {
         await api.joinRoom(token, code);
         if (!cancelled) await refresh();

@@ -41,8 +41,10 @@ function Home() {
   const roomsRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    setActiveRoom(null);
+    if (guest.localOnly) return;
     api.whoami(guest.token).then((w) => setActiveRoom(w.room_code)).catch(() => {});
-  }, [guest.token]);
+  }, [guest.token, guest.localOnly]);
 
   return (
     <div className="min-h-dvh">

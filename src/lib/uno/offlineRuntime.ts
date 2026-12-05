@@ -9,7 +9,7 @@ const LOCAL_KEY="unopro.offline.solo.v2";
 const BACKUP_KEY="unopro.solo.server-backup.v1";
 const SANDBOX_KEY="unopro.offline.sandbox.v1";
 const VERSION=1;
-type GuestRecord={id:string;tokenHash:string;nickname:string;last_seen:number;bot?:boolean;difficulty?:string};
+type GuestRecord={id:string;tokenHash:string;nickname:string;avatar_index?:number;avatar_url?:string|null;last_seen:number;bot?:boolean;difficulty?:string};
 type RoomRecord={id:string;code:string;name:string;version:number;hands:[string,unknown][];game:any;members:{guest_id:string}[];[key:string]:any};
 type Saved={version:number;code:string;token:string;saved_at:number;room:RoomRecord;guests:GuestRecord[];source:"local"|"rescued"|"sandbox";human_id:string;sandbox_opponent_token?:string;sandbox_opponent_id?:string;sandbox_selected_id?:string};
 export type SoloBackup=Omit<Saved,"token"|"source">;
@@ -272,6 +272,19 @@ function sandboxGrant(kind:string){
   persist();
   return {ok:true,card};
 }
+/** Synchronize the browser-local owner without changing any saved player IDs or match state. */
+export function setLocalOwnerProfile(code: string, profile: Pick<GuestRecord, "nickname" | "avatar_index" | "avatar_url">) {
+  if (!hasLocalRoom(code) || !active) return false;
+  const owner = store.guestsById.get(active.human_id) as GuestRecord | undefined;
+  if (!owner || (owner.nickname === profile.nickname && owner.avatar_index === profile.avatar_index &&
+      (owner.avatar_url ?? null) === (profile.avatar_url ?? null))) return false;
+  Object.assign(owner, profile);
+  const room = store.roomsByCode.get(active.code);
+  if (room) room.version += 1;
+  persist();
+  return true;
+}
+
 export function localRpc<T>(fn:string,args:Record<string,unknown>={}):T{
   ensureLoaded();
   if(!active)throw Error("ROOM_NOT_FOUND");

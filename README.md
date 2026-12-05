@@ -122,3 +122,24 @@ A persistência externa via Redis continua disponível para quem quiser manter s
 ## Coringa Espelho — aparência
 
 Há uma única carta física Espelho. Enquanto nenhum coringa real tiver sido jogado na partida, ela mostra **sua própria arte de espelho**. Assim que um coringa real é jogado (inclusive pelo próprio portador), sua face mostra a **mesma arte daquele coringa** — por exemplo, o símbolo **+4** — mas conserva a borda branca pulsante e o brilho prateado que passa por cima da carta. A cópia do Espelho não substitui a referência do último coringa real.
+
+### Login Google e perfis · 5 de dezembro de 2026
+
+A tela inicial aceita visitantes e Google Identity Services. Um novo jogador recebe um retrato do acervo. O botão **Meu perfil** permite alterar apelido, escolher outro retrato, recortar uma foto, vincular Google ou encerrar a sessão. Um vínculo preserva o identificador usado nas partidas e revoga o token anterior de visitante. Uma conta Google já vinculada recupera seu perfil em outro dispositivo. Contas em conflito ficam separadas. A senha de administrador continua no servidor, e a autenticação administrativa fica vinculada à sessão em que a senha foi validada.
+
+| Configuração privada no Render | Finalidade |
+| --- | --- |
+| `GOOGLE_CLIENT_ID` | ID do cliente OAuth do tipo aplicativo web. Autorize a origem HTTPS do site no Google e use o fluxo JavaScript em popup. |
+| `UPSTASH_REDIS_REST_URL` | Endpoint REST HTTPS do banco persistente. |
+| `UPSTASH_REDIS_REST_TOKEN` | Token de leitura e escrita do Upstash. |
+| `UNO_REDIS_KEY` | Prefixo opcional. Mantenha o prefixo que já estiver em uso para recuperar o snapshot existente. |
+
+Configure o aplicativo externo no Google Auth Platform com a página inicial e a política pública em `/privacidade.html`. O fluxo usa apenas o token de identidade do Google e dispensa segredo do cliente e URI de redirecionamento. Cada credencial é validada por assinatura, emissor, público, prazo e nonce de uso único. A aplicação guarda o identificador Google, o perfil do jogo e hashes dos tokens de sessão. Sessões Google duram até 30 dias, com até 10 sessões simultâneas por conta.
+
+As fotos usam o mesmo Upstash, em chaves independentes do snapshot das salas. O navegador recorta em 256 × 256. O servidor decodifica JPG, PNG ou WebP, limita o envio a 96 KiB e grava uma WebP de 256 × 256 sem metadados. A foto atual de uma conta vinculada fica sem vencimento. Fotos de visitantes expiram após 90 dias e fotos substituídas recebem um prazo de 24 horas. Mantenha a expulsão automática de dados por falta de espaço desativada no Redis. Monitore a franquia gratuita do Upstash junto com as gravações das partidas.
+
+Em Render, o Google e os uploads são disponibilizados quando suas dependências estão configuradas. A entrada de visitante, o acervo, as partidas locais e o Sandbox continuam disponíveis sem integração Google. Em desenvolvimento local, o Node pode gravar fotos na pasta ignorada `.uno-profile-photos/`.
+
+O snapshot `version: 1` continua legível para as versões anteriores, e os novos campos são opcionais ao restaurar. Ao conectar um Redis vazio, o servidor importa um snapshot local existente quando o arquivo estiver acessível na mesma instância. O disco efêmero de uma instância anterior no Render não é uma cópia de segurança. Preserve a última implantação bem-sucedida antes de publicar. Em caso de rollback, reverta o deploy no Render, mantenha o banco e as variáveis de ambiente e revise o estado do deploy automático antes da próxima publicação.
+
+Verificações do recurso: `npm test`, `npm run typecheck` após o build, `npm run build` e `node scripts/verify-offline-shell.mjs`. Os testes incluem certificados e tokens de teste, vínculo, isolamento administrativo, revogação, restauração do snapshot e upload via REST Redis simulado.

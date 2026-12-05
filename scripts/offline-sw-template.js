@@ -2,6 +2,7 @@
 // This file is transformed by the Vite build with a list of *all* route bundles.
 const SHELL="__UNO_CACHE_VERSION__";
 const PRECACHE=__UNO_PRECACHE__;
+const PORTRAITS = "uno-profile-photos-v1";
 self.addEventListener("install",event=>{
   event.waitUntil((async()=>{
     const cache=await caches.open(SHELL);
@@ -21,6 +22,25 @@ self.addEventListener("fetch",event=>{
   if(req.method!=="GET"||new URL(req.url).origin!==self.location.origin)return;
   const url=new URL(req.url);
   if(url.pathname.startsWith("/api/"))return; // never cache authentication or game API data
+  if (/^\/profile-photos\/[a-f0-9]{32}\.webp$/.test(url.pathname)) {
+    event.respondWith((async () => {
+      const cache = await caches.open(PORTRAITS);
+      try {
+        const response = await fetch(req);
+        if (response.ok && response.headers.get("content-type") === "image/webp") {
+          await cache.put(req, response.clone());
+          const keys = await cache.keys();
+          await Promise.all(keys.slice(0, Math.max(0, keys.length - 40)).map(key => cache.delete(key)));
+        }
+        return response;
+      } catch (error) {
+        const saved = await cache.match(req);
+        if (saved) return saved;
+        throw error;
+      }
+    })());
+    return;
+  }
   if(req.mode==="navigate"){
     event.respondWith((async()=>{
       const cache=await caches.open(SHELL);
