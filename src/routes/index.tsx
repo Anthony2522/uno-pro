@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { ArrowRight, LayoutGrid, UserRound } from "lucide-react";
+import { LayoutGrid, UserRound } from "lucide-react";
 import { useReadyGuest, guestPortrait } from "@/lib/uno/guest";
 import { useLanguage } from "@/lib/uno/i18n";
 import { PlayerAvatar } from "@/components/uno/PlayerAvatar";
@@ -22,17 +22,13 @@ function GamePicker(){
       <h1 className="mt-3 text-4xl font-black tracking-tight sm:text-6xl">{en?"What are we playing?":"Qual vamos jogar hoje?"}</h1>
       <p className="mt-4 max-w-xl text-base text-white/60">{en?"Choose a game and invite your friends.":"Escolha um jogo e desafie seus amigos."}</p>
       <div className="mt-10 grid gap-5 sm:grid-cols-2">
-        <Link to="/uno" className="group relative overflow-hidden rounded-[2rem] border border-white/15 bg-gradient-to-br from-[#14172b] via-[#24204d] to-[#3c2870] p-6 shadow-2xl transition hover:-translate-y-1 hover:border-violet-300/60 focus-visible:outline-2 focus-visible:outline-white sm:p-8">
+        <Link to="/uno" aria-label="UNO Pro" className="group relative overflow-hidden rounded-[2rem] border border-white/15 bg-gradient-to-br from-[#14172b] via-[#24204d] to-[#3c2870] p-6 shadow-2xl transition hover:-translate-y-1 hover:border-violet-300/60 focus-visible:outline-2 focus-visible:outline-white sm:p-8">
           <div className="absolute -right-20 -top-20 size-72 rounded-full bg-indigo-500/20 blur-3xl" aria-hidden/>
           <div className="relative flex h-44 items-center justify-center sm:h-52"><img src="/logo-uno-pro.webp" alt="UNO Pro" className="h-full w-full object-contain drop-shadow-2xl"/></div>
-          <p className="mt-5 text-2xl font-black">UNO Pro</p><p className="mt-2 text-sm text-white/70">{en?"Expanded rules and exclusive cards.":"Regras expandidas e cartas exclusivas."}</p>
-          <span className="mt-6 flex items-center justify-between rounded-xl bg-white px-4 py-3 font-bold text-black">{en?"Play UNO":"Jogar UNO"}<ArrowRight className="size-5 transition group-hover:translate-x-1"/></span>
         </Link>
-        <Link to="/dos" className="group relative overflow-hidden rounded-[2rem] border border-white/15 bg-gradient-to-br from-[#281111] via-[#581a14] to-[#872d12] p-6 shadow-2xl transition hover:-translate-y-1 hover:border-orange-300/60 focus-visible:outline-2 focus-visible:outline-white sm:p-8">
+        <Link to="/dos" aria-label="DOS Pro" className="group relative overflow-hidden rounded-[2rem] border border-white/15 bg-gradient-to-br from-[#281111] via-[#581a14] to-[#872d12] p-6 shadow-2xl transition hover:-translate-y-1 hover:border-orange-300/60 focus-visible:outline-2 focus-visible:outline-white sm:p-8">
           <div className="absolute -right-20 -top-20 size-72 rounded-full bg-orange-500/30 blur-3xl" aria-hidden/>
           <div className="relative flex h-44 items-center justify-center sm:h-52"><DosLogo className="h-full w-full"/></div>
-          <p className="mt-5 text-2xl font-black">DOS Pro</p><p className="mt-2 text-sm text-white/70">{en?"Original DOS · Number combinations.":"DOS original · Combinações numéricas."}</p>
-          <span className="mt-6 flex items-center justify-between rounded-xl bg-white px-4 py-3 font-bold text-black">{en?"Play DOS":"Jogar DOS"}<ArrowRight className="size-5 transition group-hover:translate-x-1"/></span>
         </Link>
       </div>
       <p className="mt-9 text-center text-xs uppercase tracking-[0.24em] text-white/40">{en?"More games coming":"Mais jogos futuramente"}</p>
