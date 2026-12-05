@@ -1,6 +1,7 @@
 // Optional durable state for a single UNO Pro Node instance.
 // Configure UPSTASH_REDIS_REST_URL/TOKEN on Render; NEVER send the token to the browser.
 import {store} from "./game.js";
+import {dosRooms} from "./dosRooms.js";
 import {GOOGLE_SESSION_TTL} from "./googleAuth.js";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -12,6 +13,7 @@ export const remotePersistenceEnabled=()=>Boolean(url&&token);
 export const persistenceEnabled=()=>true;
 export function serializeState(){
   return {version:1,saved_at:Date.now(),
+    dos_rooms:[...dosRooms.values()],
     guests:[...store.guestsById.values()].map(g=>({...g})),
     tokens:[...store.guestsByHash].map(([hash,guest])=>[hash,guest.id]),
     rooms:[...store.rooms.values()].map(r=>({
@@ -41,6 +43,8 @@ export function hydrateState(snapshot){
     const room={...r,hands:new Map(r.hands)};
     rooms.set(room.id,room);codes.set(room.code,room);
   }
+  dosRooms.clear();
+  for(const r of snapshot.dos_rooms??[])if(r&&typeof r.code==="string"&&Array.isArray(r.players))dosRooms.set(r.code,r);
   store.guestsById=guests;store.guestsByHash=tokens;
   store.rooms=rooms;store.roomsByCode=codes;
 }
