@@ -23,3 +23,21 @@ jobs:
       - run: npm run typecheck
       - run: npm run build
       - run: node scripts/verify-offline-shell.mjs
+  browser-layout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npm install --no-save --ignore-scripts playwright@1.57.0
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/verify-browser-layout.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: layout-screenshots
+          path: layout-screenshots/
+          if-no-files-found: ignore

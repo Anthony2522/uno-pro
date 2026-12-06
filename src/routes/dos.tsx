@@ -24,6 +24,7 @@ const colors:Record<string,string>={r:"#df323b",y:"#e0ad18",g:"#17884e",b:"#2b69
 const primary="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-red-600 to-orange-500 px-4 py-3 font-bold text-white shadow-lg transition hover:brightness-110 disabled:opacity-40";
 const secondary="flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-3 font-semibold text-white transition hover:bg-white/10 disabled:opacity-40";
 const panel="rounded-3xl border border-white/10 bg-white/[0.045] p-4 sm:p-6";
+const input="w-full rounded-xl border border-white/15 bg-black/25 px-3 py-3 text-white outline-none focus:border-orange-400";
 const nameOf=(players:Player[],id:string|null)=>players.find(p=>p.id===id)?.name??"—";
 export const Route=createFileRoute("/dos")({validateSearch:(search:Record<string,unknown>):{room?:string}=>typeof search["room"]==="string"&&/^D[A-F0-9]{6}$/i.test(search["room"])?{room:search["room"].toUpperCase()}:{},component:DosPage,head:({match})=>{
   const invite=!!match.search.room;
@@ -145,14 +146,14 @@ function DosPage(){
           onOffline={()=>{if(saved&&!saved.sandbox)setLocalOpen(true);else setOffline(true);}}
           onSandbox={()=>{if(saved?.sandbox)setLocalOpen(true);else openLocal(true);}}
           onDeleteOffline={()=>save(null)} onDeleteSandbox={()=>save(null)}
-          activeRoom={lists.mine[0]?.code??null} onResume={()=>{const room=lists.mine[0];if(room)void navigate({search:{room:room.code}});}} onlineDisabled={guest.localOnly}/>
+          activeRoom={lists.mine[0]?.code??null} onResume={()=>{const room=lists.mine[0];if(room)void navigate({search:{room:room.code}});}} onlineDisabled={!!guest.localOnly}/>
         <div ref={roomsRef} className="mt-8 grid scroll-mt-24 gap-6 lg:grid-cols-[1fr_22rem]">
           <LobbyRoomList rooms={lists.rooms.map(r=>({code:r.code,name:r.name,status:r.status,max_players:r.max,player_count:r.count,host_name:r.players.find(p=>p.id===r.host)?.name??"—"}))}
             recoverable={lists.mine.map(r=>({code:r.code,name:r.name,solo:false,recovery_until:null,player_count:r.count}))}
-            offline={!!guest.localOnly||error==="NETWORK"} onlineDisabled={busy||guest.localOnly} onCreate={()=>setCreating(true)}
+            offline={!!guest.localOnly||error==="NETWORK"} onlineDisabled={busy||!!guest.localOnly} onCreate={()=>setCreating(true)}
             refresh={async()=>{if(guest.localOnly)return;try{setLists(await rpc<{rooms:Room[];mine:Room[]}>(token,"list"));setError("");}catch{setError("NETWORK");}}}
             onJoin={code=>void call("join",{code})} art={<>{["W2","r#","b7"].map((face,i)=><div key={face} className="absolute top-1" style={{left:16+i*24,rotate:`${-14+i*14}deg`}}><DosCard card={{face,id:-10-i}} small/></div>)}</>}/>
-          <div className="lg:sticky lg:top-24 lg:self-start"><JoinByCode ref={codeRef} dos disabled={busy||guest.localOnly} onJoin={code=>void call("join",{code})}/></div>
+          <div className="lg:sticky lg:top-24 lg:self-start"><JoinByCode ref={codeRef} dos disabled={busy||!!guest.localOnly} onJoin={code=>void call("join",{code})}/></div>
         </div>
         <CreateRoomDialog open={creating} onOpenChange={setCreating} dosCreate={async({name,max,isPublic}:DosCreateSettings)=>{if(!await call("create",{name,max,public:isPublic}))throw Error("Não foi possível criar a sala.");}}/>
         <CreateRoomDialog open={offline} onOpenChange={setOffline} offline dosCreate={async({easyBots,hardBots})=>{if(!openLocal(false,easyBots,hardBots))throw Error("Partida anterior preservada.");}}/>

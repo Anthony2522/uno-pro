@@ -54,7 +54,7 @@ function Home() {
         <LobbyHero nickname={guest.nickname}
           art={<><UnoCard card="W4" size="lg" rotate={-16} className="absolute left-0 top-6 animate-float [--rot:-16deg]"/><UnoCard card="bR" size="lg" rotate={2} className="absolute left-20 top-0 animate-float [--rot:2deg] [animation-delay:0.8s]"/><UnoCard card="r7" size="lg" rotate={18} className="absolute left-40 top-8 animate-float [--rot:18deg] [animation-delay:1.6s]"/></>}
           onCreate={()=>setCreateOpen(true)} onJoin={()=>{roomsRef.current?.scrollIntoView({behavior:"smooth",block:"start"});setTimeout(()=>codeRef.current?.focus({preventScroll:true}),350);}}
-          offlineSaved={!!localMatch?.playing} sandboxSaved={!!sandbox?.playing}
+          offlineSaved={!!localMatch?.playing} sandboxSaved={!!sandbox?.playing} sandboxDeletable={!!sandbox}
           onOffline={()=>{if(localMatch?.playing)void navigate({to:"/sala/$code",params:{code:localMatch.code}});else setOfflineCreateOpen(true);}}
           onSandbox={()=>{const code=sandbox?.playing?sandbox.code:startLocalSandbox(guest.nickname);void navigate({to:"/sala/$code",params:{code}});}}
           onDeleteOffline={()=>{if(discardOfflineMatch())refreshOffline(n=>n+1);}}

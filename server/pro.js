@@ -1168,6 +1168,7 @@ export function proSweep(){LIMITS.autoPassMs=20_000;const time=clock();
       continue;
     }
     if(g.detective_pending_target){
+      botUnoAndCatchTick(r);
       if(time-(g.detective_target_since??time)>=20000){
         const id=g.detective_pending_target;
         const target=g.turn_order.filter(p=>p!==id).sort((a,b)=>hand(r,a).cards.length-hand(r,b).cards.length)[0];
@@ -1177,6 +1178,7 @@ export function proSweep(){LIMITS.autoPassMs=20_000;const time=clock();
       continue;
     }
     if(g.detective_pending_color){
+      botUnoAndCatchTick(r);
       if(time>=g.turn_started_at+20000 && g.detective_pending_color===current(g))
         resolveDetective(r,current(g),g.current_color);
       continue;

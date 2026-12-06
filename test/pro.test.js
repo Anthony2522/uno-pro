@@ -2869,3 +2869,19 @@ test("Espelho que copia Detetive usa a mesma escolha em duas etapas",()=>{
   call("resolve_detective",{p_token:a.token,p_code:s.code,p_color:"g"});
   assert.equal(g.detective_pending_color,null);assert.equal(g.current_color,"g");
 });
+
+test("Detetive sem escolha manual não paralisa a partida: seleção expira e permite cor",()=>{
+  const s=setup(),{g,a,b,bot,room}=s;s.setTurn(a.guest_id);
+  g.discard_pile=["g3"];g.current_color="g";
+  room.hands.get(a.guest_id).cards=["X","r4","y7"];
+  room.hands.get(b.guest_id).cards=["X","g1"];
+  room.hands.get(bot).cards=["r1","r2","b3"];
+  call("play_card",{p_token:a.token,p_code:s.code,p_card:"X"});
+  g.detective_target_since=Date.now()-21000;
+  proSweep();
+  assert.equal(g.detective_pending_target,null);
+  assert.equal(g.detective.target,b.guest_id);
+  assert.equal(g.detective_pending_color,a.guest_id);
+  call("resolve_detective",{p_token:a.token,p_code:s.code,p_color:"y"});
+  assert.equal(g.current_color,"y");assert.equal(g.detective_pending_color,null);
+});
