@@ -143,3 +143,11 @@ Em Render, o Google e os uploads são disponibilizados quando suas dependências
 O snapshot `version: 1` continua legível para as versões anteriores, e os novos campos são opcionais ao restaurar. Ao conectar um Redis vazio, o servidor importa um snapshot local existente quando o arquivo estiver acessível na mesma instância. O disco efêmero de uma instância anterior no Render não é uma cópia de segurança. Preserve a última implantação bem-sucedida antes de publicar. Em caso de rollback, reverta o deploy no Render, mantenha o banco e as variáveis de ambiente e revise o estado do deploy automático antes da próxima publicação.
 
 Verificações do recurso: `npm test`, `npm run typecheck` após o build, `npm run build` e `node scripts/verify-offline-shell.mjs`. Os testes incluem certificados e tokens de teste, vínculo, isolamento administrativo, revogação, restauração do snapshot e upload via REST Redis simulado.
+
+## Procedimento de publicação (obrigatório para mudanças no site)
+
+1. Implementar em branch, abrir PR e verificar o resultado dos testes automatizados. Corrigir falhas, não apenas abrir um PR.
+2. Após aprovação dos testes, mesclar na `main` quando o proprietário tiver autorizado a implementação. Não confundir commit/PR com publicação.
+3. Verificar a implantação do Render. O endpoint `/api/health` expõe o SHA público do commit implantado (`version`). O workflow **Verificação do site publicado** confere esse SHA, o HTML inicial das três rotas e dos convites, as imagens JPEG e o SVG do hall. Se falhar, investigar a implantação, sem afirmar que está no ar.
+4. Conferir mudanças visuais e fluxos de autenticação em navegador quando possível; informar separadamente o que não foi validado. A prévia de WhatsApp pode manter cache de links antigos; testar também uma URL nova sem alterar o destino da partida.
+5. Na entrega, registrar explicitamente commit, testes, merge, estado do deploy e verificações feitas. Se houver bloqueio, identificar exatamente o que falta.

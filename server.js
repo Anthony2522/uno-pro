@@ -303,7 +303,7 @@ export function createServer() {
       });
     }
     if (url.pathname === "/api/events") return handleEvents(req, res, url);
-    if (url.pathname === "/api/health") return json(res, 200, { ok: true, uptime: Math.round(process.uptime()) });
+    if (url.pathname === "/api/health") return json(res, 200, { ok: true, uptime: Math.round(process.uptime()), version: process.env.RENDER_GIT_COMMIT || null });
     if (url.pathname.startsWith("/api/")) return json(res, 404, { error: { code: "NOT_FOUND", message: "NOT_FOUND" } });
     return handleStatic(req, res, url);
   });

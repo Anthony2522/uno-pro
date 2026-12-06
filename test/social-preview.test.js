@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync,existsSync} from "node:fs";
 import sharp from "sharp";
+import http from "node:http";
 import {createServer} from "../server.js";
 import {renderSocialPreview,SOCIAL_PREVIEWS} from "../server/socialPreview.js";
 const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
@@ -45,9 +46,20 @@ test("server responds with route-specific HTML and serves each image",async(t)=>
   t.after(()=>new Promise(resolve=>server.close(resolve)));
   const local="http://127.0.0.1:"+server.address().port;
   for(const [route,key] of cases){
-    const response=await fetch(local+route,{headers:{Host:"uno-pro.example","X-Forwarded-Proto":"https"}});
+    // Node fetch (Undici) can replace the Host header with the connection host.
+    // Use native HTTP so the proxy/virtual-host integration is tested faithfully.
+    const response=await new Promise((resolve,reject)=>{
+      const req=http.get(local+route,{headers:{Host:"uno-pro.example","X-Forwarded-Proto":"https"}},res=>{
+        res.setEncoding("utf8");let body="";
+        res.on("data",chunk=>{body+=chunk;});
+        res.on("end",()=>resolve({status:res.statusCode,body}));
+        res.on("error",reject);
+      });
+      req.setTimeout(5000,()=>req.destroy(new Error("HTTP test timeout")));
+      req.on("error",reject);
+    });
     assert.equal(response.status,200);
-    verify(await response.text(),route,key,"https://uno-pro.example");
+    verify(response.body,route,key,"https://uno-pro.example");
   }
   for(const p of Object.values(SOCIAL_PREVIEWS)){
     const image=await fetch(local+"/"+p.image);
