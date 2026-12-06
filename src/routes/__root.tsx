@@ -75,10 +75,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     // SPA build: charset, viewport, fonts and the stylesheet are in index.html.
     meta: [
       { title: "UNO Universe — Um universo de possibilidades" },
-      { name: "description", content: "Explore várias versões do jogo UNO. Escolha seu jogo, desafie seus amigos e transforme cada partida em uma experiência única." },
+      { name: "description", content: "Explore UNO Universe, UNO Pro e DOS Pro. Escolha seu jogo e jogue com amigos." },
       { name: "theme-color", content: "#080F2C" },
       { property: "og:title", content: "UNO Universe — Um universo de possibilidades" },
-      { property: "og:description", content: "Explore várias versões do jogo UNO. Escolha seu jogo, desafie seus amigos e transforme cada partida em uma experiência única." },
+      { property: "og:description", content: "Explore UNO Universe, UNO Pro e DOS Pro. Escolha seu jogo e jogue com amigos." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],

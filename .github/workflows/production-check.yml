@@ -23,6 +23,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-audit --no-fund --ignore-scripts
+      - run: node scripts/prepare-share-images.mjs
       - run: node scripts/verify-production.mjs
         env:
           EXPECTED_COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}

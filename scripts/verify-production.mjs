@@ -25,14 +25,22 @@ async function check(){
     assert.equal(meta(html,"og:description"),p.description,route);
     assert.equal(meta(html,"og:image"),origin+"/"+p.image,route);
     assert.equal(meta(html,"og:url"),origin+route,route);
+    assert.equal(meta(html,"og:image:width"),"1200",route);
+    assert.equal(meta(html,"og:image:height"),"630",route);
+    assert.equal(meta(html,"og:image:type"),"image/jpeg",route);
+    assert.equal(meta(html,"twitter:card"),"summary_large_image",route);
   }
   for(const p of Object.values(SOCIAL_PREVIEWS)){
     const res=await request("/"+p.image);
     assert.match(res.headers.get("content-type")||"",/image\/jpeg/);
     const bytes=Buffer.from(await res.arrayBuffer());
+    assert.ok(bytes.length<=250000,p.image+" exceeds byte budget");
+    assert.equal(Number(res.headers.get("content-length")),bytes.length);
+    const head=await fetch(new URL("/"+p.image,origin),{method:"HEAD",signal:AbortSignal.timeout(30000)});
+    assert.equal(head.status,200);assert.equal(Number(head.headers.get("content-length")),bytes.length);
     assert.equal(hash(bytes),hash(readFileSync(new URL("../public/"+p.image,import.meta.url))),p.image+" differs from repository");
     const info=await sharp(bytes).metadata();
-    assert.equal(info.width,1200);assert.equal(info.height,628);
+    assert.equal(info.width,1200);assert.equal(info.height,630);
   }
   const svg=await (await request("/universe-black-hole.svg")).text();
   assert.equal(hash(svg),hash(readFileSync(new URL("../public/universe-black-hole.svg",import.meta.url),"utf8")));
