@@ -27,9 +27,9 @@ export const Route = createFileRoute("/sala/$code")({
   head: () => ({
     meta: [
       { title: "UNO Pro — O clássico levado a outro nível" },
-      { name: "description", content: "Novas cartas, regras personalizáveis e possibilidades infinitas. Desafie seus amigos ou enfrente bots." },
+      { name: "description", content: "Novas cartas, regras personalizáveis e partidas contra amigos ou bots." },
       { property: "og:title", content: "UNO Pro — O clássico levado a outro nível" },
-      { property: "og:description", content: "Novas cartas, regras personalizáveis e possibilidades infinitas. Desafie seus amigos ou enfrente bots." },
+      { property: "og:description", content: "Novas cartas, regras personalizáveis e partidas contra amigos ou bots." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],

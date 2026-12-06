@@ -232,6 +232,7 @@ function serveFile(res, file, status = 200, req) {
   const immutable = file.includes(`${path.sep}assets${path.sep}`);
   res.writeHead(status, {
     "Content-Type": MIME[ext] || "application/octet-stream",
+    "Content-Length": fs.statSync(file).size,
     "Cache-Control": immutable ? "public, max-age=31536000, immutable" : "no-cache",
     "X-Content-Type-Options": "nosniff",
   });
@@ -260,7 +261,7 @@ function handleStatic(req, res, url) {
     return res.end("Build não encontrado. Rode `npm install` (que executa `npm run build`) antes de `npm start`.");
   }
   // Missing asset files are real 404s; every other path is an app route (/, /sala/ABC123, …).
-  if (rel.startsWith("/assets/") || /^\/(?:uno-universe|uno-pro|dos-pro)-share\.jpg$/.test(rel)) {
+  if (rel.startsWith("/assets/") || /^\/(?:uno-universe|uno-pro|dos-pro)-share(?:-v\d+)?\.jpg$/.test(rel)) {
     res.writeHead(404);
     return res.end();
   }
@@ -277,6 +278,7 @@ function handleStatic(req, res, url) {
   res.writeHead(200, {
     "Cross-Origin-Opener-Policy": "same-origin-allow-popups",
     "Content-Type": "text/html; charset=utf-8",
+    "Content-Length": Buffer.byteLength(html),
     "Cache-Control": "no-cache",
     "X-Content-Type-Options": "nosniff",
   });

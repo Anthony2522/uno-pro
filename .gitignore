@@ -11,3 +11,8 @@ dist
 public/roach-top.webp
 public/roach-front.webp
 .uno-profile-photos/
+
+# Versioned social previews generated loss-consciously from the committed original JPEGs.
+public/uno-universe-share-v2.jpg
+public/uno-pro-share-v2.jpg
+public/dos-pro-share-v2.jpg
