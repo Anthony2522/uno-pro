@@ -2,7 +2,7 @@ import type { Card } from "../../../server/dos.js";
 
 // First-edition DOS wilds: upright circular center and white, black-outlined
 // hash. The Wild DOS card has the original four fixed color quadrants.
-const wildColors:Record<string,string>={r:"#f83d26",y:"#ffe000",g:"#64c508",b:"#007fbd"};
+const wildColors:Record<"r"|"y"|"g"|"b",string> & Record<string,string>={r:"#f83d26",y:"#ffe000",g:"#64c508",b:"#007fbd"};
 function HashMark({x,y,scale=1,rotate=0}:{x:number;y:number;scale?:number;rotate?:number}){
   const d="M-5 -21 L-16 21 M11 -21 L0 21 M-20 -8 H19 M-24 8 H15";
   return <g transform={`translate(${x} ${y}) rotate(${rotate}) scale(${scale})`} fill="none" strokeLinejoin="round">
