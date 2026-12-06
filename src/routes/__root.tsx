@@ -74,11 +74,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   head: () => ({
     // SPA build: charset, viewport, fonts and the stylesheet are in index.html.
     meta: [
-      { title: "UNO Universe — Um universo de possibilidades" },
-      { name: "description", content: "Explore UNO Universe, UNO Pro e DOS Pro. Escolha seu jogo e jogue com amigos." },
+      { title: "UNO Universe" },
+      { name: "description", content: "Jogue diferentes versões do UNO" },
       { name: "theme-color", content: "#080F2C" },
-      { property: "og:title", content: "UNO Universe — Um universo de possibilidades" },
-      { property: "og:description", content: "Explore UNO Universe, UNO Pro e DOS Pro. Escolha seu jogo e jogue com amigos." },
+      { property: "og:title", content: "UNO Universe" },
+      { property: "og:description", content: "Jogue diferentes versões do UNO" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],

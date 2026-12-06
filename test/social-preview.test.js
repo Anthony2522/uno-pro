@@ -83,3 +83,11 @@ test("a cache-busting share URL keeps the same destination and fresh image",()=>
     verify(renderSocialPreview(html,url,publicOrigin),route,key,publicOrigin);
   }
 });
+
+test("approved share copy is exact",()=>{
+  assert.deepEqual(Object.values(SOCIAL_PREVIEWS).map(({title,description})=>[title,description]),[
+    ["UNO Universe","Jogue diferentes versões do UNO"],
+    ["Jogue UNO pro: o UNO melhorado","Joguem online ou contra bots"],
+    ["Jogue Dos pro","Uma variante divertida do UNO"]
+  ]);
+});

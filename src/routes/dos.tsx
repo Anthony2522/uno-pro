@@ -22,7 +22,7 @@ const secondary="flex items-center justify-center gap-2 rounded-xl border border
 const panel="rounded-3xl border border-white/10 bg-white/[0.045] p-4 sm:p-6";
 const input="w-full rounded-xl border border-white/15 bg-black/25 px-3 py-3 text-white outline-none focus:border-orange-400";
 const nameOf=(players:Player[],id:string|null)=>players.find(p=>p.id===id)?.name??"—";
-export const Route=createFileRoute("/dos")({validateSearch:(search:Record<string,unknown>):{room?:string}=>typeof search["room"]==="string"&&/^D[A-F0-9]{6}$/i.test(search["room"])?{room:search["room"].toUpperCase()}:{},component:DosPage,head:()=>({meta:[{title:"DOS Pro — Dobre as possibilidades"},{name:"description",content:"A variante do UNO com novas combinações, mais estratégia e partidas intensas."},{property:"og:title",content:"DOS Pro — Dobre as possibilidades"},{property:"og:description",content:"A variante do UNO com novas combinações, mais estratégia e partidas intensas."}]})});
+export const Route=createFileRoute("/dos")({validateSearch:(search:Record<string,unknown>):{room?:string}=>typeof search["room"]==="string"&&/^D[A-F0-9]{6}$/i.test(search["room"])?{room:search["room"].toUpperCase()}:{},component:DosPage,head:()=>({meta:[{title:"Jogue Dos pro"},{name:"description",content:"Uma variante divertida do UNO"},{property:"og:title",content:"Jogue Dos pro"},{property:"og:description",content:"Uma variante divertida do UNO"}]})});
 
 function DosCard({card,onClick,selected=false,disabled=false,small=false}:{card:Card;onClick?:()=>void;selected?:boolean;disabled?:boolean;small?:boolean}){
   const special=card.face==="W2"||card.face.endsWith("#"),n=card.face.slice(1),color=colors[card.face[0]!]??"#222";
