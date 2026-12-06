@@ -9,6 +9,7 @@ import { PlayerStatsButton } from "@/components/uno/PlayerStats";
 import type { OnlineStats } from "@/lib/uno/api";
 import { Dialog } from "@/components/ui/dialog";
 import { DosLogo } from "@/components/dos/DosLogo";
+import { DosWildFace } from "@/components/dos/DosWildFace";
 import { act, assignments, botAction, publicView, start, type Action, type Assignment, type Card, type State, type View } from "../../server/dos.js";
 
 type Player={online_stats?:OnlineStats;id:string;name:string;bot?:boolean;hard?:boolean;avatar_index?:number;avatar_url?:string|null};
@@ -24,11 +25,11 @@ const nameOf=(players:Player[],id:string|null)=>players.find(p=>p.id===id)?.name
 export const Route=createFileRoute("/dos")({validateSearch:(search:Record<string,unknown>):{room?:string}=>typeof search["room"]==="string"&&/^D[A-F0-9]{6}$/i.test(search["room"])?{room:search["room"].toUpperCase()}:{},component:DosPage,head:()=>({meta:[{title:"DOS Pro — Dobre as possibilidades"},{name:"description",content:"Jogue essa variante do UNO. Combine cartas, explore novas estratégias e surpreenda seus adversários."},{property:"og:title",content:"DOS Pro — Dobre as possibilidades"},{property:"og:description",content:"Jogue essa variante do UNO. Combine cartas, explore novas estratégias e surpreenda seus adversários."}]})});
 
 function DosCard({card,onClick,selected=false,disabled=false,small=false}:{card:Card;onClick?:()=>void;selected?:boolean;disabled?:boolean;small?:boolean}){
-  const wild=card.face==="W2",n=wild?"2":card.face.slice(1),color=colors[card.face[0]!]??"#222";
-  const graphic=<svg viewBox="0 0 70 100" className="block h-full w-full" aria-hidden>
+  const special=card.face==="W2"||card.face.endsWith("#"),n=card.face.slice(1),color=colors[card.face[0]!]??"#222";
+  const graphic=special?<DosWildFace card={card}/>:<svg viewBox="0 0 70 100" className="block h-full w-full" aria-hidden>
     <rect x="2" y="2" width="66" height="96" rx="8" fill={color} stroke="white" strokeWidth="3"/>
-    {wild?<g transform="rotate(-30 35 50)"><path d="M35 12 A23 38 0 0 0 12 50H35Z" fill="#df323b"/><path d="M35 12 A23 38 0 0 1 58 50H35Z" fill="#e0ad18"/><path d="M12 50 A23 38 0 0 0 35 88V50Z" fill="#17884e"/><path d="M58 50 A23 38 0 0 1 35 88V50Z" fill="#2b69d2"/></g>:<ellipse cx="35" cy="50" rx="23" ry="38" transform="rotate(29 35 50)" fill="white"/>}
-    <text x="35" y="66" fontSize={n==="10"?31:43} fontWeight="900" textAnchor="middle" fill={wild?"white":color} stroke={wild?"#222":"none"} strokeWidth="1.3">{n}</text>
+    <ellipse cx="35" cy="50" rx="23" ry="38" transform="rotate(29 35 50)" fill="white"/>
+    <text x="35" y="66" fontSize={n==="10"?31:43} fontWeight="900" textAnchor="middle" fill={color}>{n}</text>
     <text x="9" y="19" fill="white" fontSize="12" fontWeight="bold">{n}</text>
     <text x="61" y="81" fill="white" fontSize="12" fontWeight="bold" textAnchor="end" transform="rotate(180 58 83)">{n}</text>
   </svg>;
