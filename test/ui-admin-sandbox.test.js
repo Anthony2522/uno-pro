@@ -298,7 +298,7 @@ test("duel top avatar keeps its enlarged portrait inside the arena; only local p
   const board=read("src/components/uno/GameTable.tsx");
   const css=read("src/styles.css");
   assert.match(board,/headToHead=!isSpectator&&seatIds\.length===2/);
-  assert.ok(board.includes("top:`max(${pos?.y??10}%, calc(var(--safe-seat-size) * 1.1 + 24px))`"));
+  assert.ok(board.includes("top:`max(${pos?.y??10}%, calc(var(--safe-seat-size) * 1.1 + 48px))`"));
   assert.match(css,/--safe-seat-size:var\(--seat-size\)/);
   assert.match(css,/--safe-seat-size:min\(var\(--seat-size\),29px\)/);
   assert.match(css,/uno-seat-active \.uno-seat-avatar\{scale:1\.6/);
