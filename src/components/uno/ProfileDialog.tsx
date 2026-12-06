@@ -17,7 +17,7 @@ import { GameStatsRows } from "./PlayerStats";
 const maxSourceBytes = 12 * 1024 * 1024;
 const cropSize = 256;
 
-export function ProfileDialog({ onClose }: { onClose: () => void }) {
+export function ProfileDialog({ onClose, theme="uno" }: { onClose: () => void;theme?:"uno"|"dos" }) {
   const { guest, isDev, saveProfile, signOut, authenticateGoogle } = useReadyGuest();
   const { tr, language } = useLanguage();
   const en = language === "en";
@@ -134,7 +134,7 @@ export function ProfileDialog({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <DialogContent onOpenAutoFocus={event => { event.preventDefault(); titleRef.current?.focus({ preventScroll: true }); }} className="glass-strong max-h-[90dvh] w-[calc(100%_-_1.5rem)] overflow-y-auto rounded-3xl border-glass-border sm:max-w-md">
+    <DialogContent onOpenAutoFocus={event => { event.preventDefault(); titleRef.current?.focus({ preventScroll: true }); }} className={`glass-strong max-h-[90dvh] w-[calc(100%_-_1.5rem)] overflow-y-auto rounded-3xl border-glass-border sm:max-w-md ${theme==="dos"?"dos-theme":""}`}>
       <DialogHeader>
         <DialogTitle ref={titleRef} tabIndex={-1} className="font-display outline-none">{tr("Meu perfil")}</DialogTitle>
         <DialogDescription className="sr-only">{en ? "Your profile and online game statistics" : "Seu perfil e suas estatísticas de partidas online"}</DialogDescription>

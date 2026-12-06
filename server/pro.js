@@ -171,7 +171,7 @@ function planBotCut(r,source) {
 }
 function botCutTick(r) {
   const g=r.game,w=g?.bot_cut;
-  if(!w || g.status!=="playing" || g.nine || actionLocked(g) || !ready(r).cut || w.top!==top(g))return;
+  if(!w || g.status!=="playing" || g.nine || g.detective_pending_color || actionLocked(g) || !ready(r).cut || w.top!==top(g))return;
   // Resolve a prepared self-cut ahead of ordinary reaction cuts.
   for(const [id,due] of Object.entries(w.due).sort(([a,at],[b,bt])=>(a===w.source?-1:b===w.source?1:at-bt))) {
     if(clock()<due || clock()<cutOpenAt(g,id) || id===current(g) || !g.turn_order.includes(id) || !hand(r,id).cards.some(card=>sameCardFace(card,w.top)))continue;
@@ -655,6 +655,9 @@ function play(r,id,card,color,targetId,options={}){
   if(g.nine)fail("NINE_ACTIVE");
   if(!h.cards.includes(card)||!((/^(?:[rygb](?:[0-9]|S|R|D|T|H|V|C|L|E)|W|W4|W5|WD|X|B|N|P|M|Q)$/).test(card)||isRoach(card)))fail("CARD_NOT_IN_HAND");
   const effective=reflected(g,card);
+  // Preserve explicit targets for bots and old clients; human clients may commit first.
+  if(effective==="X" && (targetId!=null ? (targetId===id||!g.turn_order.includes(targetId)) : color!=null))
+    fail("INVALID_DETECTIVE_TARGET");
   const cutVictim=cutting?current(g):null;
   if(cutting){
     const debt=g.pending_draw>0;
@@ -691,7 +694,6 @@ function play(r,id,card,color,targetId,options={}){
     else fail("INVALID_COMBO");
   }
   if(wild(card)&&color!=null&&!COLORS.includes(color))fail("COLOR_REQUIRED");
-  if(effective==="X"&&(!targetId||targetId===id||!g.turn_order.includes(targetId)))fail("INVALID_DETECTIVE_TARGET");
   h.cards.splice(h.cards.indexOf(card),1);
   if(h.cards.length===1&&!h.uno_called){h.uno_since=clock();h.bot_uno_plan=null;}
   else if(h.cards.length!==1){h.uno_called=false;h.uno_since=null;h.bot_uno_plan=null;}
@@ -724,14 +726,17 @@ function play(r,id,card,color,targetId,options={}){
   if(isRoach(card))passRoach(r,id,card);
   if(g.card_moves.length>40)g.card_moves.shift();
   // Commit the wild (including a jump-in) before asking its owner for the color.
-  if(wild(card)&&card!=="X"&&!color){g.wild_pending_color=id;g.wild_pending_since=clock();}
+  if(wild(card)&&effective!=="X"&&!color){g.wild_pending_color=id;g.wild_pending_since=clock();}
   if(effective==="X"){
-    const defended=consumeShield(r,targetId,"detective");
-    g.detective=defended?null:{viewer:id,target:targetId,until:clock()+10000};
-    if(!color){
-      g.detective_pending_color=id;
-      // Inspection gets its own ten seconds and does not eat the turn clock.
-      g.turn_started_at+=10000;
+    g.detective=null;
+    if(!color)g.detective_pending_color=id;
+    if(targetId){
+      const defended=consumeShield(r,targetId,"detective");
+      g.detective=defended?null:{viewer:id,target:targetId,until:clock()+10000};
+      if(!color)g.turn_started_at+=10000;
+    }else{
+      g.detective_target_since=clock();
+      g.detective_pending_target=id;
     }
   }
   if(effective==="B"){
@@ -866,12 +871,27 @@ function finishEmptyHand(r,id){
   if(g.nine)g.nine.eligible=g.nine.eligible.filter(p=>p!==id);
   resolveDebt(r);bump(r);return {ok:true,won:true,continued:true};
 }
+function chooseDetectiveTarget(r,id,target){
+  const g=game(r);
+  if(g.detective_pending_target!==id||g.detective_pending_color!==id||current(g)!==id)
+    fail("DETECTIVE_NOT_PENDING");
+  if(target===id||!g.turn_order.includes(target))fail("INVALID_DETECTIVE_TARGET");
+  const now=clock();
+  const defended=consumeShield(r,target,"detective");
+  g.detective=defended?null:{viewer:id,target,until:now+10000};
+  g.turn_started_at+=Math.max(0,now-(g.detective_target_since??now))+10000;
+  g.detective_pending_target=null;g.detective_target_since=null;
+  g.seq++;bump(r);
+  return {ok:true};
+}
 function resolveDetective(r,id,color){
   const g=game(r);
   if(g.detective_pending_color!==id||current(g)!==id)fail("DETECTIVE_NOT_PENDING");
+  if(g.detective_pending_target)fail("DETECTIVE_TARGET_PENDING");
   if(!COLORS.includes(color))fail("COLOR_REQUIRED");
   g.current_color=color;
   g.detective_pending_color=null;
+  g.detective_pending_target=null;g.detective_target_since=null;
   g.detective=null;
   g.last_action={type:"detective_color",by:id,name:name(id),color};
   g.seq++;bump(r);
@@ -1131,6 +1151,7 @@ export function proSweep(){LIMITS.autoPassMs=20_000;const time=clock();
         if(g.vortex_queue?.next_at)g.vortex_queue.next_at+=delta;
         if(g.wild_pending_since)g.wild_pending_since+=delta;
         if(g.detective?.until)g.detective.until+=delta;
+         if(g.detective_target_since!=null)g.detective_target_since+=delta;
         if(g.visual_until)g.visual_until+=delta;
         g.offline_since=null;g.solo_paused_at=null;g.solo_recovery_until=null;g.solo_force_pause=false;bump(r,true);
       }
@@ -1146,8 +1167,22 @@ export function proSweep(){LIMITS.autoPassMs=20_000;const time=clock();
       }
       continue;
     }
-    if(g.detective_pending_color && time>=g.turn_started_at+20000 &&
-      g.detective_pending_color===current(g))resolveDetective(r,current(g),g.current_color);
+    if(g.detective_pending_target){
+      botUnoAndCatchTick(r);
+      if(time-(g.detective_target_since??time)>=20000){
+        const id=g.detective_pending_target;
+        const target=g.turn_order.filter(p=>p!==id).sort((a,b)=>hand(r,a).cards.length-hand(r,b).cards.length)[0];
+        if(target)chooseDetectiveTarget(r,id,target);
+        else {g.detective_pending_target=null;g.detective_target_since=null;}
+      }
+      continue;
+    }
+    if(g.detective_pending_color){
+      botUnoAndCatchTick(r);
+      if(time>=g.turn_started_at+20000 && g.detective_pending_color===current(g))
+        resolveDetective(r,current(g),g.current_color);
+      continue;
+    }
     if(g.nine){
       for(const [id,due] of Object.entries(g.nine.botTimes||{})){
         if(!g.nine.pressed.includes(id) && time>=due && time<g.nine.deadline){
@@ -1203,9 +1238,9 @@ export function proSweep(){LIMITS.autoPassMs=20_000;const time=clock();
   }
   if(time-lastBasicSweep>=3000){lastBasicSweep=time;basicSweep();}
 }
-export const RPC_NAMES=[...new Set([...basicNames,"auth_config","google_challenge","google_login","logout","end_turn","accept_draw","press_nine","add_bot","remove_bot","dev_status","dev_delete_public_room","admin_list_rooms","admin_delete_room","update_room_settings","update_winners","negate_effect","accept_skip","resolve_detective","resolve_wild_color","export_solo_snapshot"])];
+export const RPC_NAMES=[...new Set([...basicNames,"auth_config","google_challenge","google_login","logout","end_turn","accept_draw","press_nine","add_bot","remove_bot","dev_status","dev_delete_public_room","admin_list_rooms","admin_delete_room","update_room_settings","update_winners","negate_effect","accept_skip","resolve_detective","choose_detective_target","resolve_wild_color","export_solo_snapshot"])];
 export function proRpc(fn,args={}){
-  if(["play_card","end_turn","pass_turn","draw_card","accept_draw","call_uno","catch_uno","press_nine","negate_effect","resolve_detective","resolve_wild_color","accept_skip"].includes(fn)){
+  if(["play_card","end_turn","pass_turn","draw_card","accept_draw","call_uno","catch_uno","press_nine","negate_effect","resolve_detective","choose_detective_target","resolve_wild_color","accept_skip"].includes(fn)){
     const {r}=guard(args);
     if(clock()<(r.game?.deal_ends_at||0))fail("DEALING_CARDS",409);
   }
@@ -1286,7 +1321,7 @@ export function proRpc(fn,args={}){
       g.turn_cards=[];g.turn_mode=null;g.skip_carry=null;
       if(g.vortex_queue?.actor===me.id)g.vortex_queue=null;
       if(g.wild_pending_color===me.id)g.wild_pending_color=null;
-      if(g.detective_pending_color===me.id)g.detective_pending_color=null;
+      if(g.detective_pending_color===me.id){g.detective_pending_color=null;g.detective_pending_target=null;g.detective_target_since=null;g.detective=null;}
     }
     if(g?.skip_reaction?.target===me.id)g.skip_reaction=null;
     if(g?.nine){
@@ -1349,7 +1384,7 @@ export function proRpc(fn,args={}){
     }
     const result=originalRpc(fn,args),g=r.game;
     r.winners_target=Math.min(r.winners_target??2,g.turn_order.length-1);
-    Object.assign(g,{turn_cards:[],turn_mode:null,turn_step:0,pending_draw:0,pending_draw_deadline:null,pending_uncounterable:false,pending_source:null,nine:null,effects:[],event_seq:0,last_draw_by_id:{},draw_nonce:0,bot_cut:null,bot_move:null,visual_until:0,offline_since:null,card_moves:[],card_move_seq:0,draw_moves:[],draw_move_seq:0,public_history:{},turn_start_color:g.current_color,winners_target:r.winners_target,round_ends_at:null,timeout_counts:{},private_notices:{},private_notice_seq:0,powerless_target:null,powerless_remaining:[],last_wild:null,mirror_played_as:null,roach_chains:{},lock_target:null,lock_color:null,lock_remaining:[],shields:{},swords:{},turn_sword_bonus:0,pending_sword_bonus:0,pending_sword_source:null,solo_paused_at:null,solo_recovery_until:null,solo_force_pause:false,beer_remaining:[],beer_resolving:false,beer_due:null,vortex_queue:null,wild_pending_color:null,wild_pending_since:null,detective_pending_color:null,machine_gun_hits:[],machine_gun_new_by_id:{},machine_gun_seq:0,skip_reaction:null,skip_carry:0});
+    Object.assign(g,{turn_cards:[],turn_mode:null,turn_step:0,pending_draw:0,pending_draw_deadline:null,pending_uncounterable:false,pending_source:null,nine:null,effects:[],event_seq:0,last_draw_by_id:{},draw_nonce:0,bot_cut:null,bot_move:null,visual_until:0,offline_since:null,card_moves:[],card_move_seq:0,draw_moves:[],draw_move_seq:0,public_history:{},turn_start_color:g.current_color,winners_target:r.winners_target,round_ends_at:null,timeout_counts:{},private_notices:{},private_notice_seq:0,powerless_target:null,powerless_remaining:[],last_wild:null,mirror_played_as:null,roach_chains:{},lock_target:null,lock_color:null,lock_remaining:[],shields:{},swords:{},turn_sword_bonus:0,pending_sword_bonus:0,pending_sword_source:null,solo_paused_at:null,solo_recovery_until:null,solo_force_pause:false,beer_remaining:[],beer_resolving:false,beer_due:null,vortex_queue:null,wild_pending_color:null,wild_pending_since:null,detective_pending_color:null,detective_pending_target:null,detective_target_since:null,machine_gun_hits:[],machine_gun_new_by_id:{},machine_gun_seq:0,skip_reaction:null,skip_carry:0});
     // New game clients opt into a synchronized eight-second opening. Legacy engine
     // callers retain immediate starts for backwards compatibility.
     if(args.p_deal_animation===true){
@@ -1390,6 +1425,8 @@ export function proRpc(fn,args={}){
       result.game.machine_gun_new=g.machine_gun_new_by_id?.[result.me]
         ?{...g.machine_gun_new_by_id[result.me],at:stamp(g.machine_gun_new_by_id[result.me].at)}:null;
       result.game.detective_pending_color=g.detective_pending_color===result.me;
+       result.game.detective_pending_target=g.detective_pending_target===result.me;
+       result.game.detective_pending_player=g.detective_pending_color||null;
       result.game.skip_reaction=g.skip_reaction
         ?(g.skip_reaction.target===result.me
           ?{target:g.skip_reaction.target,expires_at:stamp(g.skip_reaction.deadline)}
@@ -1432,6 +1469,10 @@ export function proRpc(fn,args={}){
   if(fn==="negate_effect"){
     const {me,r}=guard(args);
     return negateEffect(r,me.id,args.p_color);
+  }
+  if(fn==="choose_detective_target"){
+    const {me,r}=guard(args);
+    return chooseDetectiveTarget(r,me.id,args.p_target_id);
   }
   if(fn==="resolve_detective"){
     const {me,r}=guard(args);

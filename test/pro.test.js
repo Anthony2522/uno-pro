@@ -2832,3 +2832,56 @@ test("only the first card of a cut combo triggers the sword animation",()=>{
   assert.deepEqual(moves.slice(-3).map(m=>[m.card,m.cut]),[["b3",true],["b4",false],["b5",false]]);
   assert.equal(g.effects.filter(e=>e.type==="cut").length,1);
 });
+
+test("Detetive é descartado antes de selecionar alvo e bloqueia cortes até resolver cor",()=>{
+  const s=setup(),{g,a,b,bot,room}=s;s.setTurn(a.guest_id);
+  g.discard_pile=["g3"];g.current_color="g";
+  room.hands.get(a.guest_id).cards=["X","r4","y7"];
+  room.hands.get(b.guest_id).cards=["X","g1"];
+  room.hands.get(bot).cards=["r1","r2","b3"];
+  call("play_card",{p_token:a.token,p_code:s.code,p_card:"X"});
+  assert.equal(g.discard_pile.at(-1),"X");
+  assert.deepEqual(room.hands.get(a.guest_id).cards,["r4","y7"]);
+  assert.equal(g.detective_pending_target,a.guest_id);
+  const state=token=>call("get_room_state",{p_token:token,p_code:s.code}).game;
+  assert.equal(state(a.token).detective_pending_target,true);
+  assert.equal(state(b.token).detective_pending_target,false);
+  assert.equal(state(b.token).detective_pending_player,a.guest_id);
+  assert.equal(state(b.token).detective,null);
+  assert.throws(()=>call("play_card",{p_token:b.token,p_code:s.code,p_card:"X"}),/DETECTIVE_COLOR_PENDING/);
+  assert.throws(()=>call("choose_detective_target",{p_token:b.token,p_code:s.code,p_target_id:a.guest_id}),/DETECTIVE_NOT_PENDING/);
+  assert.throws(()=>call("resolve_detective",{p_token:a.token,p_code:s.code,p_color:"r"}),/DETECTIVE_TARGET_PENDING/);
+  assert.throws(()=>call("choose_detective_target",{p_token:a.token,p_code:s.code,p_target_id:a.guest_id}),/INVALID_DETECTIVE_TARGET/);
+  call("choose_detective_target",{p_token:a.token,p_code:s.code,p_target_id:b.guest_id});
+  assert.equal(g.detective_pending_target,null);
+  assert.deepEqual(state(a.token).detective.cards,["X","g1"]);
+  assert.equal(state(b.token).detective,null);
+  assert.throws(()=>call("play_card",{p_token:b.token,p_code:s.code,p_card:"X"}),/DETECTIVE_COLOR_PENDING/);
+  call("resolve_detective",{p_token:a.token,p_code:s.code,p_color:"r"});
+  assert.equal(g.current_color,"r");assert.equal(state(b.token).detective_pending_player,null);
+});
+test("Espelho que copia Detetive usa a mesma escolha em duas etapas",()=>{
+  const s=setup(),{g,a,b,room}=s;s.setTurn(a.guest_id);g.last_wild="X";g.discard_pile=["r2"];g.current_color="r";
+  room.hands.get(a.guest_id).cards=["Q","r3"];room.hands.get(b.guest_id).cards=["g4","y1"];
+  call("play_card",{p_token:a.token,p_code:s.code,p_card:"Q"});
+  assert.equal(g.wild_pending_color,null);assert.equal(g.detective_pending_target,a.guest_id);
+  call("choose_detective_target",{p_token:a.token,p_code:s.code,p_target_id:b.guest_id});
+  call("resolve_detective",{p_token:a.token,p_code:s.code,p_color:"g"});
+  assert.equal(g.detective_pending_color,null);assert.equal(g.current_color,"g");
+});
+
+test("Detetive sem escolha manual não paralisa a partida: seleção expira e permite cor",()=>{
+  const s=setup(),{g,a,b,bot,room}=s;s.setTurn(a.guest_id);
+  g.discard_pile=["g3"];g.current_color="g";
+  room.hands.get(a.guest_id).cards=["X","r4","y7"];
+  room.hands.get(b.guest_id).cards=["X","g1"];
+  room.hands.get(bot).cards=["r1","r2","b3"];
+  call("play_card",{p_token:a.token,p_code:s.code,p_card:"X"});
+  g.detective_target_since=Date.now()-21000;
+  proSweep();
+  assert.equal(g.detective_pending_target,null);
+  assert.equal(g.detective.target,b.guest_id);
+  assert.equal(g.detective_pending_color,a.guest_id);
+  call("resolve_detective",{p_token:a.token,p_code:s.code,p_color:"y"});
+  assert.equal(g.current_color,"y");assert.equal(g.detective_pending_color,null);
+});

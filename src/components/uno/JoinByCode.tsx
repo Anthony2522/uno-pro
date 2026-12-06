@@ -5,19 +5,20 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { parseRoomCode } from "@/lib/uno/cards";
 
-export const JoinByCode = forwardRef<HTMLInputElement>(function JoinByCode(_props, ref) {
+export const JoinByCode = forwardRef<HTMLInputElement,{dos?:boolean;onJoin?:(code:string)=>void;disabled?:boolean}>(function JoinByCode({dos=false,onJoin,disabled}, ref) {
   const [value, setValue] = useState("");
   const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate();
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    const code = parseRoomCode(value);
+    let code:string|null=null;
+    if(dos){const text=value.trim();try{const url=new URL(text);if(url.pathname==="/dos")code=url.searchParams.get("room");}catch{code=text;}code=code&&/^D[A-F0-9]{6}$/i.test(code)?code.toUpperCase():null;}else code=parseRoomCode(value);
     if (!code) {
-      setError("Digite um código de sala válido (ex.: K7MX2P) ou cole o link do convite.");
+      setError(dos?"Digite um código de sala válido (ex.: DABC123) ou cole o link do convite.":"Digite um código de sala válido (ex.: K7MX2P) ou cole o link do convite.");
       return;
     }
-    navigate({ to: "/sala/$code", params: { code } });
+    if(onJoin)onJoin(code);else navigate({ to: "/sala/$code", params: { code } });
   }
 
   return (
@@ -44,7 +45,7 @@ export const JoinByCode = forwardRef<HTMLInputElement>(function JoinByCode(_prop
           aria-invalid={!!error}
           className="h-12 rounded-xl border-glass-border bg-navy/60 font-display text-base tracking-widest placeholder:font-sans placeholder:tracking-normal"
         />
-        <Button type="submit" variant="hero" className="h-12 rounded-xl px-6">Entrar</Button>
+        <Button type="submit" disabled={disabled} variant="hero" className="h-12 rounded-xl px-6">Entrar</Button>
       </form>
       {error && <p role="alert" className="mt-2 text-sm text-destructive">{error}</p>}
     </section>
