@@ -22,7 +22,12 @@ const secondary="flex items-center justify-center gap-2 rounded-xl border border
 const panel="rounded-3xl border border-white/10 bg-white/[0.045] p-4 sm:p-6";
 const input="w-full rounded-xl border border-white/15 bg-black/25 px-3 py-3 text-white outline-none focus:border-orange-400";
 const nameOf=(players:Player[],id:string|null)=>players.find(p=>p.id===id)?.name??"—";
-export const Route=createFileRoute("/dos")({validateSearch:(search:Record<string,unknown>):{room?:string}=>typeof search["room"]==="string"&&/^D[A-F0-9]{6}$/i.test(search["room"])?{room:search["room"].toUpperCase()}:{},component:DosPage,head:()=>({meta:[{title:"Jogue Dos pro"},{name:"description",content:"Uma variante divertida do UNO"},{property:"og:title",content:"Jogue Dos pro"},{property:"og:description",content:"Uma variante divertida do UNO"}]})});
+export const Route=createFileRoute("/dos")({validateSearch:(search:Record<string,unknown>):{room?:string}=>typeof search["room"]==="string"&&/^D[A-F0-9]{6}$/i.test(search["room"])?{room:search["room"].toUpperCase()}:{},component:DosPage,head:({match})=>{
+  const invite=!!match.search.room;
+  const title=invite?"Você foi convidado para jogar DOS Pro!":"Jogue Dos pro";
+  const description=invite?"Entre na sala e mostre sua estratégia nas cartas.":"Uma variante divertida do UNO";
+  return {meta:[{title},{name:"description",content:description},{property:"og:title",content:title},{property:"og:description",content:description}]};
+}});
 
 function DosCard({card,onClick,selected=false,disabled=false,small=false}:{card:Card;onClick?:()=>void;selected?:boolean;disabled?:boolean;small?:boolean}){
   const special=card.face==="W2"||card.face.endsWith("#"),n=card.face.slice(1),color=colors[card.face[0]!]??"#222";

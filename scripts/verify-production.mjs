@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import sharp from "sharp";
 import {createHash} from "node:crypto";
 import {readFileSync} from "node:fs";
-import {SOCIAL_PREVIEWS} from "../server/socialPreview.js";
+import {SOCIAL_PREVIEWS,INVITE_PREVIEWS} from "../server/socialPreview.js";
 
 const origin=process.env.UNO_PUBLIC_ORIGIN || "https://uno-pro-xp6e.onrender.com";
 const expected=process.env.EXPECTED_COMMIT;
@@ -19,8 +19,8 @@ async function check(){
   const health=await (await request("/api/health")).json();
   assert.equal(health.ok,true);
   assert.equal(health.version,expected,"Render has not published the expected commit");
-  for(const [route,key] of [["/","universe"],["/uno","uno"],["/dos","dos"],["/sala/ABC123","uno"],["/dos?room=DABC123","dos"]]){
-    const p=SOCIAL_PREVIEWS[key],html=await (await request(route)).text();
+  for(const [route,key] of [["/","universe"],["/uno","uno"],["/dos","dos"],["/sala/ABC123","unoInvite"],["/dos?room=DABC123","dosInvite"]]){
+    const p=INVITE_PREVIEWS[key]??SOCIAL_PREVIEWS[key],html=await (await request(route)).text();
     assert.equal(meta(html,"og:title"),p.title,route);
     assert.equal(meta(html,"og:description"),p.description,route);
     assert.equal(meta(html,"og:image"),origin+"/"+p.image,route);

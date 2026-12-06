@@ -4,13 +4,13 @@ import {readFileSync,existsSync} from "node:fs";
 import sharp from "sharp";
 import http from "node:http";
 import {createServer} from "../server.js";
-import {renderSocialPreview,SOCIAL_PREVIEWS} from "../server/socialPreview.js";
+import {renderSocialPreview,SOCIAL_PREVIEWS,INVITE_PREVIEWS} from "../server/socialPreview.js";
 const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
 const publicOrigin="https://uno-pro-xp6e.onrender.com";
-const cases=[["/","universe"],["/uno","uno"],["/sala/ABC123","uno"],["/dos","dos"],["/dos?room=DABC123","dos"]];
+const cases=[["/","universe"],["/uno","uno"],["/sala/ABC123","unoInvite"],["/dos","dos"],["/dos?room=DABC123","dosInvite"]];
 const meta=(page,key)=>page.match(new RegExp('<meta (?:property|name)="'+key+'" content="([^"]*)"'))?.[1];
 function verify(page,route,key,origin){
-  const p=SOCIAL_PREVIEWS[key];
+  const p=INVITE_PREVIEWS[key]??SOCIAL_PREVIEWS[key];
   assert.equal(meta(page,"og:title"),p.title);
   assert.equal(meta(page,"og:description"),p.description);
   assert.equal(meta(page,"og:image"),origin+"/"+p.image);
@@ -31,7 +31,7 @@ test("static HTML defaults to UNO Universe",()=>verify(html,"/","universe",publi
 test("each game and invite has independent crawler metadata",()=>{
   for(const [route,key] of cases) verify(renderSocialPreview(html,new URL(route,publicOrigin),publicOrigin),route,key,publicOrigin);
   const page=renderSocialPreview(html,new URL("/dos?room=DABC123&private=secret",publicOrigin),publicOrigin);
-  assert.equal(meta(page,"og:url"),publicOrigin+"/dos?room=DABC123");
+  verify(page,"/dos?room=DABC123","dosInvite",publicOrigin);
   assert.ok(!page.includes("private=secret"));
 });
 test("all three share images are real 1200 by 630 JPEGs",async()=>{
@@ -90,4 +90,19 @@ test("approved share copy is exact",()=>{
     ["Jogue UNO pro: o UNO melhorado","Joguem online ou contra bots"],
     ["Jogue Dos pro","Uma variante divertida do UNO"]
   ]);
+});
+
+test("invitation copy is exact and independent of lobby text",()=>{
+  assert.deepEqual(Object.values(INVITE_PREVIEWS).map(({title,description})=>[title,description]),[
+    ["Você foi convidado para jogar UNO Pro!","Entre na sala, desafie seus amigos e prepare-se para o caos."],
+    ["Você foi convidado para jogar DOS Pro!","Entre na sala e mostre sua estratégia nas cartas."]
+  ]);
+  assert.equal(INVITE_PREVIEWS.unoInvite.image,SOCIAL_PREVIEWS.uno.image);
+  assert.equal(INVITE_PREVIEWS.dosInvite.image,SOCIAL_PREVIEWS.dos.image);
+  const invalidDos=renderSocialPreview(html,new URL("/dos?room=invalid",publicOrigin),publicOrigin);
+  verify(invalidDos,"/dos","dos",publicOrigin);
+  const lower=renderSocialPreview(html,new URL("/dos?room=dabc123",publicOrigin),publicOrigin);
+  verify(lower,"/dos?room=dabc123","dosInvite",publicOrigin);
+  const invalidUno=renderSocialPreview(html,new URL("/sala/",publicOrigin),publicOrigin);
+  verify(invalidUno,"/sala/","uno",publicOrigin);
 });
