@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { ColorPicker } from "./ColorPicker";
 import {HandCardsGuide} from "./HowToPlayDialog";
 import { PlayerAvatar } from "./PlayerAvatar";
+import { PlayerStatsButton } from "./PlayerStats";
 import { CardBack, UnoCard } from "./UnoCard";
 import {SandboxCardPicker} from "./SandboxCardPicker";
 
@@ -429,6 +430,7 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
                 {(game.swords?.[p.id]||0)>0&&<Sword className="size-3 text-amber-300" aria-label="Espada ativa"/>}
                 {!p.online&&<WifiOff className="size-3 text-white/50"/>}
               </div>
+              {!state.room.local_only && !p.bot && p.online_stats && <PlayerStatsButton name={p.nickname} stats={p.online_stats} compact/>}
             </div>
           );
         })}

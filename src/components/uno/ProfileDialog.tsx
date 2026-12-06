@@ -11,13 +11,27 @@ import { AVATAR_COUNT } from "../../../server/avatars.js";
 import { GoogleSignInButton } from "./GoogleSignInButton";
 import { cleanNickname } from "./NicknameForm";
 import { galleryAvatar, PlayerAvatar } from "./PlayerAvatar";
+import { api, type OnlineStats } from "@/lib/uno/api";
+import { GameStatsRows } from "./PlayerStats";
 
 const maxSourceBytes = 12 * 1024 * 1024;
 const cropSize = 256;
 
 export function ProfileDialog({ onClose }: { onClose: () => void }) {
   const { guest, isDev, activateDev, saveProfile, signOut, authenticateGoogle } = useReadyGuest();
-  const { tr } = useLanguage();
+  const { tr, language } = useLanguage();
+  const en = language === "en";
+  const [stats, setStats] = useState<OnlineStats | null>(null);
+  const [statsLoading, setStatsLoading] = useState(true);
+  useEffect(() => {
+    let active = true;
+    setStats(null);
+    setStatsLoading(!guest.localOnly);
+    if (!guest.localOnly) void api.whoami(guest.token).then(p => {
+      if (active) setStats(p.online_stats ?? {});
+    }).catch(() => {}).finally(() => { if (active) setStatsLoading(false); });
+    return () => { active = false; };
+  }, [guest.token, guest.localOnly]);
   const [nickname, setNickname] = useState(guest.nickname);
   const [selected, setSelected] = useState<number>();
   const [image, setImage] = useState<HTMLImageElement>();
@@ -108,6 +122,10 @@ export function ProfileDialog({ onClose }: { onClose: () => void }) {
         <DialogTitle className="font-display">Meu perfil</DialogTitle>
         <DialogDescription>Seu apelido e sua foto aparecem para os outros jogadores.</DialogDescription>
       </DialogHeader>
+      <section className="grid gap-2">
+        <h3 className="text-sm font-semibold">{en ? "Online statistics" : "Estatísticas online"}</h3>
+        {stats ? <GameStatsRows stats={stats}/> : <p className="text-xs text-muted-foreground">{statsLoading ? (en ? "Loading…" : "Carregando…") : (en ? "Connect to view your online statistics." : "Conecte-se para consultar suas estatísticas online.")}</p>}
+      </section>
       <form onSubmit={submit} className="grid gap-3">
         <div className="flex items-end gap-3">
           <PlayerAvatar id={guest.guest_id} name={guest.nickname} size="lg"

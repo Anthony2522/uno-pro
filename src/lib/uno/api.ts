@@ -5,12 +5,14 @@ import {getLocalMatch,getLocalSandbox,getSoloServerBackup,hasLocalRoom,localRpc,
   getRecoverableSoloRoom,rescueSoloMatch,saveSoloServerBackup,type SoloBackup} from "./offlineRuntime";
 
 export type RuleSettings = { repeat: boolean; sequence: boolean; nine: boolean; cut: boolean; stack: boolean };
-export type Profile = { guest_id: string; nickname: string; avatar_index?: number; avatar_url?: string | null; google_linked?: boolean };
+export type OnlineStats = Record<string, { played: number; winRate: number }>;
+export type Profile = { online_stats?: OnlineStats; guest_id: string; nickname: string; avatar_index?: number; avatar_url?: string | null; google_linked?: boolean };
 export type Guest = Profile & { token: string };
 export type ProfileChanges = { nickname: string; avatarIndex?: number | undefined; photo?: string | undefined };
 
 export type Member = {
   id: string;
+  online_stats?: OnlineStats;
   avatar_index?: number;
   avatar_url?: string | null;
   nickname: string;

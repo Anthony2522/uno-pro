@@ -5,8 +5,9 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { RpcError } from "./server/game.js";
-import { DOS_RPC, dosRpc, sweepDos } from "./server/dosRooms.js";
+import { RpcError, store } from "./server/game.js";
+import { publicStats, startTracking, recordFinished } from "./server/onlineStats.js";
+import { DOS_RPC, dosRpc, sweepDos, dosRooms } from "./server/dosRooms.js";
 import { proRpc as rpc, RPC_NAMES, onBumpPro as onBump, proSweep as sweep } from "./server/pro.js";
 import { TokenBucket } from "./server/rateLimit.js";
 import { scheduleSave, restoreState, flushState, persistenceEnabled } from "./server/persistence.js";
@@ -107,6 +108,33 @@ function handleEvents(req, res, url) {
   req.on("close", cleanup);
 }
 
+// Capture room references before an operation: a leave or timeout may delete a
+// room as it finishes. No browser/local engine calls this server-only wrapper.
+function recordResults(rooms) {
+  let changed = false;
+  for (const room of rooms) if (recordFinished(room, store.guestsById)) changed = true;
+  if (changed) scheduleSave();
+}
+function trackedRpc(fn, args, profile) {
+  const dos = DOS_RPC.includes(fn);
+  const rooms = dos ? dosRooms : store.roomsByCode;
+  const before = [...rooms.values()].filter(r => r.online_stats_match && !r.online_stats_match.recorded);
+  const data = dos ? dosRpc(fn, args, profile) : rpc(fn, args);
+  if (fn === "start_game" || fn === "dos_start") {
+    const room = rooms.get(String(dos ? args.code : args.p_code).trim().toUpperCase());
+    if (startTracking(room, dos ? "dos" : "uno", store.guestsById)) scheduleSave();
+  }
+  recordResults(before);
+  if (fn === "whoami") data.online_stats = publicStats(store.guestsById.get(data.guest_id));
+  if (fn === "get_room_state") {
+    for (const m of data.members) if (!m.bot) m.online_stats = publicStats(store.guestsById.get(m.id));
+  }
+  if (dos && data?.players) {
+    for (const p of data.players) if (!p.bot) p.online_stats = publicStats(store.guestsById.get(p.id));
+  }
+  return data;
+}
+
 // ---------- RPC ----------
 function json(res, status, body) {
   const s = JSON.stringify(body);
@@ -171,7 +199,7 @@ async function handleRpc(req, res, url) {
     return json(res, 429, { error: { code: "RATE_LIMITED", message: "Muitas salas criadas. Aguarde um minuto." } });
   }
   try {
-    const data = DOS_RPC.includes(fn) ? dosRpc(fn,args,await rpc("whoami",{p_token:args.p_token})) : await (fn === "update_profile" ? saveProfile(args) : rpc(fn, args));
+    const data = DOS_RPC.includes(fn) ? trackedRpc(fn,args,await rpc("whoami",{p_token:args.p_token})) : await (fn === "update_profile" ? saveProfile(args) : trackedRpc(fn, args));
     if (DOS_RPC.includes(fn) && !["dos_state","dos_list"].includes(fn)) scheduleSave();
     if (fn === "auth_config") data.profile_photos_configured = photosEnabled();
     if (["register_guest", "dev_auth", "google_login", "logout"].includes(fn)) scheduleSave();
@@ -294,7 +322,12 @@ if (isMain) {
   const server = createServer();
   server.keepAliveTimeout = 65_000;
   server.headersTimeout = 66_000;
-  const sweeper = setInterval(() => { sweep(); if(sweepDos())scheduleSave(); }, 250);
+  const sweeper = setInterval(() => {
+    const before = [...store.rooms.values(), ...dosRooms.values()].filter(r => r.online_stats_match && !r.online_stats_match.recorded);
+    sweep();
+    if(sweepDos())scheduleSave();
+    recordResults(before);
+  }, 250);
   const limiterGc = setInterval(() => {
     ipLimiter.gc();
     registerLimiter.gc();
