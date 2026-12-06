@@ -848,3 +848,16 @@
 @keyframes uno-star-drift{to{transform:translateX(80px)}}
 @keyframes uno-vortex-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.uno-star-heading,.uno-star-field g,.uno-vortex-spiral{animation:none;}}
+
+/* DOS uses the identical UNO lobby components and sizing; only the palette differs. */
+.dos-theme{
+  --brand:#c52d16;--brand-soft:#f05a22;--navy:#190b0b;--navy-2:#321211;
+  --cyan:#ffad64;--cyan-soft:#ffc78e;--background:#190b0b;--foreground:#fff7f2;
+  --glass:rgba(100,44,34,.45);--glass-strong:rgba(59,24,19,.96);--glass-border:rgba(255,192,152,.2);
+  --muted:#47261e;--muted-foreground:#d9b5a5;--secondary:#48241d;--accent:#6b3222;--border:rgba(255,192,152,.2);--input:rgba(255,192,152,.25);--ring:var(--cyan);
+  --primary:var(--brand);--popover:#331511;--popover-foreground:#fff7f2;
+  --gradient-felt:radial-gradient(ellipse at center,#732818d9 0%,#351310aa 55%,transparent 85%);
+  --shadow-glow:0 0 0 1px #f15c3844,0 10px 40px -8px #cc421e88;
+  --shadow-glow-cyan:0 0 0 2px #ffad6477,0 0 24px #ee773355;
+  --sandbox-accent:#f28b4b66;--sandbox-bg:#e86b221a;--sandbox-text:#ffcfaa;
+}

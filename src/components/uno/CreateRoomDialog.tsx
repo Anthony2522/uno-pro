@@ -14,10 +14,12 @@ import {DEFAULT_CARD_SETTINGS,type CardSettings} from "@/lib/uno/cardSettings";
 import {startLocalSolo} from "@/lib/uno/offlineRuntime";
 import {useLanguage} from "@/lib/uno/i18n";
 
-export function CreateRoomDialog({ open, onOpenChange, offline=false }: { open: boolean; onOpenChange: (o: boolean) => void; offline?:boolean }) {
+export type DosCreateSettings={name:string;max:number;isPublic:boolean;easyBots:number;hardBots:number;offline:boolean};
+export function CreateRoomDialog({ open, onOpenChange, offline=false, dosCreate }: { open: boolean; onOpenChange: (o: boolean) => void; offline?:boolean;dosCreate?:(settings:DosCreateSettings)=>Promise<void> }) {
   const { guest, resetSession } = useReadyGuest();
   const {language}=useLanguage();
   const navigate = useNavigate();
+  const capacity=dosCreate?4:20;
   const [name, setName] = useState("");
   const [isPublic, setIsPublic] = useState(true);
   const [max, setMax] = useState(6);
@@ -37,14 +39,15 @@ export function CreateRoomDialog({ open, onOpenChange, offline=false }: { open: 
       setError(null);
       setAdvanced(false);
       setStartingCards(8);
-      setMax(6);
+      setMax(dosCreate?4:6);
       setEasyBots(offline?0:1);
       setHardBots(offline?2:1);
+      if(dosCreate&&offline)setHardBots(3);
       setWinners(2);
       setCards({...DEFAULT_CARD_SETTINGS});
       setRules({repeat:true,sequence:true,nine:true,cut:true,stack:true});
     }
-  }, [open, guest.nickname, offline]);
+  }, [open, guest.nickname, offline, capacity]);
 
   const clean = name.replace(/\s+/g, " ").trim();
   const totalBots=easyBots+hardBots;
@@ -57,13 +60,14 @@ export function CreateRoomDialog({ open, onOpenChange, offline=false }: { open: 
       setError("O nome da sala precisa ter de 2 a 32 caracteres.");
       return;
     }
-    if(offline && (totalBots<1||totalBots>19)){
-      setError("Selecione de 1 a 19 bots no total.");
+    if(offline && (totalBots<1||totalBots>capacity-1)){
+      setError(`Selecione de 1 a ${capacity-1} bots no total.`);
       return;
     }
     setBusy(true);
     setError(null);
     try {
+      if(dosCreate){await dosCreate({name:clean,max:totalPlayers,isPublic,easyBots,hardBots,offline});onOpenChange(false);return;}
       const code=offline ? startLocalSolo(guest.nickname,{name:clean,maxPlayers:totalPlayers,easyBots,hardBots,startingCards,winners,rules,cards}) :
         (await api.createRoom(guest.token, clean, isPublic, max, rules, startingCards, winners, cards)).code;
       onOpenChange(false);
@@ -78,10 +82,10 @@ export function CreateRoomDialog({ open, onOpenChange, offline=false }: { open: 
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent onOpenAutoFocus={(event)=>event.preventDefault()} className="glass-strong max-h-[90dvh] overflow-y-auto overscroll-contain touch-pan-y rounded-3xl border-glass-border sm:max-w-md">
+      <DialogContent onOpenAutoFocus={(event)=>event.preventDefault()} className={`glass-strong max-h-[90dvh] overflow-y-auto overscroll-contain touch-pan-y rounded-3xl border-glass-border sm:max-w-md ${dosCreate?"dos-theme":""}`}>
         <DialogHeader>
           <DialogTitle className="font-display text-2xl">{offline?"Criar sala offline":"Criar sala"}</DialogTitle>
-          <DialogDescription>{offline?"Escolha separadamente bots fáceis e difíceis, além das regras, cartas e vencedores. Sem Wi-Fi durante a partida.":"Você será o anfitrião e poderá iniciar a partida."}</DialogDescription>
+          <DialogDescription>{offline?(dosCreate?"Escolha separadamente bots fáceis e difíceis. Sem Wi-Fi durante a partida.":"Escolha separadamente bots fáceis e difíceis, além das regras, cartas e vencedores. Sem Wi-Fi durante a partida."):"Você será o anfitrião e poderá iniciar a partida."}</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-5" noValidate>
           <div className="space-y-2">
@@ -143,7 +147,7 @@ export function CreateRoomDialog({ open, onOpenChange, offline=false }: { open: 
                     aria-label="Quantidade de bots fáceis"
                     className="h-12 w-full rounded-xl border border-glass-border bg-navy px-3 text-base text-foreground"
                   >
-                    {Array.from({length:20-hardBots},(_,i)=>i).map(n=>
+                    {Array.from({length:capacity-hardBots},(_,i)=>i).map(n=>
                       <option key={n} value={n}>{n} {n===1?"bot fácil":"bots fáceis"}</option>)}
                   </select>
                 </label>
@@ -159,13 +163,13 @@ export function CreateRoomDialog({ open, onOpenChange, offline=false }: { open: 
                     aria-label="Quantidade de bots difíceis"
                     className="h-12 w-full rounded-xl border border-glass-border bg-navy px-3 text-base text-foreground"
                   >
-                    {Array.from({length:20-easyBots},(_,i)=>i).map(n=>
+                    {Array.from({length:capacity-easyBots},(_,i)=>i).map(n=>
                       <option key={n} value={n}>{n} {n===1?"bot difícil":"bots difíceis"}</option>)}
                   </select>
                 </label>
               </div>
               <p className="text-xs text-muted-foreground">
-                Você + {easyBots} {easyBots===1?"bot fácil":"bots fáceis"} + {hardBots} {hardBots===1?"bot difícil":"bots difíceis"} = {totalPlayers} {totalPlayers===1?"jogador":"jogadores"}. Limite: 19 bots.
+                Você + {easyBots} {easyBots===1?"bot fácil":"bots fáceis"} + {hardBots} {hardBots===1?"bot difícil":"bots difíceis"} = {totalPlayers} {totalPlayers===1?"jogador":"jogadores"}. Limite: {capacity-1} bots.
               </p>
               {totalBots===0&&<p role="alert" className="text-xs text-destructive">Selecione pelo menos um bot para começar.</p>}
             </fieldset>
@@ -182,17 +186,17 @@ export function CreateRoomDialog({ open, onOpenChange, offline=false }: { open: 
                 aria-label="Máximo de jogadores"
                 className="h-12 w-full rounded-xl border border-glass-border bg-navy px-3 text-base text-foreground"
               >
-                {Array.from({length:19},(_,i)=>i+2).map(n=>
+                {Array.from({length:capacity-1},(_,i)=>i+2).map(n=>
                   <option key={n} value={n}>{n} jogadores</option>)}
               </select>
               <p className="text-xs text-muted-foreground">
-                {language==="en" ? `Maximum capacity: ${max} players (limit of 20).` : `Capacidade máxima: ${max} jogadores (limite de 20).`}
+                {language==="en" ? `Maximum capacity: ${max} players (limit of ${capacity}).` : `Capacidade máxima: ${max} jogadores (limite de ${capacity}).`}
               </p>
             </fieldset>
           )}
 
 
-          <fieldset className="space-y-2">
+          {!dosCreate&&<><fieldset className="space-y-2">
             <legend className="text-sm font-medium">Quantidade de vencedores</legend>
             <select value={winners} onChange={e=>setWinners(Number(e.target.value))}
               className="h-11 w-full rounded-xl border border-glass-border bg-navy px-3 text-foreground"
@@ -215,7 +219,7 @@ export function CreateRoomDialog({ open, onOpenChange, offline=false }: { open: 
                   onStartingCardsChange={setStartingCards} onRulesChange={setRules} onCardsChange={setCards}/> 
               </div>
             )}
-          </div>
+          </div></>}
 
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <Button type="submit" variant="hero" size="xl" className="w-full" disabled={busy || !valid}>

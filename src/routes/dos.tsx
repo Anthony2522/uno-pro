@@ -1,14 +1,18 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, BookOpen, Copy, DoorOpen, FlaskConical, Plus, WifiOff, X } from "lucide-react";
+import { ArrowLeft, BookOpen, Copy, X } from "lucide-react";
 import { guestPortrait, useReadyGuest } from "@/lib/uno/guest";
 import { useLanguage } from "@/lib/uno/i18n";
 import { PlayerAvatar } from "@/components/uno/PlayerAvatar";
-import { ProfileDialog } from "@/components/uno/ProfileDialog";
+import { AppHeader } from "@/components/uno/AppHeader";
+import { LobbyHero } from "@/components/uno/LobbyHero";
+import { CreateRoomDialog, type DosCreateSettings } from "@/components/uno/CreateRoomDialog";
+import { JoinByCode } from "@/components/uno/JoinByCode";
+import { LobbyRoomList } from "@/components/uno/PublicRooms";
+import { Button } from "@/components/ui/button";
 import { PlayerStatsButton } from "@/components/uno/PlayerStats";
 import type { OnlineStats } from "@/lib/uno/api";
-import { Dialog } from "@/components/ui/dialog";
-import { DosLogo } from "@/components/dos/DosLogo";
+import { Dialog, DialogTrigger, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { DosWildFace } from "@/components/dos/DosWildFace";
 import { act, assignments, botAction, publicView, start, type Action, type Assignment, type Card, type State, type View } from "../../server/dos.js";
 
@@ -20,7 +24,6 @@ const colors:Record<string,string>={r:"#df323b",y:"#e0ad18",g:"#17884e",b:"#2b69
 const primary="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-red-600 to-orange-500 px-4 py-3 font-bold text-white shadow-lg transition hover:brightness-110 disabled:opacity-40";
 const secondary="flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-3 font-semibold text-white transition hover:bg-white/10 disabled:opacity-40";
 const panel="rounded-3xl border border-white/10 bg-white/[0.045] p-4 sm:p-6";
-const input="w-full rounded-xl border border-white/15 bg-black/25 px-3 py-3 text-white outline-none focus:border-orange-400";
 const nameOf=(players:Player[],id:string|null)=>players.find(p=>p.id===id)?.name??"—";
 export const Route=createFileRoute("/dos")({validateSearch:(search:Record<string,unknown>):{room?:string}=>typeof search["room"]==="string"&&/^D[A-F0-9]{6}$/i.test(search["room"])?{room:search["room"].toUpperCase()}:{},component:DosPage,head:({match})=>{
   const invite=!!match.search.room;
@@ -46,7 +49,7 @@ async function rpc<T>(token:string,fn:string,args:Record<string,unknown>={}):Pro
   const data=await response.json();if(!response.ok||data.error)throw Error(data.error?.message??"NETWORK");return data.data as T;
 }
 function DosPage(){
-  const {guest}=useReadyGuest();const {language,toggleLanguage}=useLanguage();
+  const {guest}=useReadyGuest();const {language}=useLanguage();
   const en=language==="en";const t=(pt:string,eng:string)=>en?eng:pt;
   const search=Route.useSearch(),navigate=Route.useNavigate();
   const key="dospro.local.v1:"+guest.guest_id;
@@ -54,22 +57,23 @@ function DosPage(){
   const [localOpen,setLocalOpen]=useState(false);
   const [online,setOnline]=useState<Online|null>(null);
   const [lists,setLists]=useState<{rooms:Room[];mine:Room[]}>({rooms:[],mine:[]});
-  const [profile,setProfile]=useState(false),[manual,setManual]=useState(false),[creating,setCreating]=useState(false),[offline,setOffline]=useState(false);
-  const [name,setName]=useState(guest.nickname+" · DOS"),[max,setMax]=useState(4),[isPublic,setPublic]=useState(true),[hard,setHard]=useState(true),[code,setCode]=useState("");
+  const [creating,setCreating]=useState(false),[offline,setOffline]=useState(false);
+  const codeRef=useRef<HTMLInputElement>(null),roomsRef=useRef<HTMLDivElement>(null);
   const [busy,setBusy]=useState(false),[error,setError]=useState("");
   const request=useRef(0);const busyRef=useRef(false);
   const save=useCallback((next:Local|null)=>{setSaved(next);try{if(next)localStorage.setItem(key,JSON.stringify(next));else localStorage.removeItem(key);}catch{/* storage unavailable */}},[key]);
   const token=guest.token;
   const roomCode=search.room;
   const call=useCallback(async(fn:string,args:Record<string,unknown>={})=>{
-    if(busyRef.current)return;
+    if(busyRef.current)return false;
     busyRef.current=true;setBusy(true);setError("");const version=++request.current;
     try{
       const next=await rpc<Online|null>(token,fn,args);
-      if(version!==request.current)return;
+      if(version!==request.current)return false;
       if(next){setOnline(next);setLocalOpen(false);if(roomCode!==next.code)void navigate({search:{room:next.code}});}
       else if(fn==="leave"){setOnline(null);void navigate({search:{}});}
-    }catch(e){setError(e instanceof Error?e.message:"NETWORK");}
+      return true;
+    }catch(e){setError(e instanceof Error?e.message:"NETWORK");return false;}
     finally{busyRef.current=false;setBusy(false);}
   },[token,roomCode,navigate]);
   useEffect(()=>{
@@ -103,10 +107,10 @@ function DosPage(){
     const timer=window.setTimeout(()=>save({...saved,game:act(game,bot.id,a)}),1100);
     return()=>clearTimeout(timer);
   },[localOpen,saved,save]);
-  const openLocal=(sandbox:boolean)=>{
-    if(saved&&!window.confirm(t("Substituir a partida DOS salva?","Replace the saved DOS match?")))return;
-    const players:Player[]=[{id:guest.guest_id,name:guest.nickname,avatar_index:guestPortrait(guest).avatar_index,avatar_url:guestPortrait(guest).avatar_url},...Array.from({length:sandbox?1:max-1},(_,i)=>({id:"local-"+i,name:sandbox?t("Jogador 2","Player 2"):"Bot "+(i+1),bot:!sandbox,hard}))];
-    save({game:start(players.map(p=>p.id)),players,sandbox,me:guest.guest_id});setLocalOpen(true);setOffline(false);setOnline(null);void navigate({search:{}});
+  const openLocal=(sandbox:boolean,easy=0,hard=3)=>{
+    if(saved&&!window.confirm(t("Substituir a partida DOS salva?","Replace the saved DOS match?")))return false;
+    const players:Player[]=[{id:guest.guest_id,name:guest.nickname,avatar_index:guestPortrait(guest).avatar_index,avatar_url:guestPortrait(guest).avatar_url},...Array.from({length:sandbox?1:easy+hard},(_,i)=>({id:"local-"+i,name:sandbox?t("Jogador 2","Player 2"):"Bot "+(i+1),bot:!sandbox,hard:!sandbox&&i>=easy}))];
+    save({game:start(players.map(p=>p.id)),players,sandbox,me:guest.guest_id});setLocalOpen(true);setOffline(false);setOnline(null);void navigate({search:{}});return true;
   };
   const back=()=>{++request.current;setLocalOpen(false);setOnline(null);setError("");void navigate({search:{}});};
   const game=localOpen&&saved?publicView(saved.game,saved.me):roomCode?online?.game??null:null;
@@ -117,16 +121,9 @@ function DosPage(){
     if(localOpen&&saved){try{save({...saved,game:act(saved.game,saved.me,a)});}catch(e){setError(e instanceof Error?e.message:"INVALID_ACTION");}}
     else if(online?.game)void call("action",{code:online.code,seq:online.game.seq,action:a});
   }
-  return <div className="min-h-dvh bg-[#150b0b] text-white" style={{backgroundImage:"radial-gradient(ellipse at 50% 0%,#491a12 0%,#1f0d0d 42%,#10090a 95%)"}}>
-    <header className="sticky top-0 z-30 border-b border-white/10 bg-[#170b0be8] backdrop-blur-xl">
-      <div className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-3 sm:px-6">
-        <button onClick={back} className="mr-auto" aria-label={t("Lobby DOS","DOS lobby")}><DosLogo className="h-12 w-28"/></button>
-        <button onClick={toggleLanguage} className={secondary+" !p-2"}>{en?"PT":"EN"}</button>
-        <button onClick={()=>setManual(true)} className={secondary+" !p-2"} aria-label={t("Manual DOS","DOS rulebook")}><BookOpen className="size-5"/></button>
-        <button onClick={()=>setProfile(true)} className={secondary+" !p-1.5"} aria-label={t("Meu perfil","My profile")}><PlayerAvatar id={guest.guest_id} name={guest.nickname} size="sm" portrait={guestPortrait(guest)}/><span className="hidden max-w-24 truncate sm:block">{guest.nickname}</span></button>
-      </div>
-    </header>
-    <main className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-6">
+  return <div className="dos-theme min-h-dvh bg-[#150b0b] text-white" style={{backgroundImage:"radial-gradient(ellipse at 50% 0%,#491a12 0%,#1f0d0d 42%,#10090a 95%)"}}>
+    <AppHeader game="dos" onHome={back} manual={<DosManual en={en}/>}/>
+    <main className="mx-auto max-w-6xl px-4 pb-16 pt-8 sm:px-6 sm:pt-12">
       {error&&<p role="alert" className="mb-3 rounded-xl border border-orange-500/40 bg-orange-950/60 p-3 text-sm">{t("Não foi possível concluir: ","Could not complete: ")}{error}</p>}
       {game?<><button className={secondary+" mb-3"} onClick={back}><ArrowLeft className="size-4"/>{t("Voltar ao lobby","Back to lobby")}</button>
         {localOpen&&saved?.sandbox&&<div className="mb-3 flex flex-wrap gap-2">{players.map(p=><button key={p.id} className={p.id===me?primary:secondary} onClick={()=>save({...saved,me:p.id})}>{p.name}</button>)}</div>}
@@ -141,45 +138,35 @@ function DosPage(){
           <button className={secondary+" mt-4"} onClick={()=>void call("leave",{code:online.code})}>{t("Sair da sala","Leave room")}</button>
         </>:<p>{t("Conectando à sala…","Connecting to room…")}</p>}
       </section>:<>
-        <Link to="/" className={secondary+" mb-4 inline-flex min-h-11 w-fit text-sm focus-visible:ring-2 focus-visible:ring-orange-300"}><ArrowLeft className="size-4" aria-hidden />{t("Escolher outro jogo","Choose another game")}</Link>
-        <section className="relative overflow-hidden rounded-[2rem] border border-orange-400/20 bg-gradient-to-br from-[#321211] to-[#681d10] p-6 sm:p-10">
-          <DosLogo className="pointer-events-none absolute right-5 top-1/2 hidden h-48 w-72 -translate-y-1/2 md:block"/>
-          <p className="text-xs font-bold uppercase tracking-[0.2em] text-orange-300">{t("DOS original · 2018","Original DOS · 2018")}</p>
-          <h1 className="mt-3 max-w-xl text-3xl font-black sm:text-5xl">{t("Bora jogar, ","Let's play, ")}<span className="text-orange-300">{guest.nickname}</span>?</h1>
-          <p className="mt-3 max-w-md text-white/65">{t("Combine números, some cartas e chegue a 200 pontos.","Match numbers, add cards and reach 200 points.")}</p>
-          <div className="mt-6 grid max-w-xl gap-3 sm:grid-cols-2">
-            <button className={primary} disabled={guest.localOnly} onClick={()=>{setCreating(!creating);setOffline(false);}}><Plus/>{t("Criar sala","Create room")}</button>
-            <button className={secondary} onClick={()=>{const field=document.getElementById("dos-join");field?.scrollIntoView({behavior:"smooth",block:"center"});field?.focus({preventScroll:true});}}><DoorOpen/>{t("Entrar em uma sala","Join room")}</button>
-            <button className={secondary} onClick={()=>{if(saved)setLocalOpen(true);else{setOffline(!offline);setCreating(false);}}}><WifiOff/>{saved?t("Voltar à partida local","Resume local game"):t("Criar sala offline com bots","Play offline with bots")}</button>
-            <button className={secondary} onClick={()=>openLocal(true)}><FlaskConical/>{t("Criar Sandbox local","Local sandbox")}</button>
-          </div>
-          {saved&&<button className="mt-3 text-sm text-orange-200 underline" onClick={()=>{if(window.confirm(t("Excluir partida local DOS?","Delete local DOS match?")))save(null);}}>{t("Excluir partida local salva","Delete saved local game")}</button>}
-          {guest.localOnly&&<p className="mt-3 text-sm text-orange-200">{t("Você está offline; as salas online precisam de conexão.","You are offline; online rooms need a connection.")}</p>}
-        </section>
-        {(creating||offline)&&<section className={panel+" mt-4 grid gap-3"}>
-          <h2 className="font-bold">{offline?t("Configurar partida offline","Set up offline match"):t("Criar sala DOS","Create DOS room")}</h2>
-          {!offline&&<label>{t("Nome da sala","Room name")}<input className={input} value={name} maxLength={32} onChange={e=>setName(e.target.value)}/></label>}
-          <label>{t("Participantes","Players")}<select className={input} value={max} onChange={e=>setMax(Number(e.target.value))}>{[2,3,4].map(n=><option key={n} value={n}>{n}</option>)}</select></label>
-          {offline?<label className="flex gap-2"><input type="checkbox" checked={hard} onChange={e=>setHard(e.target.checked)}/>{t("Bots difíceis","Hard bots")}</label>:<label className="flex gap-2"><input type="checkbox" checked={isPublic} onChange={e=>setPublic(e.target.checked)}/>{t("Sala pública","Public room")}</label>}
-          <button className={primary} disabled={busy} onClick={()=>{if(offline)openLocal(false);else void call("create",{name,max,public:isPublic});}}>{t("Criar","Create")}</button>
-        </section>}
-        <div className="mt-6 grid gap-4 lg:grid-cols-[1fr_22rem]">
-          <section className={panel}><h2 className="mb-3 text-xl font-bold">{t("Salas públicas","Public rooms")}</h2>
-            {lists.rooms.length===0&&<p className="text-white/50">{t("Nenhuma sala aguardando jogadores.","No rooms waiting for players.")}</p>}
-            {lists.rooms.map(r=><div key={r.code} className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-white/10 p-3"><div><p className="font-bold">{r.name}</p><p className="text-xs text-white/60">{r.count}/{r.max} · {t("Aguardando","Waiting")}</p></div><button className={secondary} disabled={busy||r.count>=r.max} onClick={()=>void call("join",{code:r.code})}>{t("Entrar","Join")}</button></div>)}
-          </section>
-          <section className={panel}><h2 className="mb-3 text-xl font-bold">{t("Entrar por código","Join by code")}</h2>
-            <input id="dos-join" className={input+" uppercase"} value={code} placeholder="DABC123" maxLength={7} onChange={e=>setCode(e.target.value)}/>
-            <button className={primary+" mt-3 w-full"} disabled={busy||guest.localOnly||!/^D[A-F0-9]{6}$/i.test(code)} onClick={()=>void call("join",{code})}>{t("Entrar","Join")}</button>
-            {lists.mine.length>0&&<><h3 className="mt-5 font-bold">{t("Minhas salas","My rooms")}</h3>{lists.mine.map(r=><button className={secondary+" mt-2 w-full"} key={r.code} onClick={()=>void navigate({search:{room:r.code}})}>{r.name} · {r.code}</button>)}</>}
-          </section>
+        <Link to="/" className="mb-4 inline-flex min-h-11 items-center gap-2 rounded-xl border border-glass-border bg-white/5 px-4 py-2.5 text-sm font-semibold transition hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-cyan"><ArrowLeft className="size-4" aria-hidden />{t("Escolher outro jogo","Choose another game")}</Link>
+        <LobbyHero nickname={guest.nickname} art={<>{[{face:"W2",id:-1},{face:"r#",id:-2},{face:"b7",id:-3}].map((card,i)=><div key={card.id} className="absolute top-6 animate-float" style={{left:i*80,rotate:`${-16+i*17}deg`,animationDelay:`${i*.8}s`}}><DosCard card={card}/></div>)}</>}
+          onCreate={()=>setCreating(true)} onJoin={()=>{roomsRef.current?.scrollIntoView({behavior:"smooth",block:"start"});setTimeout(()=>codeRef.current?.focus({preventScroll:true}),350);}}
+          offlineSaved={!!saved&&!saved.sandbox} sandboxSaved={!!saved?.sandbox}
+          onOffline={()=>{if(saved&&!saved.sandbox)setLocalOpen(true);else setOffline(true);}}
+          onSandbox={()=>{if(saved?.sandbox)setLocalOpen(true);else openLocal(true);}}
+          onDeleteOffline={()=>save(null)} onDeleteSandbox={()=>save(null)}
+          activeRoom={lists.mine[0]?.code??null} onResume={()=>{const room=lists.mine[0];if(room)void navigate({search:{room:room.code}});}} onlineDisabled={guest.localOnly}/>
+        <div ref={roomsRef} className="mt-8 grid scroll-mt-24 gap-6 lg:grid-cols-[1fr_22rem]">
+          <LobbyRoomList rooms={lists.rooms.map(r=>({code:r.code,name:r.name,status:r.status,max_players:r.max,player_count:r.count,host_name:r.players.find(p=>p.id===r.host)?.name??"—"}))}
+            recoverable={lists.mine.map(r=>({code:r.code,name:r.name,solo:false,recovery_until:null,player_count:r.count}))}
+            offline={!!guest.localOnly||error==="NETWORK"} onlineDisabled={busy||guest.localOnly} onCreate={()=>setCreating(true)}
+            refresh={async()=>{if(guest.localOnly)return;try{setLists(await rpc<{rooms:Room[];mine:Room[]}>(token,"list"));setError("");}catch{setError("NETWORK");}}}
+            onJoin={code=>void call("join",{code})} art={<>{["W2","r#","b7"].map((face,i)=><div key={face} className="absolute top-1" style={{left:16+i*24,rotate:`${-14+i*14}deg`}}><DosCard card={{face,id:-10-i}} small/></div>)}</>}/>
+          <div className="lg:sticky lg:top-24 lg:self-start"><JoinByCode ref={codeRef} dos disabled={busy||guest.localOnly} onJoin={code=>void call("join",{code})}/></div>
         </div>
+        <CreateRoomDialog open={creating} onOpenChange={setCreating} dosCreate={async({name,max,isPublic}:DosCreateSettings)=>{if(!await call("create",{name,max,public:isPublic}))throw Error("Não foi possível criar a sala.");}}/>
+        <CreateRoomDialog open={offline} onOpenChange={setOffline} offline dosCreate={async({easyBots,hardBots})=>{if(!openLocal(false,easyBots,hardBots))throw Error("Partida anterior preservada.");}}/>
       </>}
     </main>
-    <Dialog open={profile} onOpenChange={setProfile}>{profile&&<ProfileDialog onClose={()=>setProfile(false)}/>}</Dialog>
-    {manual&&<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4" onClick={()=>setManual(false)}><section role="dialog" aria-modal="true" aria-label="DOS" className="max-h-[85dvh] w-full max-w-lg overflow-y-auto rounded-3xl border border-orange-400/25 bg-[#251010] p-6" onClick={e=>e.stopPropagation()}>
-      <div className="flex items-center justify-between"><h2 className="text-xl font-bold">{t("Como jogar DOS","How to play DOS")}</h2><button onClick={()=>setManual(false)} aria-label={t("Fechar","Close")}><X/></button></div>
-      <div className="mt-4 space-y-3 text-sm text-white/80">
+  </div>;
+}
+function DosManual({en}:{en:boolean}){
+  const t=(pt:string,eng:string)=>en?eng:pt;
+  return <Dialog>
+    <DialogTrigger asChild><Button variant="glass" size="sm" className="h-10 rounded-xl"><BookOpen className="size-5"/>{en?"How to play":"Como jogar"}</Button></DialogTrigger>
+    <DialogContent className="dos-theme glass-strong flex max-h-[88dvh] flex-col overflow-hidden rounded-3xl border-glass-border sm:max-w-xl">
+      <DialogHeader className="shrink-0"><DialogTitle className="font-display text-2xl">{t("Manual de regras","DOS Pro rulebook")}</DialogTitle><DialogDescription>{t("Regras do DOS original.","Original DOS rules.")}</DialogDescription></DialogHeader>
+      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain pr-2 text-sm text-muted-foreground">
         <p>{t("2 a 4 jogadores, 7 cartas por pessoa. A primeira pessoa a alcançar 200 pontos vence.","2–4 players, 7 cards each. First to reach 200 points wins.")}</p>
         <p>{t("Combine uma carta com o mesmo número do centro ou duas cuja soma seja o número central. Cada carta central pode receber uma combinação por turno.","Match a center card with one equal number or two cards adding to it. Each center card can be matched once per turn.")}</p>
         <p>{t("Se todas as cores coincidirem, ganhe uma colocação extra no centro. Se forem duas cartas, cada rival também compra uma.","Matching all colors earns an extra center placement; a two-card color match also makes every rival draw one.")}</p>
@@ -188,8 +175,8 @@ function DosPage(){
         <p>{t("Declare DOS quando tiver exatamente duas cartas. Um rival pode denunciar antes de você e fazê-lo comprar duas. O vencedor da rodada soma o valor das cartas restantes dos rivais.","Call DOS at exactly two cards. A rival can catch you first for a two-card penalty. The round winner scores the value of all opponents' remaining cards.")}</p>
         <a className="text-orange-300 underline" href="https://service.mattel.com/instruction_sheets/FRM36-Eng.pdf" target="_blank" rel="noreferrer">{t("Manual original da Mattel","Original Mattel rulebook")}</a>
       </div>
-    </section></div>}
-  </div>;
+    </DialogContent>
+  </Dialog>;
 }
 function DosTable({game,players,me,act:apply,en,disabled,canNext,showStats}:{game:View;players:Player[];me:string;act:(a:Action)=>void;en:boolean;disabled:boolean;canNext:boolean;showStats:boolean}){
   const t=(pt:string,eng:string)=>en?eng:pt;

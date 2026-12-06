@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import { DosLogo } from "@/components/dos/DosLogo";
 import { Link } from "@tanstack/react-router";
 import { Pencil, Volume2, VolumeX, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -14,10 +15,13 @@ import { guestPortrait, useReadyGuest } from "@/lib/uno/guest";
 import { useMuted } from "@/lib/uno/useMuted";
 import { useLanguage } from "@/lib/uno/i18n";
 
-export function AppHeader({ children, manualRules, manualCards }: {
+export function AppHeader({ children, manualRules, manualCards, game="uno", manual, onHome }: {
   children?: React.ReactNode;
   manualRules?: RuleSettings;
   manualCards?: Partial<CardSettings>;
+  game?: "uno"|"dos";
+  manual?: ReactNode;
+  onHome?: ()=>void;
 }) {
   const { guest, isDev } = useReadyGuest();
   const { language, toggleLanguage } = useLanguage();
@@ -27,16 +31,16 @@ export function AppHeader({ children, manualRules, manualCards }: {
   return (
     <header className="sticky top-0 z-30 border-b border-glass-border bg-navy/70 backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-3 sm:px-6">
-        <Link to="/uno" className="mr-auto rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label="UNO Pro — início">
+        {game==="dos"?<button type="button" onClick={onHome} className="mr-auto rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label="DOS Pro — início"><DosLogo className="h-12 w-[110px]"/></button>:<Link to="/uno" className="mr-auto rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label="UNO Pro — início">
           <Logo size="sm" />
-        </Link>
+        </Link>}
         {children}
         <Button variant="glass" size="iconLg" className="h-10 w-10 shrink-0 rounded-xl p-1" onClick={toggleLanguage}
           aria-label={language==="pt"?"Switch to English":"Mudar para português"}
           title={language==="pt"?"English":"Português"}>
           <span className="text-2xl" aria-hidden>{language==="pt"?"🇺🇸":"🇧🇷"}</span>
         </Button>
-        <span data-manual-trigger className="inline-flex shrink-0"><HowToPlayDialog roomRules={manualRules} roomCards={manualCards} /></span>
+        <span data-manual-trigger className="inline-flex shrink-0">{manual??<HowToPlayDialog roomRules={manualRules} roomCards={manualCards} />}</span>
         <Button variant="glass" size="iconLg" onClick={toggleMuted} aria-label={muted ? "Ativar sons" : "Desativar sons"} aria-pressed={!muted}>
           {muted ? <VolumeX /> : <Volume2 />}
         </Button>
@@ -47,9 +51,9 @@ export function AppHeader({ children, manualRules, manualCards }: {
           <Pencil className="hidden size-4 text-muted-foreground sm:inline" />
         </Button>
       </div>
-      <FirstVisitManualHint />
+      {game==="uno"&&<FirstVisitManualHint />}
       <Dialog open={open} onOpenChange={setOpen}>
-        {open && <ProfileDialog onClose={() => setOpen(false)} />}
+        {open && <ProfileDialog onClose={() => setOpen(false)} theme={game} />}
       </Dialog>
     </header>
   );

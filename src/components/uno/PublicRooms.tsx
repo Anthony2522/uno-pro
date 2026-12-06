@@ -2,7 +2,7 @@ import { useEffect,useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Crown, RefreshCw, Users, WifiOff, Trash2, RotateCcw, Timer } from "lucide-react";
 import { toast } from "sonner";
-import { api,type RejoinableRoom } from "@/lib/uno/api";
+import { api,type RejoinableRoom,type PublicRoom } from "@/lib/uno/api";
 import { useReadyGuest } from "@/lib/uno/guest";
 import { useLanguage } from "@/lib/uno/i18n";
 import { Button } from "@/components/ui/button";
@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 export function PublicRooms({ onCreate }: { onCreate: () => void }) {
   const { rooms, offline, refresh } = useLobby();
   const {guest,isDev}=useReadyGuest();
-  const {tr,language}=useLanguage();
+  const {tr}=useLanguage();
   const [recoverable,setRecoverable]=useState<RejoinableRoom[]>([]);
   const [tick,setTick]=useState(Date.now());
   useEffect(()=>{
@@ -31,6 +31,11 @@ export function PublicRooms({ onCreate }: { onCreate: () => void }) {
     catch(e){toast.error(String((e as Error).message))}
   };
 
+  return <LobbyRoomList rooms={rooms} offline={offline} refresh={refresh} recoverable={recoverable} tick={tick} onCreate={onCreate} onDelete={isDev?deletePublic:undefined}/>;
+}
+
+export function LobbyRoomList({rooms,offline,refresh,recoverable=[],tick=Date.now(),onCreate,onDelete,onJoin,onlineDisabled=false,art}:{rooms:PublicRoom[]|null;offline:boolean;refresh:()=>void|Promise<void>;recoverable?:RejoinableRoom[];tick?:number;onCreate:()=>void;onDelete?:((code:string,name:string)=>void|Promise<void>)|undefined;onJoin?:(code:string)=>void;onlineDisabled?:boolean;art?:React.ReactNode}){
+  const {language}=useLanguage();
   return (
     <section aria-labelledby="public-rooms-title" className="glass rounded-3xl p-4 sm:p-6">
       <div className="mb-4 flex items-center gap-3">
@@ -55,9 +60,9 @@ export function PublicRooms({ onCreate }: { onCreate: () => void }) {
                   {r.recovery_until&&<span className="ml-1 inline-flex items-center gap-1"><Timer className="size-3"/>{Math.ceil((new Date(r.recovery_until).getTime()-tick)/1000)}s</span>}
                 </p>
               </div>
-              <Button asChild variant="cyan" className="h-10 rounded-xl">
+              {onJoin?<Button variant="cyan" className="h-10 rounded-xl" disabled={onlineDisabled} onClick={()=>onJoin(r.code)}>{language==="en"?"Resume match":"Retomar partida"}</Button>:<Button asChild variant="cyan" className="h-10 rounded-xl">
                 <Link to="/sala/$code" params={{code:r.code}}>{r.local_only?(language==="en"?"Play offline":"Jogar offline"):(language==="en"?"Resume match":"Retomar partida")}</Link>
-              </Button>
+              </Button>}
             </div>
           ))}
         </div>
@@ -77,15 +82,15 @@ export function PublicRooms({ onCreate }: { onCreate: () => void }) {
       ) : rooms.length === 0 ? (
         <div className="flex flex-col items-center gap-4 rounded-2xl border border-dashed border-glass-border px-4 py-10 text-center">
           <div className="relative h-20 w-28" aria-hidden>
-            <CardBack size="sm" rotate={-14} className="absolute left-4 top-1" />
+            {art??<><CardBack size="sm" rotate={-14} className="absolute left-4 top-1" />
             <CardBack size="sm" rotate={0} className="absolute left-8 top-0" />
-            <CardBack size="sm" rotate={14} className="absolute left-12 top-1" />
+            <CardBack size="sm" rotate={14} className="absolute left-12 top-1" /></>}
           </div>
           <div>
             <p className="font-display font-bold">Nenhuma sala pública aberta agora</p>
             <p className="mt-1 text-sm text-muted-foreground">Crie a sua e chame a galera — ela aparece aqui na hora.</p>
           </div>
-          <Button variant="hero" onClick={onCreate} className="h-11 rounded-xl px-6">Criar sala</Button>
+          <Button variant="hero" disabled={onlineDisabled} onClick={onCreate} className="h-11 rounded-xl px-6">Criar sala</Button>
         </div>
       ) : (
         <ul className="space-y-3">
@@ -115,11 +120,13 @@ export function PublicRooms({ onCreate }: { onCreate: () => void }) {
                     </span>
                   </p>
                 </div>
-                {isDev&&<Button variant="glass" size="icon" aria-label={`Excluir sala ${r.name}`}
-                  title="Excluir sala" onClick={()=>void deletePublic(r.code,r.name)}
+                {onDelete&&<Button variant="glass" size="icon" aria-label={`Excluir sala ${r.name}`}
+                  title="Excluir sala" onClick={()=>void onDelete(r.code,r.name)}
                   className="shrink-0 text-destructive hover:bg-destructive/15"><Trash2 className="size-4"/></Button>}
                 {!playing && full ? (
                   <Button variant="soft" disabled className="h-11 rounded-xl">Cheia</Button>
+                ) : onJoin ? (
+                  <Button variant="cyan" className="h-11 rounded-xl px-5" disabled={onlineDisabled} onClick={()=>onJoin(r.code)}>{language==="en"?"Join":"Entrar"}</Button>
                 ) : (
                   <Button asChild variant="cyan" className="h-11 rounded-xl px-5">
                     <Link to="/sala/$code" params={{ code: r.code }} aria-label={language==="en"?`Join room ${r.name}`:`Entrar na sala ${r.name}`}>{playing?(language==="en"?"Watch / Waiting queue":"Assistir / Fila de espera"):(language==="en"?"Join":"Entrar")}</Link>
