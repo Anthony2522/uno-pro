@@ -1,26 +1,28 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { LayoutGrid, UserRound } from "lucide-react";
+import { UserRound } from "lucide-react";
 import { useReadyGuest, guestPortrait } from "@/lib/uno/guest";
 import { useLanguage } from "@/lib/uno/i18n";
 import { PlayerAvatar } from "@/components/uno/PlayerAvatar";
 import { ProfileDialog } from "@/components/uno/ProfileDialog";
 import { Dialog } from "@/components/ui/dialog";
 import { DosLogo } from "@/components/dos/DosLogo";
-export const Route=createFileRoute("/")({component:GamePicker,head:()=>({meta:[{title:"Escolha seu jogo — UNO Pro & DOS Pro"}]})});
+import "@/components/universe/universe-background.css";
+export const Route=createFileRoute("/")({component:GamePicker,head:()=>({meta:[{title:"UNO Universe — Um universo de possibilidades"},{name:"description",content:"Explore várias versões do jogo UNO. Escolha seu jogo, desafie seus amigos e transforme cada partida em uma experiência única."},{property:"og:title",content:"UNO Universe — Um universo de possibilidades"},{property:"og:description",content:"Explore várias versões do jogo UNO. Escolha seu jogo, desafie seus amigos e transforme cada partida em uma experiência única."}]})});
 function GamePicker(){
   const {guest}=useReadyGuest();const {language,toggleLanguage}=useLanguage();
   const en=language==="en";const [profile,setProfile]=useState(false);
-  return <div className="min-h-dvh bg-[#0a0a0c] text-white" style={{backgroundImage:"radial-gradient(ellipse at 50% 0%,#34343b 0%,#121216 42%,#08080a 90%)"}}>
-    <header className="mx-auto flex max-w-6xl items-center justify-between border-b border-white/10 px-5 py-5 sm:px-8">
-      <div className="flex items-center gap-2 text-sm font-extrabold tracking-[0.23em]"><LayoutGrid className="size-5"/> CARD GAMES</div>
+  return <div className="universe-hall relative isolate min-h-dvh bg-[#08080a] text-white">
+    <div className="universe-backdrop" aria-hidden="true"><img className="universe-black-hole" src="/universe-black-hole.svg" alt="" draggable={false}/></div>
+    <header className="relative mx-auto flex max-w-6xl items-center justify-between border-b border-white/10 px-5 py-5 sm:px-8">
+      <div className="flex items-center gap-2 text-sm font-extrabold tracking-[0.23em]">UNO UNIVERSE</div>
       <div className="flex items-center gap-2"><button onClick={toggleLanguage} className="rounded-xl border border-white/15 px-3 py-2 text-sm">{en?"PT":"EN"}</button>
         <button onClick={()=>setProfile(true)} className="flex items-center gap-2 rounded-full border border-white/20 bg-white/5 p-1.5 pr-3"><PlayerAvatar id={guest.guest_id} name={guest.nickname} size="sm" portrait={guestPortrait(guest)}/><span className="max-w-32 truncate text-sm">{guest.nickname}</span><UserRound className="hidden size-4 sm:block"/></button></div>
     </header>
-    <main className="mx-auto max-w-5xl px-5 pb-16 pt-12 sm:px-8 sm:pt-20">
-      <p className="text-xs font-semibold uppercase tracking-[0.3em] text-white/50">{en?"Your game library":"Sua biblioteca de jogos"}</p>
+    <main className="relative mx-auto max-w-5xl px-5 pb-16 pt-12 sm:px-8 sm:pt-20">
+      <p className="text-xs font-semibold uppercase tracking-[0.3em] text-white/70">{en?"Your game library":"Sua biblioteca de jogos"}</p>
       <h1 className="mt-3 text-4xl font-black tracking-tight sm:text-6xl">{en?"What are we playing?":"Qual vamos jogar hoje?"}</h1>
-      <p className="mt-4 max-w-xl text-base text-white/60">{en?"Choose a game and invite your friends.":"Escolha um jogo e desafie seus amigos."}</p>
+      <p className="mt-4 max-w-xl text-base text-white/80">{en?"Choose a game and invite your friends.":"Escolha um jogo e desafie seus amigos."}</p>
       <div className="mt-10 grid gap-5 sm:grid-cols-2">
         <Link to="/uno" aria-label="UNO Pro" className="group relative overflow-hidden rounded-[2rem] border border-white/15 bg-gradient-to-br from-[#14172b] via-[#24204d] to-[#3c2870] p-6 shadow-2xl transition hover:-translate-y-1 hover:border-violet-300/60 focus-visible:outline-2 focus-visible:outline-white sm:p-8">
           <div className="absolute -right-20 -top-20 size-72 rounded-full bg-indigo-500/20 blur-3xl" aria-hidden/>

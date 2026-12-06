@@ -21,7 +21,7 @@ const secondary="flex items-center justify-center gap-2 rounded-xl border border
 const panel="rounded-3xl border border-white/10 bg-white/[0.045] p-4 sm:p-6";
 const input="w-full rounded-xl border border-white/15 bg-black/25 px-3 py-3 text-white outline-none focus:border-orange-400";
 const nameOf=(players:Player[],id:string|null)=>players.find(p=>p.id===id)?.name??"—";
-export const Route=createFileRoute("/dos")({validateSearch:(search:Record<string,unknown>):{room?:string}=>typeof search["room"]==="string"&&/^D[A-F0-9]{6}$/i.test(search["room"])?{room:search["room"].toUpperCase()}:{},component:DosPage,head:()=>({meta:[{title:"DOS Pro — DOS original"}]})});
+export const Route=createFileRoute("/dos")({validateSearch:(search:Record<string,unknown>):{room?:string}=>typeof search["room"]==="string"&&/^D[A-F0-9]{6}$/i.test(search["room"])?{room:search["room"].toUpperCase()}:{},component:DosPage,head:()=>({meta:[{title:"DOS Pro — Dobre as possibilidades"},{name:"description",content:"Jogue essa variante do UNO. Combine cartas, explore novas estratégias e surpreenda seus adversários."},{property:"og:title",content:"DOS Pro — Dobre as possibilidades"},{property:"og:description",content:"Jogue essa variante do UNO. Combine cartas, explore novas estratégias e surpreenda seus adversários."}]})});
 
 function DosCard({card,onClick,selected=false,disabled=false,small=false}:{card:Card;onClick?:()=>void;selected?:boolean;disabled?:boolean;small?:boolean}){
   const wild=card.face==="W2",n=wild?"2":card.face.slice(1),color=colors[card.face[0]!]??"#222";

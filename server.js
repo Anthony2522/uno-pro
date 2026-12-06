@@ -2,6 +2,7 @@
 // Serves the built React app from dist/, the game API at /api/rpc and live updates at /api/events.
 // Rooms run in memory and can be restored from persistent storage.
 import http from "node:http";
+import { renderSocialPreview } from "./server/socialPreview.js";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -263,7 +264,7 @@ function handleStatic(req, res, url) {
     return res.end("Build não encontrado. Rode `npm install` (que executa `npm run build`) antes de `npm start`.");
   }
   // Missing asset files are real 404s; every other path is an app route (/, /sala/ABC123, …).
-  if (rel.startsWith("/assets/")) {
+  if (rel.startsWith("/assets/") || /^\/(?:uno-universe|uno-pro|dos-pro)-share\.jpg$/.test(rel)) {
     res.writeHead(404);
     return res.end();
   }
@@ -276,11 +277,7 @@ function handleStatic(req, res, url) {
   const hostHeader = req.headers.host || "";
   const host = /^[a-z0-9.-]+(?::[0-9]{1,5})?$/i.test(hostHeader) ? hostHeader : "localhost";
   const origin = `${secure ? "https" : "http"}://${host}`;
-  // index.html ships with valid absolute URLs even when a static host serves
-  // dist/ directly. For this Node server, keep room invite canonicals accurate.
-  const html = fs.readFileSync(index, "utf8")
-    .replace(/(<meta property="og:url" content=")[^"]*(")/,
-      (_match, before, after) => before + origin + url.pathname + after);
+  const html = renderSocialPreview(fs.readFileSync(index, "utf8"), url, origin);
   res.writeHead(200, {
     "Cross-Origin-Opener-Policy": "same-origin-allow-popups",
     "Content-Type": "text/html; charset=utf-8",

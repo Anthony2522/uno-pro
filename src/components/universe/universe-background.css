@@ -1,0 +1,9 @@
+.universe-hall { background: radial-gradient(ellipse at 70% 24%, #181920 0%, #09090d 45%, #040407 100%); }
+.universe-backdrop { position:absolute; inset:0; z-index:-1; overflow:hidden; pointer-events:none; }
+.universe-black-hole { position:absolute; width:min(1080px, 85vw); max-width:none; right:-6%; top:-42px; opacity:.88; }
+.universe-backdrop::after { content:""; position:absolute; inset:0; background:linear-gradient(90deg,rgba(4,4,7,.92) 0%,rgba(4,4,7,.56) 35%,transparent 75%),linear-gradient(0deg,#040407 0%,transparent 48%); }
+@media(max-width:639px) {
+  .universe-black-hole { width:760px; right:auto; left:50%; top:-45px; transform:translateX(-50%); opacity:.72; }
+  .universe-backdrop::after { background:linear-gradient(180deg,rgba(4,4,7,.25),rgba(4,4,7,.56) 30%,#040407 78%); }
+}
+@media(prefers-reduced-motion:reduce) { .universe-hall a { transition:none; } }
