@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Loader2, ShieldCheck } from "lucide-react";
+import { Loader2, Pencil, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -11,13 +11,28 @@ import { AVATAR_COUNT } from "../../../server/avatars.js";
 import { GoogleSignInButton } from "./GoogleSignInButton";
 import { cleanNickname } from "./NicknameForm";
 import { galleryAvatar, PlayerAvatar } from "./PlayerAvatar";
+import { api, type OnlineStats } from "@/lib/uno/api";
+import { GameStatsRows } from "./PlayerStats";
 
 const maxSourceBytes = 12 * 1024 * 1024;
 const cropSize = 256;
 
 export function ProfileDialog({ onClose }: { onClose: () => void }) {
   const { guest, isDev, activateDev, saveProfile, signOut, authenticateGoogle } = useReadyGuest();
-  const { tr } = useLanguage();
+  const { tr, language } = useLanguage();
+  const en = language === "en";
+  const [editing, setEditing] = useState(false);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const [stats, setStats] = useState<OnlineStats | null>(guest.online_stats ?? null);
+  const [statsLoading, setStatsLoading] = useState(true);
+  useEffect(() => {
+    let active = true;
+    setStatsLoading(!guest.localOnly);
+    if (!guest.localOnly) void api.whoami(guest.token).then(p => {
+      if (active) setStats(p.online_stats ?? {});
+    }).catch(() => {}).finally(() => { if (active) setStatsLoading(false); });
+    return () => { active = false; };
+  }, [guest.token, guest.localOnly]);
   const [nickname, setNickname] = useState(guest.nickname);
   const [selected, setSelected] = useState<number>();
   const [image, setImage] = useState<HTMLImageElement>();
@@ -98,22 +113,50 @@ export function ProfileDialog({ onClose }: { onClose: () => void }) {
       if (photo && photo.length > 129_000) photo = canvas.current?.toDataURL("image/jpeg", 0.65);
       await saveProfile({ nickname: clean, avatarIndex: selected, photo });
       toast.success(tr("Perfil atualizado."));
-      onClose();
+      setSelected(undefined);
+      setImage(undefined);
+      setEditing(false);
     });
   }
 
+  function toggleEditing() {
+    if (editing) {
+      ++photoRequest.current;
+      setNickname(guest.nickname);
+      setSelected(undefined);
+      setImage(undefined);
+      setLoadingImage(false);
+      setError("");
+    } else {
+      setNickname(guest.nickname);
+    }
+    setEditing(value => !value);
+  }
+
   return (
-    <DialogContent className="glass-strong max-h-[90dvh] w-[calc(100%_-_1.5rem)] overflow-y-auto rounded-3xl border-glass-border sm:max-w-md">
+    <DialogContent onOpenAutoFocus={event => { event.preventDefault(); titleRef.current?.focus({ preventScroll: true }); }} className="glass-strong max-h-[90dvh] w-[calc(100%_-_1.5rem)] overflow-y-auto rounded-3xl border-glass-border sm:max-w-md">
       <DialogHeader>
-        <DialogTitle className="font-display">Meu perfil</DialogTitle>
-        <DialogDescription>Seu apelido e sua foto aparecem para os outros jogadores.</DialogDescription>
+        <DialogTitle ref={titleRef} tabIndex={-1} className="font-display outline-none">{tr("Meu perfil")}</DialogTitle>
+        <DialogDescription className="sr-only">{en ? "Your profile and online game statistics" : "Seu perfil e suas estatísticas de partidas online"}</DialogDescription>
       </DialogHeader>
-      <form onSubmit={submit} className="grid gap-3">
+      <div className="flex flex-col items-center gap-2 text-center">
+        <PlayerAvatar id={guest.guest_id} name={guest.nickname} size="lg" portrait={currentPortrait} />
+        <p className="max-w-full break-words text-xl font-bold">{guest.nickname}</p>
+        {guest.google_linked && <p className="text-xs text-muted-foreground">{tr("Conta Google vinculada")}</p>}
+      </div>
+      <section className="grid gap-2">
+        <h3 className="text-sm font-semibold">{en ? "Online statistics" : "Estatísticas online"}</h3>
+        {stats ? <GameStatsRows stats={stats}/> : <p className="text-xs text-muted-foreground">{statsLoading ? (en ? "Loading…" : "Carregando…") : (en ? "Connect to view your online statistics." : "Conecte-se para consultar suas estatísticas online.")}</p>}
+      </section>
+      <Button type="button" variant="glass" disabled={busy} onClick={toggleEditing} aria-expanded={editing} aria-controls="profile-edit-fields">
+        <Pencil className="size-4" /> {editing ? (en ? "Cancel changes" : "Cancelar alterações") : (en ? "Make changes" : "Fazer alterações")}
+      </Button>
+      {editing && <form id="profile-edit-fields" onSubmit={submit} className="grid gap-3 rounded-2xl border border-glass-border p-3">
         <div className="flex items-end gap-3">
           <PlayerAvatar id={guest.guest_id} name={guest.nickname} size="lg"
             portrait={selected === undefined ? currentPortrait : { avatar_index: selected }} />
           <label className="grid min-w-0 flex-1 gap-1 text-sm">
-            Apelido
+            {tr("Seu apelido")}
             <Input autoComplete="nickname" maxLength={36} value={nickname} disabled={busy}
               onChange={event => setNickname(event.target.value)} aria-invalid={length < 2 || length > 18} />
           </label>
@@ -155,9 +198,8 @@ export function ProfileDialog({ onClose }: { onClose: () => void }) {
         <Button type="submit" variant="hero" disabled={!canSave || busy || loadingImage}>
           {(busy || loadingImage) && <Loader2 className="animate-spin" />} Salvar alterações
         </Button>
-      </form>
-      <div className="grid gap-2 border-t border-glass-border pt-3">
-        {guest.google_linked ? <p className="text-sm text-muted-foreground">Conta Google vinculada</p> : (
+      </form>}
+      {!guest.google_linked && <div className="grid gap-2">
           <>
             <Button type="button" variant="glass" disabled={busy || dirty || loadingImage || guest.localOnly || guest.pendingProfile}
               onClick={() => setLink(value => !value)} aria-expanded={link}>
@@ -170,9 +212,7 @@ export function ProfileDialog({ onClose }: { onClose: () => void }) {
                 onClose();
               }} />}
           </>
-        )}
-        <Button type="button" variant="outline" disabled={busy} onClick={() => void action(signOut)}>Sair da conta</Button>
-      </div>
+      </div>}
       {guest.nickname === "Tony" && <div className="grid gap-2 rounded-xl border border-cyan/30 p-3">
         <p className="flex items-center gap-2 text-sm font-semibold"><ShieldCheck className="size-4" /> Acesso desenvolvedor {isDev ? "✓" : ""}</p>
         {!isDev && <form className="flex gap-2" onSubmit={event => {
@@ -190,6 +230,7 @@ export function ProfileDialog({ onClose }: { onClose: () => void }) {
         </form>}
       </div>}
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      <Button type="button" variant="outline" disabled={busy} onClick={() => void action(signOut)}>{tr("Sair da conta")}</Button>
     </DialogContent>
   );
 }
