@@ -398,7 +398,7 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
           const pos=seatById.get(p.id);
           const blocked=activeSkips.some(e=>e.targets?.includes(p.id));
           return (
-            <div key={p.id} data-player-seat={p.id} style={{left:pos?.x+"%",top:`max(${pos?.y??10}%, calc(var(--safe-seat-size) * 1.1 + 24px))`}} role={state.room.sandbox?"button":undefined}
+            <div key={p.id} data-player-seat={p.id} style={{left:pos?.x+"%",top:`max(${pos?.y??10}%, calc(var(--safe-seat-size) * 1.1 + 48px))`}} role={state.room.sandbox?"button":undefined}
               tabIndex={state.room.sandbox?0:undefined}
               aria-label={state.room.sandbox?`Controlar ${p.nickname} no Sandbox`:`${p.nickname}, ${p.card_count} cartas`}
               onClick={()=>{if(state.room.sandbox)actions.sandboxSwitch?.(p.id)}}
