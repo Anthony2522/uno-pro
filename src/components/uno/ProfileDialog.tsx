@@ -18,7 +18,7 @@ const maxSourceBytes = 12 * 1024 * 1024;
 const cropSize = 256;
 
 export function ProfileDialog({ onClose }: { onClose: () => void }) {
-  const { guest, isDev, activateDev, saveProfile, signOut, authenticateGoogle } = useReadyGuest();
+  const { guest, isDev, saveProfile, signOut, authenticateGoogle } = useReadyGuest();
   const { tr, language } = useLanguage();
   const en = language === "en";
   const [editing, setEditing] = useState(false);
@@ -213,21 +213,8 @@ export function ProfileDialog({ onClose }: { onClose: () => void }) {
               }} />}
           </>
       </div>}
-      {guest.nickname === "Tony" && <div className="grid gap-2 rounded-xl border border-cyan/30 p-3">
-        <p className="flex items-center gap-2 text-sm font-semibold"><ShieldCheck className="size-4" /> Acesso desenvolvedor {isDev ? "✓" : ""}</p>
-        {!isDev && <form className="flex gap-2" onSubmit={event => {
-          event.preventDefault();
-          const password = new FormData(event.currentTarget).get("adminPassword");
-          event.currentTarget.reset();
-          void action(async () => {
-            await activateDev(String(password ?? ""));
-            toast.success(tr("Dev ativado"));
-          });
-        }}>
-          <Input name="adminPassword" type="password" autoComplete="off" required
-            aria-label="Senha de administrador" placeholder="Senha de administrador" className="min-w-0 flex-1" />
-          <Button disabled={busy} type="submit" variant="cyan">Autenticar</Button>
-        </form>}
+      {isDev && <div className="rounded-xl border border-cyan/30 p-3">
+        <p className="flex items-center gap-2 text-sm font-semibold"><ShieldCheck className="size-4" /> {tr("Acesso desenvolvedor")} ✓</p>
       </div>}
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       <Button type="button" variant="outline" disabled={busy} onClick={() => void action(signOut)}>{tr("Sair da conta")}</Button>

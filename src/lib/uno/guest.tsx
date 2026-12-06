@@ -14,7 +14,6 @@ type GuestCtx = {
   guest: BrowserGuest | null;
   lastName: string;
   isDev: boolean;
-  activateDev: (key: string) => Promise<void>;
   register: (nickname: string) => Promise<void>;
   authenticateGoogle: (credential: string, nickname?: string, link?: boolean) => Promise<void>;
   saveProfile: (changes: ProfileChanges) => Promise<void>;
@@ -189,8 +188,9 @@ export function GuestProvider({ children }: { children: ReactNode }) {
     try {
       const authenticated = await api.googleLogin(credential, nickname, visitor?.token);
       if (current.current !== visitor) return;
-      commit({ ...authenticated, localPhoto: visitor?.localPhoto });
-      setIsDev(false);
+      const { is_dev, ...session } = authenticated;
+      commit({ ...session, localPhoto: visitor?.localPhoto });
+      setIsDev(is_dev === true);
     } finally {
       entering.current = false;
     }
@@ -217,7 +217,6 @@ export function GuestProvider({ children }: { children: ReactNode }) {
     }
     if (current.current === session) {
       commit(next);
-      if (next.nickname !== "Tony") setIsDev(false);
     }
   }, [commit]);
 
@@ -234,16 +233,9 @@ export function GuestProvider({ children }: { children: ReactNode }) {
     if (current.current === session) resetSession();
   }, [resetSession]);
 
-  const activateDev = useCallback(async (key: string) => {
-    const session = current.current;
-    if (!session) throw new GameError("INVALID_SESSION");
-    await api.devAuth(session.token, key);
-    if (current.current === session) setIsDev(true);
-  }, []);
-
   const value = useMemo(() => ({
-    status, guest, lastName, isDev, register, authenticateGoogle, saveProfile, resetSession, signOut, activateDev,
-  }), [status, guest, lastName, isDev, register, authenticateGoogle, saveProfile, resetSession, signOut, activateDev]);
+    status, guest, lastName, isDev, register, authenticateGoogle, saveProfile, resetSession, signOut,
+  }), [status, guest, lastName, isDev, register, authenticateGoogle, saveProfile, resetSession, signOut]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

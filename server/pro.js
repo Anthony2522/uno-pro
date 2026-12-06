@@ -63,9 +63,12 @@ function bump(room,lobby=false){room.version=(room.version||0)+1;send("room",roo
 function member(room,id){return room.members.some(m=>m.guest_id===id);}
 const authenticate = auth;
 function isDeveloper(guest, token) {
-  if (!guest.is_dev || guest.nickname.trim() !== "Tony") return false;
-  const expected = guest.dev_token_hash ?? (!guest.google_sub ? guest.tokenHash : null);
-  return expected === hashToken(token);
+  const hash = hashToken(token);
+  return !!guest.google_sub &&
+    Number.isFinite(guest.session_expires?.[hash]) &&
+    guest.session_expires[hash] > Date.now() &&
+    Array.isArray(guest.google_admin_sessions) &&
+    guest.google_admin_sessions.includes(hash);
 }
 function find(code){const r=store.roomsByCode.get(String(code||"").trim().toUpperCase());if(!r)fail("ROOM_NOT_FOUND",404);return r;}
 function guard(args){const me=authenticate(args.p_token),r=find(args.p_code);if(!member(r,me.id))fail("NOT_MEMBER",403);return {me,r};}
@@ -1200,7 +1203,7 @@ export function proSweep(){LIMITS.autoPassMs=20_000;const time=clock();
   }
   if(time-lastBasicSweep>=3000){lastBasicSweep=time;basicSweep();}
 }
-export const RPC_NAMES=[...new Set([...basicNames,"auth_config","google_challenge","google_login","logout","end_turn","accept_draw","press_nine","add_bot","remove_bot","dev_auth","dev_status","dev_delete_public_room","admin_list_rooms","admin_delete_room","update_room_settings","update_winners","negate_effect","accept_skip","resolve_detective","resolve_wild_color","export_solo_snapshot"])];
+export const RPC_NAMES=[...new Set([...basicNames,"auth_config","google_challenge","google_login","logout","end_turn","accept_draw","press_nine","add_bot","remove_bot","dev_status","dev_delete_public_room","admin_list_rooms","admin_delete_room","update_room_settings","update_winners","negate_effect","accept_skip","resolve_detective","resolve_wild_color","export_solo_snapshot"])];
 export function proRpc(fn,args={}){
   if(["play_card","end_turn","pass_turn","draw_card","accept_draw","call_uno","catch_uno","press_nine","negate_effect","resolve_detective","resolve_wild_color","accept_skip"].includes(fn)){
     const {r}=guard(args);
@@ -1230,21 +1233,6 @@ export function proRpc(fn,args={}){
       room:{...r,hands:[...r.hands]},guests};
   }
   if(fn==="list_rejoinable_rooms")return originalRpc(fn,args);
-  if(fn==="dev_auth"){
-    const me=authenticate(args.p_token);
-    const configured=process.env.UNO_ADMIN_PASSWORD;
-    if(me.nickname.trim()!=="Tony")fail("DEV_NAME_REQUIRED",403);
-    // Server secret only: set UNO_ADMIN_PASSWORD in Render; never put it in source.
-    if(!configured || configured.length<8)fail("DEV_NOT_CONFIGURED",503);
-    const input=typeof args.p_key==="string"?args.p_key:"";
-    const digestA=crypto.createHash("sha256").update(input).digest();
-    const digestB=crypto.createHash("sha256").update(configured).digest();
-    if(!crypto.timingSafeEqual(digestA,digestB))fail("DEV_INVALID_KEY",403);
-    me.is_dev=true;
-    me.dev_token_hash=hashToken(args.p_token);
-    for(const r of store.rooms.values())if(member(r,me.id)){r.host_id=me.id;bump(r,true);}
-    return {is_dev:true};
-  }
   if(fn==="dev_status"){
     const me=authenticate(args.p_token);
     return {is_dev:isDeveloper(me, args.p_token)};
@@ -1266,14 +1254,6 @@ export function proRpc(fn,args={}){
     store.rooms.delete(r.id);store.roomsByCode.delete(r.code);
     bump(r,true);
     return {ok:true};
-  }
-  if(fn==="update_nickname"){
-    const me=authenticate(args.p_token),wasTony=me.nickname==="Tony";
-    const result=originalRpc(fn,args);
-    // Any name transition (including a legacy privileged nickname -> Tony)
-    // revokes privileged access until Tony re-enters the server-side password.
-    if(!wasTony || me.nickname!=="Tony")me.is_dev=false;
-    return result;
   }
   if(fn==="join_room"){
     const me=authenticate(args.p_token);

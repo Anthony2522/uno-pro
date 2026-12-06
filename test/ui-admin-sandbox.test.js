@@ -35,18 +35,20 @@ test("apontamento ao manual aparece uma vez, fica 8s e fecha ao tocar na tela",(
   assert.ok(header.includes("data-manual-trigger"));
   assert.ok(header.includes("<FirstVisitManualHint />"));
 });
-test("Tony pede senha sem expor senha no front ou atribuir privilégio apenas pelo apelido",()=>{
+test("Administrador usa exclusivamente login Google verificado, sem senha ou apelido",()=>{
   const form=read("src/components/uno/ProfileDialog.tsx");
   const provider=read("src/lib/uno/guest.tsx");
   const server=read("server/pro.js");
-  assert.ok(form.includes('guest.nickname === "Tony"'));
-  assert.ok(form.includes('type="password"'));
-  assert.ok(provider.includes("await api.devAuth(session.token, key"));
-  assert.ok(server.includes("process.env.UNO_ADMIN_PASSWORD"));
-  assert.ok(server.includes("crypto.timingSafeEqual"));
-  assert.ok(server.includes('me.nickname.trim()!=="Tony"'));
+  const google=read("server/googleAuth.js");
+  assert.ok(form.includes("{isDev &&"));
+  assert.ok(!form.includes('name="adminPassword"'));
+  assert.ok(!provider.includes("activateDev"));
+  assert.ok(!server.includes("UNO_ADMIN_PASSWORD"));
+  assert.ok(!server.includes('"dev_auth"'));
+  assert.ok(server.includes("guest.google_admin_sessions.includes(hash)"));
+  assert.ok(google.includes("payload.email_verified !== true"));
+  assert.ok(google.includes("isGoogleAdminEmail(google.email, allowedDigest)"));
   assert.ok(server.includes('if(fn==="admin_delete_room"||fn==="dev_delete_public_room")'));
-  assert.ok(!server.includes("DEV_ACCESS_KEY"));
 });
 test("sandbox oferece trocas de mão, carta numérica única, especiais coloridas e coringas separados",()=>{
   const runtime=read("src/lib/uno/offlineRuntime.ts");

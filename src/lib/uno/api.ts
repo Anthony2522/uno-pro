@@ -191,7 +191,7 @@ export const api = {
   authConfig: () => call<{google_client_id: string; persistent_rooms_configured: boolean; profile_photos_configured: boolean}>("auth_config"),
   googleChallenge: (token?: string) => call<{nonce: string}>("google_challenge", { p_token: token }),
   googleLogin: (credential: string, nickname?: string, token?: string) =>
-    call<Guest>("google_login", { p_credential: credential, p_nickname: nickname, p_token: token }),
+    call<Guest & { is_dev: boolean }>("google_login", { p_credential: credential, p_nickname: nickname, p_token: token }),
   whoami: (token: string) => call<Profile & {room_code: string | null}>("whoami", { p_token: token }),
   updateProfile: (token: string, changes: ProfileChanges) => call<Profile>("update_profile", {
     p_token: token,
@@ -218,7 +218,6 @@ export const api = {
     return [...localRows,...online.filter(r=>!localRows.some(local=>local.code===r.code))];
   },
   devStatus: (token:string)=>call<{is_dev:boolean}>("dev_status",{p_token:token}),
-  devAuth: (token:string,key:string)=>call<{is_dev:boolean}>("dev_auth",{p_token:token,p_key:key}),
   adminListRooms: (token:string)=>call<Array<{code:string;name:string;is_public:boolean;status:string;player_count:number;max_players:number;host_name:string}>>("admin_list_rooms",{p_token:token}),
   adminDeleteRoom: (token:string,code:string)=>call<{ok:boolean}>("admin_delete_room",{p_token:token,p_code:code}),
   sandboxSwitch: (code:string,targetId:string)=>call<{ok:boolean}>("sandbox_switch",{p_code:code,p_target_id:targetId}),

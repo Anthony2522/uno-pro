@@ -794,55 +794,40 @@ test("32 nomes da lista e anfitrião sempre humano",()=>{
   assert.equal(room.host_id,newcomer.guest_id);
 });
 
-test("Tony exige senha de ambiente e pode excluir salas privadas ou públicas em andamento",()=>{
-  const before=process.env.UNO_ADMIN_PASSWORD;
-  process.env.UNO_ADMIN_PASSWORD="somente-senha-de-teste-2026";
-  try{
-    const admin=call("register_guest",{p_nickname:"Tony"});
-    const other=call("register_guest",{p_nickname:"Outra pessoa"});
-    const code=call("create_room",{p_token:other.token,p_name:"Privada",p_max_players:3,p_is_public:false}).code;
-    assert.throws(()=>call("admin_list_rooms",{p_token:admin.token}),/DEV_ACCESS_DENIED/);
-    assert.throws(()=>call("admin_delete_room",{p_token:other.token,p_code:code}),/DEV_ACCESS_DENIED/);
-    assert.throws(()=>call("dev_auth",{p_token:admin.token,p_key:"errada"}),/DEV_INVALID_KEY/);
-    assert.throws(()=>call("dev_auth",{p_token:other.token,p_key:process.env.UNO_ADMIN_PASSWORD}),/DEV_NAME_REQUIRED/);
-    call("dev_auth",{p_token:admin.token,p_key:process.env.UNO_ADMIN_PASSWORD});
-    assert.equal(call("dev_status",{p_token:admin.token}).is_dev,true);
-    const list=call("admin_list_rooms",{p_token:admin.token});
-    assert.ok(list.some(x=>x.code===code&&!x.is_public));
-    call("admin_delete_room",{p_token:admin.token,p_code:code});
-    assert.equal(store.roomsByCode.has(code),false);
-  }finally{
-    if(before===undefined)delete process.env.UNO_ADMIN_PASSWORD;
-    else process.env.UNO_ADMIN_PASSWORD=before;
-  }
+function grantGoogleAdminFixture(session) {
+  const guest=store.guestsById.get(session.guest_id);
+  guest.google_sub="unit-admin-"+guest.id;
+  guest.session_expires={[guest.tokenHash]:Date.now()+60_000};
+  guest.google_admin_sessions=[guest.tokenHash];
+}
+test("Visitante Tony não tem privilégios; sessão Google autorizada exclui salas privadas",()=>{
+  const admin=call("register_guest",{p_nickname:"Tony"});
+  const other=call("register_guest",{p_nickname:"Outra pessoa"});
+  const code=call("create_room",{p_token:other.token,p_name:"Privada",p_max_players:3,p_is_public:false}).code;
+  assert.throws(()=>call("admin_list_rooms",{p_token:admin.token}),/DEV_ACCESS_DENIED/);
+  assert.throws(()=>call("admin_delete_room",{p_token:other.token,p_code:code}),/DEV_ACCESS_DENIED/);
+  grantGoogleAdminFixture(admin);
+  assert.equal(call("dev_status",{p_token:admin.token}).is_dev,true);
+  const list=call("admin_list_rooms",{p_token:admin.token});
+  assert.ok(list.some(x=>x.code===code&&!x.is_public));
+  call("admin_delete_room",{p_token:admin.token,p_code:code});
+  assert.equal(store.roomsByCode.has(code),false);
 });
-
-test("Tony encerra uma sala privada em andamento, e troca de nome revoga o admin",()=>{
-  const old=process.env.UNO_ADMIN_PASSWORD;
-  process.env.UNO_ADMIN_PASSWORD="senha-aleatoria-apenas-para-testes";
-  try{
-    const t=call("register_guest",{p_nickname:"Tony"});
-    const a=call("register_guest",{p_nickname:"Abertura"});
-    const b=call("register_guest",{p_nickname:"Segundo"});
-    call("dev_auth",{p_token:t.token,p_key:process.env.UNO_ADMIN_PASSWORD});
-    const code=call("create_room",{p_token:a.token,p_name:"Partida privada",p_is_public:false,p_max_players:2}).code;
-    call("join_room",{p_token:b.token,p_code:code});
-    call("start_game",{p_token:a.token,p_code:code});
-    assert.equal(store.roomsByCode.get(code).game.status,"playing");
-    assert.ok(call("admin_list_rooms",{p_token:t.token}).some(r=>r.code===code&&r.status==="playing"));
-    call("admin_delete_room",{p_token:t.token,p_code:code});
-    assert.equal(store.roomsByCode.has(code),false);
-    assert.throws(()=>call("get_room_state",{p_token:a.token,p_code:code}),/ROOM_NOT_FOUND/);
-    call("update_nickname",{p_token:t.token,p_nickname:"Outra Identidade"});
-    call("update_nickname",{p_token:t.token,p_nickname:"Tony"});
-    assert.equal(call("dev_status",{p_token:t.token}).is_dev,false);
-    assert.throws(()=>call("admin_list_rooms",{p_token:t.token}),/DEV_ACCESS_DENIED/);
-    call("dev_auth",{p_token:t.token,p_key:process.env.UNO_ADMIN_PASSWORD});
-    assert.equal(call("dev_status",{p_token:t.token}).is_dev,true);
-  }finally{
-    if(old===undefined)delete process.env.UNO_ADMIN_PASSWORD;
-    else process.env.UNO_ADMIN_PASSWORD=old;
-  }
+test("Administrador Google encerra partida privada e mantém acesso ao mudar de nome",()=>{
+  const t=call("register_guest",{p_nickname:"Admin"});
+  const a=call("register_guest",{p_nickname:"Abertura"});
+  const b=call("register_guest",{p_nickname:"Segundo"});
+  grantGoogleAdminFixture(t);
+  const code=call("create_room",{p_token:a.token,p_name:"Partida privada",p_is_public:false,p_max_players:2}).code;
+  call("join_room",{p_token:b.token,p_code:code});
+  call("start_game",{p_token:a.token,p_code:code});
+  assert.equal(store.roomsByCode.get(code).game.status,"playing");
+  assert.ok(call("admin_list_rooms",{p_token:t.token}).some(r=>r.code===code&&r.status==="playing"));
+  call("admin_delete_room",{p_token:t.token,p_code:code});
+  assert.equal(store.roomsByCode.has(code),false);
+  assert.throws(()=>call("get_room_state",{p_token:a.token,p_code:code}),/ROOM_NOT_FOUND/);
+  call("update_nickname",{p_token:t.token,p_nickname:"Outra Identidade"});
+  assert.equal(call("dev_status",{p_token:t.token}).is_dev,true);
 });
 
 test("bot difícil espera 3 segundos e 2 segundos por carta consecutiva",()=>{
@@ -865,28 +850,21 @@ test("bot difícil espera 3 segundos e 2 segundos por carta consecutiva",()=>{
 });
 
 
-test("Tony autenticado entra como observador numa sala cheia e não ocupa uma vaga",()=>{
-  const old=process.env.UNO_ADMIN_PASSWORD;process.env.UNO_ADMIN_PASSWORD="outra-senha-forte-de-teste-2026";
-  try{
-    const a=call("register_guest",{p_nickname:"JogeA"});
-    const b=call("register_guest",{p_nickname:"JogeB"});
-    const dev=call("register_guest",{p_nickname:"Tony"});
-    const code=call("create_room",{p_token:a.token,p_name:"Sala lotada",p_max_players:2}).code;
-    call("join_room",{p_token:b.token,p_code:code});
-    call("dev_auth",{p_token:dev.token,p_key:process.env.UNO_ADMIN_PASSWORD});
-    call("join_room",{p_token:dev.token,p_code:code});
-    const r=store.roomsByCode.get(code);
-    assert.equal(r.host_id,dev.guest_id);
-    assert.equal(r.members.filter(m=>!m.spectator).length,2);
-    call("start_game",{p_token:dev.token,p_code:code});
-    assert.equal(r.game.turn_order.length,2);
-    assert.equal(call("get_room_state",{p_token:dev.token,p_code:code}).game.my_hand.length,0);
-  }finally{
-    if(old===undefined)delete process.env.UNO_ADMIN_PASSWORD;
-    else process.env.UNO_ADMIN_PASSWORD=old;
-  }
+test("Administrador Google entra como observador numa sala cheia e não ocupa uma vaga",()=>{
+  const a=call("register_guest",{p_nickname:"JogeA"});
+  const b=call("register_guest",{p_nickname:"JogeB"});
+  const dev=call("register_guest",{p_nickname:"Admin"});
+  const code=call("create_room",{p_token:a.token,p_name:"Sala lotada",p_max_players:2}).code;
+  call("join_room",{p_token:b.token,p_code:code});
+  grantGoogleAdminFixture(dev);
+  call("join_room",{p_token:dev.token,p_code:code});
+  const r=store.roomsByCode.get(code);
+  assert.equal(r.host_id,dev.guest_id);
+  assert.equal(r.members.filter(m=>!m.spectator).length,2);
+  call("start_game",{p_token:dev.token,p_code:code});
+  assert.equal(r.game.turn_order.length,2);
+  assert.equal(call("get_room_state",{p_token:dev.token,p_code:code}).game.my_hand.length,0);
 });
-
 
 test("Desuno denuncia simultaneamente todos os adversários em UNO há quatro segundos",()=>{
   const s=setup(),{room,g,a,b,bot}=s;

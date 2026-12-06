@@ -27,6 +27,16 @@ export function hydrateState(snapshot){
   const guests=new Map(),tokens=new Map(),rooms=new Map(),codes=new Map();
   for(const guest of snapshot.guests){
     if(!guest||typeof guest.id!=="string")continue;
+    // Never migrate legacy password-based administrator flags into Google grants.
+    delete guest.is_dev;
+    delete guest.dev_token_hash;
+    if (!guest.google_sub || !Array.isArray(guest.google_admin_sessions)) {
+      delete guest.google_admin_sessions;
+    } else {
+      guest.google_admin_sessions = guest.google_admin_sessions.filter(hash =>
+        typeof hash === "string" && /^[a-f0-9]{64}$/.test(hash) &&
+        Number.isFinite(guest.session_expires?.[hash]) && guest.session_expires[hash] > Date.now());
+    }
     guests.set(guest.id,guest);
   }
   for(const [hash,id] of snapshot.tokens){

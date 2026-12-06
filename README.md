@@ -11,13 +11,13 @@ npm start
 
 Para desenvolvimento local, use `npm run dev`. As verificações usam `npm test` e `npm run typecheck`.
 
-## Administrador Tony
+## Administrador por conta Google
 
-O apelido **Tony** exibe um campo de senha. O nome, sozinho, não concede acesso especial: a senha é verificada no servidor, com comparação segura e limite de tentativas por IP.
+Apenas a conta Google autorizada pelo proprietário, com e-mail verificado e token validado pelo servidor, recebe acesso de desenvolvedor. Apelidos não concedem privilégios.
 
-Para ativar o administrador no Render, abra **Web Service → Environment**, crie `UNO_ADMIN_PASSWORD` e informe a senha de administrador escolhida (mínimo de 8 caracteres). Salve e aguarde o deploy. **Nunca coloque a senha no GitHub, em um arquivo do front-end ou nesta documentação.**
+Não há mais senha administrativa nem variável adicional obrigatória. O endereço autorizado é comparado pelo hash SHA-256 no servidor. Sessões antigas devem sair e entrar novamente com Google; as permissões anteriores por senha não são migradas.
 
-Depois de autenticar, Tony pode visualizar e encerrar todas as salas armazenadas no servidor, públicas ou privadas, inclusive partidas em andamento. Antes da exclusão o painel pede confirmação. As partidas offline não ficam no servidor e só podem ser excluídas no próprio dispositivo. Ao mudar o apelido, o acesso administrativo é revogado e requer nova autenticação.
+Depois de autenticar, o administrador pode visualizar e encerrar todas as salas armazenadas no servidor, públicas ou privadas, inclusive partidas em andamento. Antes da exclusão o painel pede confirmação. As partidas offline não ficam no servidor e só podem ser excluídas no próprio dispositivo. O acesso pertence à sessão Google verificada e não depende do apelido; sair da conta ou expirar a sessão revoga o acesso correspondente.
 
 ## Sandbox e configurações
 
@@ -125,7 +125,7 @@ Há uma única carta física Espelho. Enquanto nenhum coringa real tiver sido jo
 
 ### Login Google e perfis · 5 de dezembro de 2026
 
-A tela inicial aceita visitantes e Google Identity Services. Um novo jogador recebe um retrato do acervo. O botão **Meu perfil** permite alterar apelido, escolher outro retrato, recortar uma foto, vincular Google ou encerrar a sessão. Um vínculo preserva o identificador usado nas partidas e revoga o token anterior de visitante. Uma conta Google já vinculada recupera seu perfil em outro dispositivo. Contas em conflito ficam separadas. A senha de administrador continua no servidor, e a autenticação administrativa fica vinculada à sessão em que a senha foi validada.
+A tela inicial aceita visitantes e Google Identity Services. Um novo jogador recebe um retrato do acervo. O botão **Meu perfil** permite alterar apelido, escolher outro retrato, recortar uma foto, vincular Google ou encerrar a sessão. Um vínculo preserva o identificador usado nas partidas e revoga o token anterior de visitante. Uma conta Google já vinculada recupera seu perfil em outro dispositivo. Contas em conflito ficam separadas. A autenticação administrativa fica vinculada exclusivamente à sessão Google cujo e-mail verificado corresponde à conta autorizada.
 
 | Configuração privada no Render | Finalidade |
 | --- | --- |
