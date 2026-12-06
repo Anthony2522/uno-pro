@@ -15,6 +15,7 @@ import { PlayerAvatar } from "./PlayerAvatar";
 import { PlayerStatsButton } from "./PlayerStats";
 import { CardBack, UnoCard } from "./UnoCard";
 import {SandboxCardPicker} from "./SandboxCardPicker";
+import {ArenaStars, DeckVortex} from "./ArenaSpace";
 
 const RING: Record<string, string> = { r: "ring-uno-r", y: "ring-uno-y", g: "ring-uno-g", b: "ring-uno-b" };
 const DOT: Record<string, string> = { r: "bg-uno-r", y: "bg-uno-y", g: "bg-uno-g", b: "bg-uno-b" };
@@ -28,6 +29,7 @@ export type GameActions = {
   uno: () => void;
   catchUno: () => void;
   negate: (color:CardColor)=>void;
+  chooseDetectiveTarget: (id:string)=>void;
   resolveDetective: (color:CardColor)=>void;
   resolveWildColor: (color:CardColor)=>void;
   acceptSkip: ()=>void;
@@ -66,7 +68,6 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
   const isSpectator=!!state.members.find(p=>p.id===me)?.spectator;
   const serverOffset=useMemo(()=>Date.now()-Date.parse(state.server_now),[state.server_now]);
   const dealEnd=game.deal_ends_at?Date.parse(game.deal_ends_at)+serverOffset:0;
-  const [pendingDetective,setPendingDetective]=useState<string|null>(null);
   const [pendingNegation,setPendingNegation]=useState(false);
   const [detectiveDismissed,setDetectiveDismissed]=useState(false);
   const [clock,setClock] = useState(Date.now());
@@ -184,12 +185,12 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
   const replacementIndex=replacement&&clock-replacementAt<6500&&clock>=replacementAt
     ?hand.lastIndexOf(replacement.card):-1;
   const detectiveActive=!!game.detective&&clock<new Date(game.detective.expires_at).getTime()&&!detectiveDismissed;
-  const detectiveColorOpen=!!game.detective_pending_color&&
+  const detectiveColorOpen=!!game.detective_pending_color&&!game.detective_pending_target&&
     (!game.detective||clock>=new Date(game.detective.expires_at).getTime()||detectiveDismissed);
   const played = game.turn_cards || [];
   const nine = game.nine;
   const canPlay = (c:string) => {
-    if(dealing || busy || nine || game.detective_pending_color || game.wild_color_pending_player || game.vortex_pending || forcedByBeer)return false;
+    if(dealing || busy || nine || game.detective_pending_player || game.wild_color_pending_player || game.vortex_pending || forcedByBeer)return false;
     if(game.powerless_remaining?.includes(me) && !/^[rygb][0-9]$/.test(c))return false;
     if(lockedColor && (isWild(c) || c[0]!==lockedColor))return false;
     if(!myTurn)return state.room.rules.cut &&
@@ -208,7 +209,7 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
     const prev=Number(cardValue(played[1]!))-Number(cardValue(played[0]!));
     return state.room.rules.sequence&&sequential&&Math.sign(diff)===Math.sign(prev);
   };
-  const canDrawNormal=myTurn&&!forcedByBeer&&!game.has_drawn&&!played.length&&!pending&&!nine&&!game.detective_pending_color&&!game.wild_color_pending_player&&!game.vortex_pending;
+  const canDrawNormal=myTurn&&!forcedByBeer&&!game.has_drawn&&!played.length&&!pending&&!nine&&!game.detective_pending_player&&!game.wild_color_pending_player&&!game.vortex_pending;
   // Only offer the extra draw button when the hand has no valid move. The pile remains available for strategic draws.
   const hasPlayableNormal=hand.some(c=>{
     if(game.powerless_remaining?.includes(me)&&!/^\d$/.test(cardValue(c)))return false;
@@ -216,7 +217,7 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
     return isPlayable(c,game.top_card,game.current_color);
   })||(hasNegation&&!!(lockedColor||game.powerless_remaining?.includes(me)));
   const showNormalDraw=canDrawNormal&&!hasPlayableNormal;
-  const canEndTurn=myTurn&&!nine&&!forcedByBeer&&(!pending||played.length>0)&&(game.has_drawn||played.length>0)&&!game.detective_pending_color&&!game.wild_color_pending_player&&!game.vortex_pending;
+  const canEndTurn=myTurn&&!nine&&!forcedByBeer&&(!pending||played.length>0)&&(game.has_drawn||played.length>0)&&!game.detective_pending_player&&!game.wild_color_pending_player&&!game.vortex_pending;
   const myCount = hand.length;
   // Row-major arrangement: first row is in sorted order, second row continues it.
   // Prefer one complete row; use two only if all cards cannot fit without shrinking.
@@ -359,7 +360,7 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
     }
   },[game.draw_moves,me,isSpectator,serverOffset]);
   function onCard(c: string) {
-    if(dealing)return;
+    if(dealing||game.detective_pending_player||game.wild_color_pending_player)return;
     if(!myTurn&&!isSpectator&&state.room.rules.cut&&!nine&&!busy){
       const retryAt=Math.max(cutRetryUntil,new Date(game.cut_retry_at||0).getTime());
       const openAt=new Date(game.cut_available_at??game.turn_started_at).getTime();
@@ -375,7 +376,7 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
       }
     }
     if (!canPlay(c)) {sfx("error");toast.error(lockedColor?(language==="en"?`Lock: only ${({r:"red",y:"yellow",g:"green",b:"blue"} as Record<string,string>)[lockedColor]} cards, no wilds.`:`Cadeado: só cartas ${COLOR_NAMES[lockedColor]}, sem coringas.`):tr("Essa carta não pode ser jogada agora."),{duration:3000});return;}
-    if(effectiveCard(c)==="X"){setDetectiveDismissed(false);setPendingDetective(c);return;}
+    if(effectiveCard(c)==="X")setDetectiveDismissed(false);
     // A wild, even a jump-in, is placed on the discard pile before choosing its color.
     actions.play(c);
   }
@@ -390,13 +391,14 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
       </div>}
       {roundEnding&&<p role="status" className="mx-auto mb-2 w-fit rounded-xl border border-warning/50 bg-navy/95 px-4 py-2 text-center text-xs font-bold text-warning shadow-glow sm:text-sm">{language==="en"?`Final card on the table · Match ends in ${revealRemaining}s`:`Última carta na mesa · Partida termina em ${revealRemaining}s`}</p>}
       <div className="uno-photo-arena" data-head-to-head={headToHead?"true":"false"} style={{"--seat-size":seatIds.length<=4?"clamp(44px,13vw,64px)":seatIds.length<=8?"clamp(35px,10vw,49px)":seatIds.length<=12?"clamp(29px,8vw,40px)":"clamp(23px,6.7vw,32px)","--seat-width":seatIds.length<=4?"76px":seatIds.length<=8?"64px":seatIds.length<=12?"53px":"42px"} as CSSProperties}>
+      <ArenaStars/>
       <section aria-label="Adversários" className="uno-opponents uno-seat-grid uno-seat-ring">
         {opponents.map((p) => {
           const turn=game.current_player===p.id&&!dealing;
           const pos=seatById.get(p.id);
           const blocked=activeSkips.some(e=>e.targets?.includes(p.id));
           return (
-            <div key={p.id} data-player-seat={p.id} style={{left:pos?.x+"%",top:headToHead?"max(10%, calc(var(--duel-seat-size) * 1.1 + 24px))":pos?.y+"%"}} role={state.room.sandbox?"button":undefined}
+            <div key={p.id} data-player-seat={p.id} style={{left:pos?.x+"%",top:`max(${pos?.y??10}%, calc(var(--safe-seat-size) * 1.1 + 24px))`}} role={state.room.sandbox?"button":undefined}
               tabIndex={state.room.sandbox?0:undefined}
               aria-label={state.room.sandbox?`Controlar ${p.nickname} no Sandbox`:`${p.nickname}, ${p.card_count} cartas`}
               onClick={()=>{if(state.room.sandbox)actions.sandboxSwitch?.(p.id)}}
@@ -523,6 +525,7 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
           <Ban className="uno-central-skip-icon size-24 animate-pop"/>
         </div>}
         <div className="uno-stack relative z-10 flex items-center gap-4 sm:gap-8">
+          <DeckVortex/>
           {pending>0&&<div key={pending} data-draw-total className="uno-debt-badge pointer-events-none absolute -top-11 left-1/2 z-20 -translate-x-1/2 rounded-2xl border-2 px-4 py-1 font-display text-3xl font-black tabular-nums text-white" aria-label={`${pending} cartas de come acumuladas`}>+{pending}</div>}
           <div className="uno-purchase-pile relative">
           {showNormalDraw&&<Button variant="hero" className="uno-buy-shortcut h-8 rounded-xl px-3 text-xs" onClick={actions.draw} disabled={busy}>{language==="en"?"Draw":"Comprar"}</Button>}
@@ -705,20 +708,23 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
           } as CSSProperties}><CardBack size="sm" className="!w-full"/></div>)}
         </div>,document.body
       )}
-      <Dialog open={!!pendingDetective} onOpenChange={open=>{if(!open)setPendingDetective(null)}}>
-        <DialogContent className="glass-strong rounded-3xl border-glass-border sm:max-w-md">
+      <Dialog open={!!game.detective_pending_target}>
+        <DialogContent onEscapeKeyDown={e=>e.preventDefault()} onPointerDownOutside={e=>e.preventDefault()}
+          className="glass-strong max-h-[85dvh] overflow-y-auto rounded-3xl border-glass-border sm:max-w-md [&>button:last-child]:hidden">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2"><Eye className="size-5 text-cyan"/> Coringa Detetive</DialogTitle>
-            <DialogDescription>{language==="en"?"First pick an opponent. After viewing their hand for up to 10 seconds, choose the color that puts them at a disadvantage.":"Primeiro escolha o adversário. Depois de inspecionar a mão dele por até 10 segundos, você poderá escolher a cor que mais o prejudica."}</DialogDescription>
+            <DialogDescription>{language==="en"?"Your card is already on the table. Choose an opponent to inspect their hand for up to 10 seconds, then choose a color.":"Sua carta já está na mesa. Escolha um adversário para inspecionar a mão por até 10 segundos e depois escolha a cor."}</DialogDescription>
           </DialogHeader>
           <div className="grid gap-2">
-            {game.turn_order.filter(id=>id!==me).map(id=>{
-              const player=byId.get(id);
-              return <Button key={id} type="button" variant="glass" className="h-12 justify-start rounded-xl"
-                onClick={()=>{const card=pendingDetective||"X";setPendingDetective(null);setDetectiveDismissed(false);actions.play(card,undefined,id)}}>
-                <Eye className="size-4"/> {player?.nickname??"Jogador"}
-              </Button>;
-            })}
+            {game.turn_order.filter(id=>id!==me).map(id=>byId.get(id)).filter((p):p is NonNullable<typeof p>=>!!p)
+              .sort((a,b)=>a.card_count-b.card_count||a.nickname.localeCompare(b.nickname)).map(player=>
+              <Button key={player.id} type="button" variant="glass" className="h-14 justify-start rounded-xl" disabled={busy}
+                onClick={()=>{setDetectiveDismissed(false);actions.chooseDetectiveTarget(player.id)}}>
+                <PlayerAvatar id={player.id} name={player.nickname} size="sm"/>
+                <span className="min-w-0 flex-1 truncate text-left">{player.nickname}</span>
+                <span className="shrink-0 rounded-lg bg-navy/80 px-2 py-1 tabular-nums text-cyan">{player.card_count} {language==="en"?(player.card_count===1?"card":"cards"):(player.card_count===1?"carta":"cartas")}</span>
+              </Button>
+            )}
           </div>
         </DialogContent>
       </Dialog>

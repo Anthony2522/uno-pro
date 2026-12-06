@@ -703,7 +703,7 @@
 /* Custom portrait arena: supplied blue/violet room and a real elliptical seat ring. */
 .uno-photo-game{position:relative;width:100%;max-width:min(100vw,560px);background:#111c4a;isolation:isolate;padding-inline:6px;}
 /* Prefer the full-resolution 9:16 asset; retain the old fallback for cached clients. */
-.uno-photo-game::before{content:"";position:absolute;inset:-2px -2px -8%;z-index:-1;pointer-events:none;background:#111c4a url('/game-table.webp') center top/cover no-repeat;background-image:url('/game-table-hd.webp'),url('/game-table.webp');background-position:center top,center top;background-size:cover,cover;transform:translateY(-6.5%);}
+.uno-photo-game::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 50% 35%,#252043 0%,#13132e 36%,#090b20 76%,#080b19 100%);}
 
 .uno-photo-arena{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;isolation:isolate;}
 .uno-photo-game .uno-table{position:absolute;inset:20% 16% 18%;width:auto;overflow:visible;z-index:2;pointer-events:none;}
@@ -786,8 +786,8 @@
 
 /* Reserve space above the top portrait for its existing 1.6x enlargement.
    The seat center stays fixed through turn changes; name and presence dot do not move. */
-.uno-photo-arena[data-head-to-head=true]{--duel-seat-size:var(--seat-size);}
-@media(max-height:620px){.uno-photo-arena[data-head-to-head=true]{--duel-seat-size:min(var(--seat-size),29px);}}
+.uno-photo-arena{--safe-seat-size:var(--seat-size);}
+@media(max-height:620px){.uno-photo-arena{--safe-seat-size:min(var(--seat-size),29px);}}
 /* A separate, fixed-height row before the hand avoids covering cards or resizing
    the arena when the turn changes. The local countdown stays above the flame. */
 .uno-turn-clock-slot{position:relative;z-index:21;flex:0 0 30px;display:flex;align-items:center;justify-content:center;pointer-events:none;}
@@ -834,3 +834,17 @@
 @keyframes uno-cut-card-launch{0%,40%{transform:translate3d(var(--cut-near-x),var(--cut-near-y),0) translate(-50%,-50%) scale(.75);opacity:0;}43%{opacity:1;}55%{transform:translate3d(var(--cut-to-x),var(--cut-to-y),0) translate(-50%,-50%) scale(1);opacity:1;}58%,100%{transform:translate3d(var(--cut-to-x),var(--cut-to-y),0) translate(-50%,-50%) scale(1);opacity:0;}}
 @keyframes uno-cut-impact-flash{0%,51%{transform:translate(-50%,-50%) scale(.3);opacity:0;}55%{opacity:1;}72%,100%{transform:translate(-50%,-50%) scale(1.7);opacity:0;}}
 @media(prefers-reduced-motion:reduce){.uno-cut-layer{display:none;}.uno-photo-game .uno-seat-cutting .uno-seat-avatar{visibility:inherit;}}
+
+/* Quiet procedural space, with a portal anchored to the two piles. */
+.uno-arena-stars{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none;mask-image:linear-gradient(180deg,transparent,#000 12%,#000 78%,transparent);}
+.uno-star-heading{position:absolute;inset:-110%;animation:uno-star-heading 150s linear infinite;}
+.uno-star-field{position:absolute;inset:0;width:100%;height:100%;opacity:.48;}
+.uno-star-field g{animation:uno-star-drift 28s linear infinite;}
+.uno-deck-vortex{position:absolute;z-index:-1;pointer-events:none;left:50%;top:65%;width:clamp(180px,57vw,315px);aspect-ratio:1;transform:translate(-50%,-50%) scaleY(.52);opacity:.72;overflow:visible;}
+.uno-deck-vortex svg{display:block;width:100%;height:100%;overflow:visible;}
+.uno-vortex-spiral{transform-origin:160px 160px;animation:uno-vortex-spin 24s linear infinite;}
+.uno-stack{isolation:isolate;}
+@keyframes uno-star-heading{to{transform:rotate(360deg)}}
+@keyframes uno-star-drift{to{transform:translateX(80px)}}
+@keyframes uno-vortex-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.uno-star-heading,.uno-star-field g,.uno-vortex-spiral{animation:none;}}

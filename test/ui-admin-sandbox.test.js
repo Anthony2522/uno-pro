@@ -298,9 +298,9 @@ test("duel top avatar keeps its enlarged portrait inside the arena; only local p
   const board=read("src/components/uno/GameTable.tsx");
   const css=read("src/styles.css");
   assert.match(board,/headToHead=!isSpectator&&seatIds\.length===2/);
-  assert.match(board,/top:headToHead\?"max\(10%, calc\(var\(--duel-seat-size\) \* 1\.1 \+ 24px\)\)"/);
-  assert.match(css,/--duel-seat-size:var\(--seat-size\)/);
-  assert.match(css,/--duel-seat-size:min\(var\(--seat-size\),29px\)/);
+  assert.ok(board.includes("top:`max(${pos?.y??10}%, calc(var(--safe-seat-size) * 1.1 + 24px))`"));
+  assert.match(css,/--safe-seat-size:var\(--seat-size\)/);
+  assert.match(css,/--safe-seat-size:min\(var\(--seat-size\),29px\)/);
   assert.match(css,/uno-seat-active \.uno-seat-avatar\{scale:1\.6/);
   assert.match(board,/myTurn&&!nine&&!game\.solo_paused&&<div className="uno-turn-clock" role="timer"/);
   assert.ok(board.indexOf('className="uno-turn-clock-slot"')<board.indexOf('<section data-my-hand'));
@@ -385,4 +385,19 @@ test("a cut animation is consumed once per public card-move ID",()=>{
   assert.match(board,/if\(m\.cut&&animatedCutMoves\.current\.has\(m\.id\)\)continue;/);
   assert.match(board,/animatedCutMoves\.current\.add\(m\.id\)/);
   assert.match(board,/animatedCutMoves\.current\.clear\(\)/);
+});
+
+test("procedural arena keeps vortex with both piles and avoids pointer interception",()=>{
+  const board=read("src/components/uno/GameTable.tsx"),css=read("src/styles.css");
+  assert.match(board,/<ArenaStars\/>/);assert.match(board,/uno-stack[^\n]*\n\s*<DeckVortex\/>/);
+  assert.doesNotMatch(css,/url\('\/game-table(?:-hd)?\.webp'\)/);
+  assert.match(css,/uno-deck-vortex\{[^}]*pointer-events:none/);
+  assert.match(css,/uno-star-heading 150s linear infinite/);
+});
+test("detective dialog follows committed server state and ranks public card counts",()=>{
+  const board=read("src/components/uno/GameTable.tsx");
+  assert.match(board,/open=\{!!game\.detective_pending_target\}/);
+  assert.match(board,/a\.card_count-b\.card_count/);
+  assert.match(board,/actions\.chooseDetectiveTarget\(player\.id\)/);
+  assert.doesNotMatch(board,/setPendingDetective/);
 });

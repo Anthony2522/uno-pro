@@ -77,6 +77,8 @@ export type GameState = {
   wild_pending_color?: boolean;
   wild_color_pending_player?: string|null;
   detective_pending_color?: boolean;
+  detective_pending_target?: boolean;
+  detective_pending_player?: string|null;
   machine_gun_new?: {card:string;nonce:number;at:string}|null;
   skip_reaction?: {target:string|null;expires_at:string}|null;
   detective?: {target:string;target_name:string;cards:string[];expires_at:string}|null;
@@ -252,6 +254,8 @@ export const api = {
   startGame: (token: string, code: string) => call("start_game", { p_token: token, p_code: code, p_deal_animation: true }),
   updateWinners: (token:string,code:string,winners:number)=>
     call<{ok:boolean;winners_target:number}>("update_winners",{p_token:token,p_code:code,p_winners:winners}),
+  chooseDetectiveTarget: (token:string,code:string,targetId:string)=>
+    call("choose_detective_target",{p_token:token,p_code:code,p_target_id:targetId}),
   resolveDetective: (token:string,code:string,color:CardColor)=>
     call("resolve_detective",{p_token:token,p_code:code,p_color:color}),
   resolveWildColor: (token:string,code:string,color:CardColor)=>

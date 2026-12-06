@@ -218,6 +218,7 @@ function RoomPage() {
     uno: () => act(() => api.callUno(token, code)),
     catchUno: () => act(() => api.catchUno(token, code)),
     negate: (color) => act(() => api.negateEffect(token,code,color)),
+    chooseDetectiveTarget: (id) => act(() => api.chooseDetectiveTarget(token,code,id)),
     resolveDetective: (color) => act(() => api.resolveDetective(token,code,color)),
     resolveWildColor: (color) => act(() => api.resolveWildColor(token,code,color)),
     acceptSkip: () => act(() => api.acceptSkip(token,code)),
