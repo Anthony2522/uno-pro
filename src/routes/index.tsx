@@ -8,7 +8,7 @@ import { ProfileDialog } from "@/components/uno/ProfileDialog";
 import { Dialog } from "@/components/ui/dialog";
 import { DosLogo } from "@/components/dos/DosLogo";
 import "@/components/universe/universe-background.css";
-export const Route=createFileRoute("/")({component:GamePicker,head:()=>({meta:[{title:"UNO Universe — Um universo de possibilidades"},{name:"description",content:"Explore UNO Universe, UNO Pro e DOS Pro. Escolha seu jogo e jogue com amigos."},{property:"og:title",content:"UNO Universe — Um universo de possibilidades"},{property:"og:description",content:"Explore UNO Universe, UNO Pro e DOS Pro. Escolha seu jogo e jogue com amigos."}]})});
+export const Route=createFileRoute("/")({component:GamePicker,head:()=>({meta:[{title:"UNO Universe"},{name:"description",content:"Jogue diferentes versões do UNO"},{property:"og:title",content:"UNO Universe"},{property:"og:description",content:"Jogue diferentes versões do UNO"}]})});
 function GamePicker(){
   const {guest}=useReadyGuest();const {language,toggleLanguage}=useLanguage();
   const en=language==="en";const [profile,setProfile]=useState(false);
