@@ -22,23 +22,40 @@ export const SOCIAL_PREVIEWS = {
     "name": "DOS Pro"
   }
 };
-export function previewForPath(pathname) {
-  if (/^\/dos(?:\/|$)/.test(pathname)) return SOCIAL_PREVIEWS.dos;
+// Invitation copy is deliberately separate from public game/lobby copy.
+export const INVITE_PREVIEWS = {
+  unoInvite: {
+    ...SOCIAL_PREVIEWS.uno,
+    title: "Você foi convidado para jogar UNO Pro!",
+    description: "Entre na sala, desafie seus amigos e prepare-se para o caos."
+  },
+  dosInvite: {
+    ...SOCIAL_PREVIEWS.dos,
+    title: "Você foi convidado para jogar DOS Pro!",
+    description: "Entre na sala e mostre sua estratégia nas cartas."
+  }
+};
+const validDosRoom = room => typeof room === "string" && /^D[A-F0-9]{6}$/i.test(room);
+export function previewForPath(pathname, searchParams = new URLSearchParams()) {
+  if (/^\/dos(?:\/|$)/.test(pathname)) {
+    return validDosRoom(searchParams.get("room")) ? INVITE_PREVIEWS.dosInvite : SOCIAL_PREVIEWS.dos;
+  }
+  if (/^\/sala\/[A-Z0-9]{6}\/?$/i.test(pathname)) return INVITE_PREVIEWS.unoInvite;
   if (/^\/(?:uno|sala)(?:\/|$)/.test(pathname)) return SOCIAL_PREVIEWS.uno;
   return SOCIAL_PREVIEWS.universe;
 }
 const escapeHtml = value => String(value).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 export function renderSocialPreview(html, url, origin) {
-  const preview = previewForPath(url.pathname);
+  const preview = previewForPath(url.pathname, url.searchParams);
   const image = origin + "/" + preview.image;
   // Preserve DOS invite query; do not expose unrelated query parameters.
   const page = new URL(origin);
   page.pathname = url.pathname;
   const room = url.searchParams.get("room");
-  if (preview === SOCIAL_PREVIEWS.dos && room && /^D[A-F0-9]{6}$/i.test(room)) page.searchParams.set("room", room);
+  if (preview.name === "DOS Pro" && validDosRoom(room)) page.searchParams.set("room", room);
   const values = {
     description: preview.description,
-    "theme-color": preview === SOCIAL_PREVIEWS.universe ? "#08080a" : preview === SOCIAL_PREVIEWS.dos ? "#281111" : "#080F2C",
+    "theme-color": preview === SOCIAL_PREVIEWS.universe ? "#08080a" : preview.name === "DOS Pro" ? "#281111" : "#080F2C",
     "og:site_name": preview.name,
     "og:title": preview.title,
     "og:description": preview.description,
