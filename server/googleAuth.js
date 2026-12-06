@@ -9,6 +9,13 @@ import { AVATAR_COUNT } from "./avatars.js";
 const challenges = new Map();
 const challengeTtl = 10 * 60_000;
 export const GOOGLE_SESSION_TTL = 30 * 24 * 60 * 60_000;
+// SHA-256 of the normalized, explicitly authorized Gmail address; not a password.
+// The repository is public: avoid storing the owner's email in clear text.
+const ADMIN_EMAIL_SHA256 = "cf227da96ffba960ab7352de39cebb8206ecc67358356702ae70e5cd82b9a6a8";
+export function isGoogleAdminEmail(email, allowedDigest = ADMIN_EMAIL_SHA256) {
+  return typeof email === "string" && /^[^\s@]+@gmail\.com$/i.test(email) &&
+    hashToken(email.toLowerCase()) === allowedDigest;
+}
 let keys = null;
 let keysExpire = 0;
 let keyFetch;
@@ -92,10 +99,10 @@ export async function verifyGoogleCredential(credential) {
     throw invalid;
   }
   if (!valid) throw invalid;
-  return { sub: payload.sub, nonce: payload.nonce };
+  return { sub: payload.sub, nonce: payload.nonce, email: payload.email };
 }
 
-function issueGoogleSession(guest) {
+function issueGoogleSession(guest, isAdmin) {
   const token = crypto.randomBytes(32).toString("hex");
   const hash = hashToken(token);
   guest.session_expires ??= {};
@@ -104,10 +111,19 @@ function issueGoogleSession(guest) {
   guest.session_expires[hash] = Date.now() + GOOGLE_SESSION_TTL;
   guest.tokenHash ??= hash;
   store.guestsByHash.set(hash, guest);
-  return { ...publicProfile(guest), token };
+  // Only a freshly verified Google login can grant this exact session access.
+  if (isAdmin) {
+    guest.google_admin_sessions ??= [];
+    guest.google_admin_sessions.push(hash);
+  } else {
+    // If the same Google subject no longer presents the authorized email, revoke old grants.
+    delete guest.google_admin_sessions;
+  }
+  return { ...publicProfile(guest), token, is_dev: isAdmin };
 }
 
-export async function googleLogin({ p_credential, p_token, p_nickname } = {}) {
+// The optional digest is an internal test seam; the RPC never accepts it from the client.
+export async function googleLogin({ p_credential, p_token, p_nickname } = {}, allowedDigest = ADMIN_EMAIL_SHA256) {
   const google = await verifyGoogleCredential(p_credential);
   const challenge = challenges.get(google.nonce);
   const visitor = p_token == null ? null : auth(p_token);
@@ -132,15 +148,16 @@ export async function googleLogin({ p_credential, p_token, p_nickname } = {}) {
   }
   if (visitor) {
     // Invalidate every visitor token so a pre-link browser session cannot
-    // inherit the linked account or any password-authenticated admin role.
+    // inherit the linked account or an administrative grant.
     for (const [hash, owner] of store.guestsByHash) {
       if (owner === visitor) revokeSession(visitor, hash);
     }
     delete guest.tokenHash;
     delete guest.is_dev;
     delete guest.dev_token_hash;
+    delete guest.google_admin_sessions;
   }
   guest.google_sub = google.sub;
   guest.last_seen = Date.now();
-  return issueGoogleSession(guest);
+  return issueGoogleSession(guest, isGoogleAdminEmail(google.email, allowedDigest));
 }

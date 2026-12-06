@@ -24,12 +24,12 @@ import { useRoom } from "@/lib/uno/useRoom";
 import {offlineStorageError} from "@/lib/uno/offlineRuntime";
 
 export const Route = createFileRoute("/sala/$code")({
-  head: ({ params }) => ({
+  head: () => ({
     meta: [
-      { title: "Jogue UNO pro: o UNO melhorado" },
-      { name: "description", content: "Jogue com amigos online e contra bots" },
-      { property: "og:title", content: "Jogue UNO pro: o UNO melhorado" },
-      { property: "og:description", content: "Jogue com amigos online e contra bots" },
+      { title: "UNO Pro — O clássico levado a outro nível" },
+      { name: "description", content: "Novas cartas, regras personalizáveis e possibilidades infinitas. Desafie seus amigos ou enfrente bots." },
+      { property: "og:title", content: "UNO Pro — O clássico levado a outro nível" },
+      { property: "og:description", content: "Novas cartas, regras personalizáveis e possibilidades infinitas. Desafie seus amigos ou enfrente bots." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],

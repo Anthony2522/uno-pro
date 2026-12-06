@@ -74,11 +74,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   head: () => ({
     // SPA build: charset, viewport, fonts and the stylesheet are in index.html.
     meta: [
-      { title: "UNO Pro — jogue UNO online com amigos" },
-      { name: "description", content: "Jogo de cartas multiplayer em tempo real. Crie uma sala, mande o link e jogue sem cadastro." },
+      { title: "UNO Universe — Um universo de possibilidades" },
+      { name: "description", content: "Explore várias versões do jogo UNO. Escolha seu jogo, desafie seus amigos e transforme cada partida em uma experiência única." },
       { name: "theme-color", content: "#080F2C" },
-      { property: "og:title", content: "UNO Pro — jogue UNO online com amigos" },
-      { property: "og:description", content: "Jogo de cartas multiplayer em tempo real, sem cadastro." },
+      { property: "og:title", content: "UNO Universe — Um universo de possibilidades" },
+      { property: "og:description", content: "Explore várias versões do jogo UNO. Escolha seu jogo, desafie seus amigos e transforme cada partida em uma experiência única." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],

@@ -140,9 +140,8 @@ function genCode() {
 export function revokeSession(guest, hash) {
   store.guestsByHash.delete(hash);
   if (guest.session_expires) delete guest.session_expires[hash];
-  if (guest.dev_token_hash === hash || (!guest.dev_token_hash && guest.tokenHash === hash)) {
-    delete guest.dev_token_hash;
-    guest.is_dev = false;
+  if (Array.isArray(guest.google_admin_sessions)) {
+    guest.google_admin_sessions = guest.google_admin_sessions.filter(session => session !== hash);
   }
 }
 
@@ -163,10 +162,6 @@ export function checkedNickname(value) {
 }
 
 export function updateProfile(guest, nickname, avatar) {
-  if (guest.nickname !== nickname) {
-    guest.is_dev = false;
-    delete guest.dev_token_hash;
-  }
   guest.nickname = nickname;
   if (avatar) Object.assign(guest, avatar);
   for (const room of store.rooms.values()) if (isMember(room, guest.id)) bump(room);

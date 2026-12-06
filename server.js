@@ -2,6 +2,7 @@
 // Serves the built React app from dist/, the game API at /api/rpc and live updates at /api/events.
 // Rooms run in memory and can be restored from persistent storage.
 import http from "node:http";
+import { renderSocialPreview } from "./server/socialPreview.js";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -24,7 +25,6 @@ const MAX_BODY = 8 * 1024;
 const ipLimiter = new TokenBucket({ capacity: 150, refillPerSec: 40 });
 const registerLimiter = new TokenBucket({ capacity: 15, refillPerSec: 15 / 600 }); // ~15 new nicknames / 10 min / IP
 const createLimiter = new TokenBucket({ capacity: 10, refillPerSec: 10 / 60 });
-const developerLimiter = new TokenBucket({ capacity: 5, refillPerSec: 5 / 600 }); // ~10 rooms / min / IP
 const googleLimiter = new TokenBucket({ capacity: 30, refillPerSec: 30 / 600 });
 const profileLimiter = new TokenBucket({ capacity: 20, refillPerSec: 20 / 600 });
 const SSE_PER_IP = 40;
@@ -192,9 +192,6 @@ async function handleRpc(req, res, url) {
   if (["google_login", "google_challenge"].includes(fn) && !googleLimiter.take(accountIp(req))) {
     return json(res, 429, { error: { code: "RATE_LIMITED", message: "RATE_LIMITED" } });
   }
-  if (fn === "dev_auth" && !developerLimiter.take(ip)) {
-    return json(res,429,{error:{code:"RATE_LIMITED",message:"Muitas tentativas de autenticação."}});
-  }
   if (["create_room","dos_create"].includes(fn) && !createLimiter.take(ip)) {
     return json(res, 429, { error: { code: "RATE_LIMITED", message: "Muitas salas criadas. Aguarde um minuto." } });
   }
@@ -202,7 +199,7 @@ async function handleRpc(req, res, url) {
     const data = DOS_RPC.includes(fn) ? trackedRpc(fn,args,await rpc("whoami",{p_token:args.p_token})) : await (fn === "update_profile" ? saveProfile(args) : trackedRpc(fn, args));
     if (DOS_RPC.includes(fn) && !["dos_state","dos_list"].includes(fn)) scheduleSave();
     if (fn === "auth_config") data.profile_photos_configured = photosEnabled();
-    if (["register_guest", "dev_auth", "google_login", "logout"].includes(fn)) scheduleSave();
+    if (["register_guest", "google_login", "logout"].includes(fn)) scheduleSave();
     if (fn === "google_login" && args.p_token) await retainLinkedPhoto(data.avatar_url);
     if (["google_login", "logout"].includes(fn)) await flushState();
     return json(res, 200, { data });
@@ -263,7 +260,7 @@ function handleStatic(req, res, url) {
     return res.end("Build não encontrado. Rode `npm install` (que executa `npm run build`) antes de `npm start`.");
   }
   // Missing asset files are real 404s; every other path is an app route (/, /sala/ABC123, …).
-  if (rel.startsWith("/assets/")) {
+  if (rel.startsWith("/assets/") || /^\/(?:uno-universe|uno-pro|dos-pro)-share\.jpg$/.test(rel)) {
     res.writeHead(404);
     return res.end();
   }
@@ -276,11 +273,7 @@ function handleStatic(req, res, url) {
   const hostHeader = req.headers.host || "";
   const host = /^[a-z0-9.-]+(?::[0-9]{1,5})?$/i.test(hostHeader) ? hostHeader : "localhost";
   const origin = `${secure ? "https" : "http"}://${host}`;
-  // index.html ships with valid absolute URLs even when a static host serves
-  // dist/ directly. For this Node server, keep room invite canonicals accurate.
-  const html = fs.readFileSync(index, "utf8")
-    .replace(/(<meta property="og:url" content=")[^"]*(")/,
-      (_match, before, after) => before + origin + url.pathname + after);
+  const html = renderSocialPreview(fs.readFileSync(index, "utf8"), url, origin);
   res.writeHead(200, {
     "Cross-Origin-Opener-Policy": "same-origin-allow-popups",
     "Content-Type": "text/html; charset=utf-8",
@@ -310,7 +303,7 @@ export function createServer() {
       });
     }
     if (url.pathname === "/api/events") return handleEvents(req, res, url);
-    if (url.pathname === "/api/health") return json(res, 200, { ok: true, uptime: Math.round(process.uptime()) });
+    if (url.pathname === "/api/health") return json(res, 200, { ok: true, uptime: Math.round(process.uptime()), version: process.env.RENDER_GIT_COMMIT || null });
     if (url.pathname.startsWith("/api/")) return json(res, 404, { error: { code: "NOT_FOUND", message: "NOT_FOUND" } });
     return handleStatic(req, res, url);
   });
@@ -332,7 +325,6 @@ if (isMain) {
     ipLimiter.gc();
     registerLimiter.gc();
     createLimiter.gc();
-    developerLimiter.gc();
     googleLimiter.gc();
     profileLimiter.gc();
   }, 60_000);

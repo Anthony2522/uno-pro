@@ -1,57 +1,69 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync,existsSync} from "node:fs";
+import sharp from "sharp";
+import http from "node:http";
 import {createServer} from "../server.js";
-
-const htmlSource=readFileSync(new URL("../index.html",import.meta.url),"utf8");
-const imagePath=new URL("../public/uno-pro-share.jpg",import.meta.url);
-
-test("sharing metadata uses the requested Portuguese copy and large image",()=>{
-  assert.match(htmlSource,/<title>Jogue UNO pro: o UNO melhorado<\/title>/);
-  assert.match(htmlSource,/content="Jogue com amigos online e contra bots"/);
-  assert.match(htmlSource,/og:image:width" content="1200"/);
-  assert.match(htmlSource,/og:image:height" content="628"/);
-  assert.match(htmlSource,/name="twitter:image"/);
-  assert.match(htmlSource,/property="og:url" content="https:\/\/uno-pro-xp6e\.onrender\.com\/"/);
-  assert.match(htmlSource,/property="og:image" content="https:\/\/uno-pro-xp6e\.onrender\.com\/uno-pro-share\.jpg"/);
-  assert.match(htmlSource,/name="twitter:image" content="https:\/\/uno-pro-xp6e\.onrender\.com\/uno-pro-share\.jpg"/);
-  assert.doesNotMatch(htmlSource,/__UNO_OG_(?:IMAGE|PAGE)_URL__/);
-  assert.ok(existsSync(imagePath),"Open Graph image must exist in public/");
-  const jpg=readFileSync(imagePath);
-  assert.equal(jpg[0],0xff);
-  assert.equal(jpg[1],0xd8);
+import {renderSocialPreview,SOCIAL_PREVIEWS} from "../server/socialPreview.js";
+const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
+const publicOrigin="https://uno-pro-xp6e.onrender.com";
+const cases=[["/","universe"],["/uno","uno"],["/sala/ABC123","uno"],["/dos","dos"],["/dos?room=DABC123","dos"]];
+const meta=(page,key)=>page.match(new RegExp('<meta (?:property|name)="'+key+'" content="([^"]*)"'))?.[1];
+function verify(page,route,key,origin){
+  const p=SOCIAL_PREVIEWS[key];
+  assert.equal(meta(page,"og:title"),p.title);
+  assert.equal(meta(page,"og:description"),p.description);
+  assert.equal(meta(page,"og:image"),origin+"/"+p.image);
+  assert.equal(meta(page,"og:image:secure_url"),origin+"/"+p.image);
+  assert.equal(meta(page,"twitter:image"),origin+"/"+p.image);
+  assert.equal(meta(page,"twitter:title"),p.title);
+  assert.equal(meta(page,"twitter:description"),p.description);
+  assert.equal(meta(page,"og:url"),origin+route);
+  assert.equal(meta(page,"og:image:width"),"1200");
+  assert.equal(meta(page,"og:image:height"),"628");
+  assert.ok(page.includes("<title>"+p.title+"</title>"));
+}
+test("static HTML defaults to UNO Universe",()=>verify(html,"/","universe",publicOrigin));
+test("each game and invite has independent crawler metadata",()=>{
+  for(const [route,key] of cases) verify(renderSocialPreview(html,new URL(route,publicOrigin),publicOrigin),route,key,publicOrigin);
+  const page=renderSocialPreview(html,new URL("/dos?room=DABC123&private=secret",publicOrigin),publicOrigin);
+  assert.equal(meta(page,"og:url"),publicOrigin+"/dos?room=DABC123");
+  assert.ok(!page.includes("private=secret"));
 });
-
-test("server provides crawler-readable absolute image URLs on home and room invites",async(t)=>{
-  if(!existsSync(new URL("../dist/index.html",import.meta.url))){
-    t.skip("requires Vite build in dist/");return;
+test("all three share images are real 1200 by 628 JPEGs",async()=>{
+  for(const p of Object.values(SOCIAL_PREVIEWS)){
+    const file=new URL("../public/"+p.image,import.meta.url);
+    assert.ok(existsSync(file),p.image+" must be uploaded before merge");
+    const info=await sharp(readFileSync(file)).metadata();
+    assert.equal(info.format,"jpeg");
+    assert.equal(info.width,1200);assert.equal(info.height,628);
   }
+});
+test("server responds with route-specific HTML and serves each image",async(t)=>{
+  if(!existsSync(new URL("../dist/index.html",import.meta.url))){t.skip("requires Vite build in dist/");return;}
   const server=createServer();
   await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
   t.after(()=>new Promise(resolve=>server.close(resolve)));
-  const port=server.address().port;
-  for(const route of ["/","/sala/ABC123"]){
-    const response=await fetch(`http://127.0.0.1:${port}${route}`,{
-      headers:{"Host":"uno-pro.example","X-Forwarded-Proto":"https"},
+  const local="http://127.0.0.1:"+server.address().port;
+  for(const [route,key] of cases){
+    // Node fetch (Undici) can replace the Host header with the connection host.
+    // Use native HTTP so the proxy/virtual-host integration is tested faithfully.
+    const response=await new Promise((resolve,reject)=>{
+      const req=http.get(local+route,{headers:{Host:"uno-pro.example","X-Forwarded-Proto":"https"}},res=>{
+        res.setEncoding("utf8");let body="";
+        res.on("data",chunk=>{body+=chunk;});
+        res.on("end",()=>resolve({status:res.statusCode,body}));
+        res.on("error",reject);
+      });
+      req.setTimeout(5000,()=>req.destroy(new Error("HTTP test timeout")));
+      req.on("error",reject);
     });
     assert.equal(response.status,200);
-    const page=await response.text();
-    const imageUrl=page.match(/property="og:image" content="([^"]+)"/)?.[1];
-    assert.ok(imageUrl,"Open Graph image is missing from the initial HTML");
-    const parsedImage=new URL(imageUrl);
-    assert.equal(parsedImage.protocol,"https:");
-    assert.equal(parsedImage.pathname,"/uno-pro-share.jpg");
-    assert.equal(parsedImage.hostname,"uno-pro-xp6e.onrender.com");
-    const pageUrl=page.match(/property="og:url" content="([^"]+)"/)?.[1];
-    assert.ok(pageUrl,"Open Graph page URL is missing from the initial HTML");
-    assert.equal(new URL(pageUrl).pathname,route);
-    assert.ok(page.includes('property="og:title" content="Jogue UNO pro: o UNO melhorado"'));
-    assert.ok(!page.includes("__UNO_OG_IMAGE_URL__"));
+    verify(response.body,route,key,"https://uno-pro.example");
   }
-  const image=await fetch(`http://127.0.0.1:${port}/uno-pro-share.jpg`);
-  assert.equal(image.status,200);
-  assert.match(image.headers.get("content-type")||"",/image\/jpeg/);
-  const bytes=new Uint8Array(await image.arrayBuffer());
-  assert.equal(bytes[0],0xff);
-  assert.equal(bytes[1],0xd8);
+  for(const p of Object.values(SOCIAL_PREVIEWS)){
+    const image=await fetch(local+"/"+p.image);
+    assert.equal(image.status,200);assert.match(image.headers.get("content-type"),/image\/jpeg/);
+    const bytes=new Uint8Array(await image.arrayBuffer());assert.equal(bytes[0],255);assert.equal(bytes[1],216);
+  }
 });

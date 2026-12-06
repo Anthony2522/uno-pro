@@ -11,13 +11,13 @@ npm start
 
 Para desenvolvimento local, use `npm run dev`. As verificações usam `npm test` e `npm run typecheck`.
 
-## Administrador Tony
+## Administrador por conta Google
 
-O apelido **Tony** exibe um campo de senha. O nome, sozinho, não concede acesso especial: a senha é verificada no servidor, com comparação segura e limite de tentativas por IP.
+Apenas a conta Google autorizada pelo proprietário, com e-mail verificado e token validado pelo servidor, recebe acesso de desenvolvedor. Apelidos não concedem privilégios.
 
-Para ativar o administrador no Render, abra **Web Service → Environment**, crie `UNO_ADMIN_PASSWORD` e informe a senha de administrador escolhida (mínimo de 8 caracteres). Salve e aguarde o deploy. **Nunca coloque a senha no GitHub, em um arquivo do front-end ou nesta documentação.**
+Não há mais senha administrativa nem variável adicional obrigatória. O endereço autorizado é comparado pelo hash SHA-256 no servidor. Sessões antigas devem sair e entrar novamente com Google; as permissões anteriores por senha não são migradas.
 
-Depois de autenticar, Tony pode visualizar e encerrar todas as salas armazenadas no servidor, públicas ou privadas, inclusive partidas em andamento. Antes da exclusão o painel pede confirmação. As partidas offline não ficam no servidor e só podem ser excluídas no próprio dispositivo. Ao mudar o apelido, o acesso administrativo é revogado e requer nova autenticação.
+Depois de autenticar, o administrador pode visualizar e encerrar todas as salas armazenadas no servidor, públicas ou privadas, inclusive partidas em andamento. Antes da exclusão o painel pede confirmação. As partidas offline não ficam no servidor e só podem ser excluídas no próprio dispositivo. O acesso pertence à sessão Google verificada e não depende do apelido; sair da conta ou expirar a sessão revoga o acesso correspondente.
 
 ## Sandbox e configurações
 
@@ -125,7 +125,7 @@ Há uma única carta física Espelho. Enquanto nenhum coringa real tiver sido jo
 
 ### Login Google e perfis · 5 de dezembro de 2026
 
-A tela inicial aceita visitantes e Google Identity Services. Um novo jogador recebe um retrato do acervo. O botão **Meu perfil** permite alterar apelido, escolher outro retrato, recortar uma foto, vincular Google ou encerrar a sessão. Um vínculo preserva o identificador usado nas partidas e revoga o token anterior de visitante. Uma conta Google já vinculada recupera seu perfil em outro dispositivo. Contas em conflito ficam separadas. A senha de administrador continua no servidor, e a autenticação administrativa fica vinculada à sessão em que a senha foi validada.
+A tela inicial aceita visitantes e Google Identity Services. Um novo jogador recebe um retrato do acervo. O botão **Meu perfil** permite alterar apelido, escolher outro retrato, recortar uma foto, vincular Google ou encerrar a sessão. Um vínculo preserva o identificador usado nas partidas e revoga o token anterior de visitante. Uma conta Google já vinculada recupera seu perfil em outro dispositivo. Contas em conflito ficam separadas. A autenticação administrativa fica vinculada exclusivamente à sessão Google cujo e-mail verificado corresponde à conta autorizada.
 
 | Configuração privada no Render | Finalidade |
 | --- | --- |
@@ -143,3 +143,11 @@ Em Render, o Google e os uploads são disponibilizados quando suas dependências
 O snapshot `version: 1` continua legível para as versões anteriores, e os novos campos são opcionais ao restaurar. Ao conectar um Redis vazio, o servidor importa um snapshot local existente quando o arquivo estiver acessível na mesma instância. O disco efêmero de uma instância anterior no Render não é uma cópia de segurança. Preserve a última implantação bem-sucedida antes de publicar. Em caso de rollback, reverta o deploy no Render, mantenha o banco e as variáveis de ambiente e revise o estado do deploy automático antes da próxima publicação.
 
 Verificações do recurso: `npm test`, `npm run typecheck` após o build, `npm run build` e `node scripts/verify-offline-shell.mjs`. Os testes incluem certificados e tokens de teste, vínculo, isolamento administrativo, revogação, restauração do snapshot e upload via REST Redis simulado.
+
+## Procedimento de publicação (obrigatório para mudanças no site)
+
+1. Implementar em branch, abrir PR e verificar o resultado dos testes automatizados. Corrigir falhas, não apenas abrir um PR.
+2. Após aprovação dos testes, mesclar na `main` quando o proprietário tiver autorizado a implementação. Não confundir commit/PR com publicação.
+3. Verificar a implantação do Render. O endpoint `/api/health` expõe o SHA público do commit implantado (`version`). O workflow **Verificação do site publicado** confere esse SHA, o HTML inicial das três rotas e dos convites, as imagens JPEG e o SVG do hall. Se falhar, investigar a implantação, sem afirmar que está no ar.
+4. Conferir mudanças visuais e fluxos de autenticação em navegador quando possível; informar separadamente o que não foi validado. A prévia de WhatsApp pode manter cache de links antigos; testar também uma URL nova sem alterar o destino da partida.
+5. Na entrega, registrar explicitamente commit, testes, merge, estado do deploy e verificações feitas. Se houver bloqueio, identificar exatamente o que falta.
