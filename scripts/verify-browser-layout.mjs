@@ -5,6 +5,7 @@ import {chromium} from "playwright";
 import {createServer} from "../server.js";
 import {proRpc,proSweep} from "../server/pro.js";
 import {store,hashToken} from "../server/game.js";
+import {start as mercyStart} from "../server/noMercy.js";
 const server=createServer();
 await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
 const origin="http://127.0.0.1:"+server.address().port;
@@ -264,6 +265,29 @@ try{
       assert.equal(await page.locator('[aria-label="Cartas da mão"] button').count(),8);
       await page.screenshot({path:"layout-screenshots/no-mercy-sandbox.png"});
       console.log("No Mercy hub, advanced settings, seven-card online game, token dialog and sandbox verified");
+    }finally{await page.close();}
+  }
+  // Load a completed offline Mercy save and verify the actual authenticated
+  // wallet sync, including retry after reload (not just the reward formula).
+  {
+    const guest=rpc("register_guest",{p_nickname:"Offline Wallet"});
+    const players=[{id:guest.guest_id,name:guest.nickname},{id:"bot-offline",name:"Quico",bot:true}];
+    const game=mercyStart(players);game.phase="finished";game.winner=guest.guest_id;game.placement=players.map(p=>p.id);
+    const receipt="test-mercy-"+guest.guest_id;
+    const page=await pageFor(guest,{width:390,height:844});
+    try{
+      await page.addInitScript(({owner,players,game,receipt})=>localStorage.setItem("unopro.mercy.local.v1:"+owner,JSON.stringify({offline:{players,game,me:owner,rewardId:receipt},sandbox:null})),{owner:guest.guest_id,players,game,receipt});
+      await page.goto(origin+"/no-mercy",{waitUntil:"domcontentloaded"});
+      await page.waitForFunction(owner=>JSON.parse(localStorage.getItem("unopro.offline.rewards.v1:"+owner)??"null")?.receipts.some(r=>r.sent),guest.guest_id,{timeout:15000});
+      assert.deepEqual(store.guestsById.get(guest.guest_id).wallet,{coins:15,diamonds:1});
+      await page.getByRole("button",{name:"Voltar para a sala offline"}).click();
+      await page.getByRole("button",{name:"Ver sala de espera"}).click();
+      assert.equal(await page.getByRole("button",{name:/copiar (link|convite)/i}).count(),0);
+      await page.reload({waitUntil:"domcontentloaded"});
+      await page.getByRole("button",{name:"Meu perfil"}).click();
+      await page.getByRole("heading",{name:"Recompensas"}).waitFor();
+      assert.deepEqual(store.guestsById.get(guest.guest_id).wallet,{coins:15,diamonds:1});
+      console.log("Offline Mercy receipt synced once and no share link");
     }finally{await page.close();}
   }
 }finally{
