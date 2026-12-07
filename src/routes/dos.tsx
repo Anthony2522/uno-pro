@@ -26,7 +26,7 @@ const secondary="flex items-center justify-center gap-2 rounded-xl border border
 const panel="rounded-3xl border border-white/10 bg-white/[0.045] p-4 sm:p-6";
 const input="w-full rounded-xl border border-white/15 bg-black/25 px-3 py-3 text-white outline-none focus:border-orange-400";
 const nameOf=(players:Player[],id:string|null)=>players.find(p=>p.id===id)?.name??"—";
-export const Route=createFileRoute("/dos")({validateSearch:(search:Record<string,unknown>):{room?:string}=>typeof search["room"]==="string"&&/^D[A-F0-9]{6}$/i.test(search["room"])?{room:search["room"].toUpperCase()}:{},component:DosPage,head:({match})=>{
+export const Route=createFileRoute("/dos")({validateSearch:(search:Record<string,unknown>):{room?:string}=>typeof search["room"]==="string"&&/^D[A-F0-9]{6}$/i.test(search["room"])?{room:search["room"].toUpperCase()}:{},component:DosAccessGate,head:({match})=>{
   const invite=!!match.search.room;
   const title=invite?"Você foi convidado para jogar DOS Pro!":"Jogue Dos pro";
   const description=invite?"Entre na sala e mostre sua estratégia nas cartas.":"Uma variante divertida do UNO";
@@ -49,6 +49,20 @@ async function rpc<T>(token:string,fn:string,args:Record<string,unknown>={}):Pro
   const response=await fetch("/api/rpc/dos_"+fn,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({p_token:token,...args}),cache:"no-store",signal:AbortSignal.timeout(10000)});
   const data=await response.json();if(!response.ok||data.error)throw Error(data.error?.message??"NETWORK");return data.data as T;
 }
+function DosAccessGate(){
+  const {isDev}=useReadyGuest();
+  const {language}=useLanguage();
+  const en=language==="en";
+  if(isDev)return <DosPage/>;
+  return <div className="flex min-h-dvh items-center justify-center bg-[#150b0b] px-5 text-white">
+    <section className={panel+" max-w-md text-center"}>
+      <h1 className="text-3xl font-black">DOS Pro — {en?"Coming soon":"Em Breve"}</h1>
+      <p className="mt-3 text-white/70">{en?"This game is currently in development.":"Este jogo está em desenvolvimento."}</p>
+      <Link to="/" className={secondary+" mt-6"}>{en?"Back to the game hub":"Voltar ao hub de jogos"}</Link>
+    </section>
+  </div>;
+}
+
 function DosPage(){
   const {guest}=useReadyGuest();const {language}=useLanguage();
   const en=language==="en";const t=(pt:string,eng:string)=>en?eng:pt;

@@ -196,6 +196,11 @@ async function handleRpc(req, res, url) {
     return json(res, 429, { error: { code: "RATE_LIMITED", message: "Muitas salas criadas. Aguarde um minuto." } });
   }
   try {
+    // DOS remains in development; enforce the same authenticated developer permission as the hub.
+    if (DOS_RPC.includes(fn)) {
+      const { is_dev } = await rpc("dev_status", { p_token: args.p_token });
+      if (!is_dev) throw new RpcError("DEV_ACCESS_DENIED", 403);
+    }
     const data = DOS_RPC.includes(fn) ? trackedRpc(fn,args,await rpc("whoami",{p_token:args.p_token})) : await (fn === "update_profile" ? saveProfile(args) : trackedRpc(fn, args));
     if (DOS_RPC.includes(fn) && !["dos_state","dos_list"].includes(fn)) scheduleSave();
     if (fn === "auth_config") data.profile_photos_configured = photosEnabled();
