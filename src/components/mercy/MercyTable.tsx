@@ -7,7 +7,6 @@ import {DEFAULT_CARD_SETTINGS} from "@/lib/uno/cardSettings";
 import {Skull,HelpCircle} from "lucide-react";
 import {Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription,DialogTrigger} from "@/components/ui/dialog";
 import {Button} from "@/components/ui/button";
-import {WinnerOverlay} from "@/components/uno/WinnerOverlay";
 import {ColorPicker} from "@/components/uno/ColorPicker";
 import {PlayerAvatar} from "@/components/uno/PlayerAvatar";
 import {useLanguage} from "@/lib/uno/i18n";
@@ -42,10 +41,9 @@ export function MercyManual(){
   </Dialog>;
 }
 type Pick={card:string;double:boolean};
-export function MercyTable({game,players,me,act,busy,canRematch,onRematch,onBack,online=false,sandbox=false,sandboxSwitch,sandboxControls}:{game:View;players:MercyParticipant[];me:string;act:(a:Action)=>void;busy:boolean;canRematch:boolean;onRematch:()=>void;onBack:()=>void;online?:boolean;sandbox?:boolean;sandboxSwitch?:((id:string)=>void)|undefined;sandboxControls?:ReactNode}){
+export function MercyTable({game,players,me,act,busy,online=false,sandbox=false,sandboxSwitch,sandboxControls}:{game:View;players:MercyParticipant[];me:string;act:(a:Action)=>void;busy:boolean;online?:boolean;sandbox?:boolean;sandboxSwitch?:((id:string)=>void)|undefined;sandboxControls?:ReactNode}){
   const {language}=useLanguage(),en=language==="en",t=(pt:string,eng:string)=>en?eng:pt;
-  const [now,setNow]=useState(Date.now()),[double,setDouble]=useState(false),[pick,setPick]=useState<Pick|null>(null),[confirm,setConfirm]=useState(false),[winnerDismissed,setWinnerDismissed]=useState(false);
-  useEffect(()=>{if(game.phase!=="finished")setWinnerDismissed(false)},[game.phase]);
+  const [now,setNow]=useState(Date.now()),[double,setDouble]=useState(false),[pick,setPick]=useState<Pick|null>(null),[confirm,setConfirm]=useState(false);
   useEffect(()=>{const id=window.setInterval(()=>setNow(Date.now()),250);return()=>clearInterval(id)},[]);
   const mine=game.turn===me&&game.phase==="turn"&&now>=(game.dealEndsAt??0)&&!game.out.includes(me),alive=game.ids.includes(me)&&!game.out.includes(me);
   const canDouble=mine&&game.coins.noMercy&&game.doubleLegal.some(Boolean)&&!game.combo;
@@ -81,7 +79,7 @@ export function MercyTable({game,players,me,act,busy,canRematch,onRematch,onBack
       {double&&<p role="status" className="mercy-arm-prompt">{t("Quer dobrar o poder de ataque de qual carta?","Which attack card do you want to double?")}</p>}</>,
     sandboxControls,minimum:game.minimum,frozen:game.phase!=="turn"||!alive,sandbox,
     discardEffect:card=><MercyDischarge card={card}/>,
-    overlay:<><MercyCommonEffects effects={state.game?.effects??[]} members={state.members} clock={now}/><WinnerOverlay open={game.phase==="finished"&&!winnerDismissed} winnerName={nameOf(players,game.winner)} isMe={game.winner===me} secondWinnerName="" secondIsMe={false} isHost={canRematch} canRematch={game.ids.length>=2} busy={busy} onRematch={onRematch} onClose={()=>{setWinnerDismissed(true);onBack();}} viewerId={me} placements={game.placement.map((id,i)=>({id,name:nameOf(players,id),rank:i+1}))} themeClass="mercy-theme" art={<><MercyCard card="W6" size="sm" className="animate-float [--rot:-20deg]"/><MercyCard card="y7" size="sm" className="animate-float [--rot:8deg] [animation-delay:0.5s]"/><MercyCard card="gS" size="sm" className="animate-float [--rot:22deg] [animation-delay:1s]"/></>}/><Dialog open={confirm} onOpenChange={setConfirm}><DialogContent className="mercy-theme glass-strong max-w-sm rounded-3xl"><DialogHeader><DialogTitle>{t("Tem certeza de que merece misericórdia?","Are you sure you deserve mercy?")}</DialogTitle><DialogDescription>{t("Sua mão será descartada e você receberá 7 cartas novas. Uso único.","Discard your hand and draw seven new cards. Single use.")}</DialogDescription></DialogHeader><span className="mx-auto size-24"><MercyToken/></span><div className="grid grid-cols-2 gap-3"><button className={secondary+" opacity-60"} disabled={busy||!mine} onClick={()=>{setConfirm(false);act({type:"mercy"});}}>{t("Sim","Yes")}</button><button className={primary} onClick={()=>setConfirm(false)}>{t("Não","No")}</button></div></DialogContent></Dialog>
+    overlay:<><MercyCommonEffects effects={state.game?.effects??[]} members={state.members} clock={now}/><Dialog open={confirm} onOpenChange={setConfirm}><DialogContent className="mercy-theme glass-strong max-w-sm rounded-3xl"><DialogHeader><DialogTitle>{t("Tem certeza de que merece misericórdia?","Are you sure you deserve mercy?")}</DialogTitle><DialogDescription>{t("Sua mão será descartada e você receberá 7 cartas novas. Uso único.","Discard your hand and draw seven new cards. Single use.")}</DialogDescription></DialogHeader><span className="mx-auto size-24"><MercyToken/></span><div className="grid grid-cols-2 gap-3"><button className={secondary+" opacity-60"} disabled={busy||!mine} onClick={()=>{setConfirm(false);act({type:"mercy"});}}>{t("Sim","Yes")}</button><button className={primary} onClick={()=>setConfirm(false)}>{t("Não","No")}</button></div></DialogContent></Dialog>
     <ColorPicker open={!!pick&&symbol(pick.card)!=="7"} onPick={c=>{if(pick)go(pick.card,pick.double,c)}} onClose={()=>setPick(null)} themeClass="mercy-theme"/>
     <Dialog open={!!pick&&symbol(pick.card)==="7"} onOpenChange={v=>{if(!v)setPick(null)}}><DialogContent className="mercy-theme glass-strong max-w-sm rounded-3xl"><DialogHeader><DialogTitle>{pick&&symbol(pick.card)==="7"?t("Com quem trocar sua mão?","Whose hand do you want to swap with?"):t("Escolha a cor","Choose the color")}</DialogTitle><DialogDescription>{pick?cardName(pick.card):""}</DialogDescription></DialogHeader>
       {pick&&<div className="flex justify-center"><MercyCard card={pick.card} doubled={pick.double}/></div>}
