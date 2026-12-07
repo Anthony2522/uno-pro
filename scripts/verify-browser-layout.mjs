@@ -248,9 +248,11 @@ try{
       await page.screenshot({path:"layout-screenshots/no-mercy-online.png"});
       await page.getByRole("button",{name:"UNO No Mercy — início",exact:true}).click();
       await page.getByRole("button",{name:/Criar sala Sandbox/}).click();
-      await page.getByRole("button",{name:"Adicionar carta",exact:true}).waitFor();
+      await page.getByRole("button",{name:"Pegar qualquer carta",exact:true}).waitFor();
       assert.equal(await page.locator('[aria-label="Cartas da mão"] button').count(),7);
-      await page.getByRole("button",{name:"Adicionar carta",exact:true}).click();
+      await page.getByRole("button",{name:"Pegar qualquer carta",exact:true}).click();
+      await page.getByRole("button",{name:"Número comum aleatório (0–9)"}).click();
+      await page.keyboard.press("Escape");
       assert.equal(await page.locator('[aria-label="Cartas da mão"] button').count(),8);
       await page.screenshot({path:"layout-screenshots/no-mercy-sandbox.png"});
       console.log("No Mercy hub, advanced settings, seven-card online game, token dialog and sandbox verified");
