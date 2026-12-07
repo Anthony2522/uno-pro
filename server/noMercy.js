@@ -63,12 +63,13 @@ function play(g,id,a,now,rng){
   g.discard.push(double?face(c)+"~"+n:c);g.color=col||a.color;resetUno(g,id);
   g.last={type:"play",id,card:top(g),at:now,lightning:n>g.minimum&&g.debt>0,double};
   g.cardMoves??=[];g.moveId=(g.moveId||0)+1;g.cardMoves.push({id:g.moveId,by:id,name:g.players.find(p=>p.id===id)?.name??"Jogador",card:top(g),previous_top,cut,lightning:g.last.lightning,at:now});g.cardMoves=g.cardMoves.slice(-50);
+  const move=g.cardMoves.at(-1);
   const debtBefore=g.debt;
   if(n){g.debt+=n;g.minimum=n;}
   if(s==="R"||s==="R2"||s==="WR4")g.direction*=-1;
-  if(s==="7"){const h=g.hands[id];g.hands[id]=g.hands[a.target];g.hands[a.target]=h;resetUno(g,id);resetUno(g,a.target);}
+  if(s==="7"){move.target=a.target;const h=g.hands[id];g.hands[id]=g.hands[a.target];g.hands[a.target]=h;resetUno(g,id);resetUno(g,a.target);}
   if(s==="0"){const hands=Object.fromEntries(active(g).map(pid=>[next(g,pid),g.hands[pid]]));for(const pid of active(g)){g.hands[pid]=hands[pid];resetUno(g,pid);}}
-  if(s==="A"||s==="WA")discardColor(g,id,g.color);
+  if(s==="A"||s==="WA"){const held=g.hands[id].length;discardColor(g,id,g.color);move.dumped=held-g.hands[id].length;}
   if(s==="WS"){for(const pid of active(g))if(g.hands[pid].length<24)draw(g,pid,24-g.hands[pid].length,rng);}
   g.combo={first:old?.first??c,last:c,mode,step:mode==="sequence"?Math.sign(Number(s)-Number(symbol(old.last))):0,skips:(old?.skips||0)+(s==="S"||(s==="R"&&active(g).length===2)?1:0),replay:s==="X"||!!old?.replay,nines:s==="9"?(old?.nines||0)+1:0};
   // Resolve swaps/discards/mercy threshold before any next turn or victory.
