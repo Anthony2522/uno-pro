@@ -169,3 +169,10 @@ button.mercy-card:disabled{opacity:.55}.mercy-card-selected{outline:2px solid #f
 @media(prefers-reduced-motion:reduce){.mercy-swap-card{display:none}}
 
 .mercy-photo-game:has(.mercy-swap-layer[data-involved=true]) .uno-hand-scroll{opacity:0;transition:opacity .15s;pointer-events:none}
+
+/* Larger tappable tokens; leave the clock in its original central lane. */
+.mercy-theme .uno-turn-clock-slot:has(.mercy-power-toolbar){flex-basis:46px}
+.mercy-power-toolbar .mercy-power{min-height:42px;padding:4px 6px;gap:4px;max-width:calc((100% - 94px)/2);font-size:13px}
+.mercy-power-toolbar .mercy-power .size-7{width:30px;height:30px;flex-shrink:0}
+.mercy-power[data-used=true]{opacity:.52;cursor:pointer}
+@media(max-width:360px){.mercy-power-toolbar .mercy-power{font-size:11px;padding:3px;gap:3px}.mercy-power-toolbar .mercy-power .size-7{width:25px;height:25px}}
