@@ -804,7 +804,7 @@ function grantGoogleAdminFixture(session) {
   guest.session_expires={[guest.tokenHash]:Date.now()+60_000};
   guest.google_admin_sessions=[guest.tokenHash];
 }
-test("Visitante Tony não tem privilégios; sessão Google autorizada exclui salas privadas",()=>{
+test("Visitante Tony não tem privilégios; desenvolvedor só exclui salas públicas",()=>{
   const admin=call("register_guest",{p_nickname:"Tony"});
   const other=call("register_guest",{p_nickname:"Outra pessoa"});
   const code=call("create_room",{p_token:other.token,p_name:"Privada",p_max_players:3,p_is_public:false}).code;
@@ -813,21 +813,29 @@ test("Visitante Tony não tem privilégios; sessão Google autorizada exclui sal
   grantGoogleAdminFixture(admin);
   assert.equal(call("dev_status",{p_token:admin.token}).is_dev,true);
   const list=call("admin_list_rooms",{p_token:admin.token});
-  assert.ok(list.some(x=>x.code===code&&!x.is_public));
-  call("admin_delete_room",{p_token:admin.token,p_code:code});
-  assert.equal(store.roomsByCode.has(code),false);
+  assert.ok(!list.some(x=>x.code===code));
+  for(const fn of ["admin_delete_room","dev_delete_public_room"])
+    assert.throws(()=>call(fn,{p_token:admin.token,p_code:code}),/DEV_ACCESS_DENIED/);
+  assert.equal(store.roomsByCode.has(code),true);
+  const pub=call("create_room",{p_token:other.token,p_name:"Publica",p_max_players:3,p_is_public:true}).code;
+  assert.ok(call("admin_list_rooms",{p_token:admin.token}).some(x=>x.code===pub&&x.is_public));
+  call("dev_delete_public_room",{p_token:admin.token,p_code:pub});
+  assert.equal(store.roomsByCode.has(pub),false);
 });
-test("Administrador Google encerra partida privada e mantém acesso ao mudar de nome",()=>{
+test("Desenvolvedor assume uma sala pública em andamento e pode excluí-la",()=>{
   const t=call("register_guest",{p_nickname:"Admin"});
   const a=call("register_guest",{p_nickname:"Abertura"});
   const b=call("register_guest",{p_nickname:"Segundo"});
   grantGoogleAdminFixture(t);
-  const code=call("create_room",{p_token:a.token,p_name:"Partida privada",p_is_public:false,p_max_players:2}).code;
+  const code=call("create_room",{p_token:a.token,p_name:"Partida publica",p_is_public:true,p_max_players:2}).code;
   call("join_room",{p_token:b.token,p_code:code});
   call("start_game",{p_token:a.token,p_code:code});
   assert.equal(store.roomsByCode.get(code).game.status,"playing");
+  call("join_room",{p_token:t.token,p_code:code});
+  assert.equal(store.roomsByCode.get(code).host_id,t.guest_id);
+  assert.ok(store.roomsByCode.get(code).members.find(m=>m.guest_id===t.guest_id).spectator);
   assert.ok(call("admin_list_rooms",{p_token:t.token}).some(r=>r.code===code&&r.status==="playing"));
-  call("admin_delete_room",{p_token:t.token,p_code:code});
+  call("dev_delete_public_room",{p_token:t.token,p_code:code});
   assert.equal(store.roomsByCode.has(code),false);
   assert.throws(()=>call("get_room_state",{p_token:a.token,p_code:code}),/ROOM_NOT_FOUND/);
   call("update_nickname",{p_token:t.token,p_nickname:"Outra Identidade"});
