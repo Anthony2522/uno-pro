@@ -123,8 +123,18 @@ try{
       await page.goto(origin+"/",{waitUntil:"domcontentloaded"});
       await page.getByText("Em Breve",{exact:true}).waitFor({state:"visible"});
       const dosLink=page.getByRole("link",{name:"DOS Pro",exact:true});
-      if(allowed){await dosLink.waitFor({state:"visible"});await page.getByText("Acesso desenvolvedor",{exact:true}).waitFor({state:"visible"});await page.getByRole("button",{name:/Dev teste/}).click();await page.getByRole("dialog").getByText("Acesso desenvolvedor",{exact:true}).waitFor({state:"visible"});}
+      if(allowed)await dosLink.waitFor({state:"visible"});
       else assert.equal(await dosLink.count(),0);
+      const badge=page.getByText("Acesso desenvolvedor",{exact:true});
+      assert.equal(await badge.count(),0,"Developer label must not appear in the hub");
+      await page.getByRole("button",{name:identity.nickname,exact:true}).click();
+      const profile=page.getByRole("dialog");
+      await profile.waitFor({state:"visible"});
+      if(allowed)await profile.getByText("Acesso desenvolvedor",{exact:true}).waitFor({state:"visible"});
+      else assert.equal(await profile.getByText("Acesso desenvolvedor",{exact:true}).count(),0);
+      await page.keyboard.press("Escape");
+      await profile.waitFor({state:"hidden"});
+      assert.equal(await badge.count(),0,"Developer label must disappear when profile closes");
       const response=await page.request.post(origin+"/api/rpc/dos_list",{data:{p_token:identity.token}});
       assert.equal(response.status(),allowed?200:403);
       if(!allowed){
@@ -140,6 +150,7 @@ try{
       await page.goto(origin+route,{waitUntil:"domcontentloaded"});
       const create=page.getByRole("button",{name:"Criar sala",exact:true}).first();
       await create.waitFor({state:"visible",timeout:15000});
+      assert.equal(await page.getByText(/^(Acesso dev|Acesso desenvolvedor|Developer access|Developer)$/).count(),0,"No developer label in lobby header");
       await page.screenshot({path:"layout-screenshots/lobby"+route.replace("/","-")+".png"});
       await create.click();
       const dialog=page.getByRole("dialog");
