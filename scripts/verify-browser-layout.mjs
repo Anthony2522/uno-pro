@@ -13,7 +13,7 @@ await mkdir("layout-screenshots",{recursive:true});
 const rpc=(fn,args)=>proRpc(fn,args);
 function makeFixture(n){
   const players=Array.from({length:n},(_,i)=>rpc("register_guest",{p_nickname:"Jogador "+(i+1)}));
-  const host=players[0],{code}=rpc("create_room",{p_token:host.token,p_name:"Visual "+n,p_max_players:n});
+  const host=players[0],{code}=rpc("create_room",{p_token:host.token,p_name:"Visual "+n,p_max_players:n,p_is_public:false});
   for(const p of players.slice(1))rpc("join_room",{p_token:p.token,p_code:code});
   rpc("start_game",{p_token:host.token,p_code:code});
   const game=store.roomsByCode.get(code).game,order=game.turn_order;
@@ -116,6 +116,22 @@ try{
       await page.goto(origin+route,{waitUntil:"domcontentloaded"});
       const create=page.getByRole("button",{name:"Criar sala",exact:true}).first();
       await create.waitFor({state:"visible",timeout:15000});
+      const art=page.locator("[data-public-room-art]");
+      await art.waitFor({state:"visible",timeout:15000});
+      const geometry=await art.evaluate(el=>{
+        const bounds=el.getBoundingClientRect();
+        return {width:bounds.width,height:bounds.height,cards:[...el.children].map(c=>{
+          const target=c.querySelector(":scope > span")||c;
+          const r=target.getBoundingClientRect();
+          return {width:target.offsetWidth,height:target.offsetHeight,left:r.left-bounds.left,right:r.right-bounds.left,top:r.top-bounds.top,bottom:r.bottom-bounds.top};
+        })};
+      });
+      assert.equal(geometry.cards.length,3,route+" must show three decorative cards");
+      for(const c of geometry.cards){
+        assert.ok(c.width>=40&&c.width<=49&&c.height>=55&&c.height<=73,route+" unexpected card size "+JSON.stringify(c));
+        assert.ok(c.left>=-8&&c.right<=geometry.width+8&&c.top>=-8&&c.bottom<=geometry.height+8,route+" decoration escapes its box "+JSON.stringify(c));
+      }
+      console.log("Public room decoration verified",route,JSON.stringify(geometry));
       await page.screenshot({path:"layout-screenshots/lobby"+route.replace("/","-")+".png"});
       await create.click();
       const dialog=page.getByRole("dialog");
