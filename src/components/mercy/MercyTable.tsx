@@ -12,7 +12,7 @@ import {PlayerAvatar} from "@/components/uno/PlayerAvatar";
 import {useLanguage} from "@/lib/uno/i18n";
 import type {OnlineStats,Wallet} from "@/lib/uno/api";
 import {preferredAvatar} from "../../../server/avatars.js";
-import {COLORS,colorOf,symbol,attack,deck,type Action,type Color,type MercyPlayer,type View,type MercyRules} from "../../../server/noMercy.js";
+import {colorOf,symbol,attack,deck,type Action,type Color,type MercyPlayer,type View,type MercyRules} from "../../../server/noMercy.js";
 import {MercyCard,MercyBack,MercyToken,cardName} from "./MercyCard";
 export type MercyParticipant=MercyPlayer&{online_stats?:OnlineStats;wallet?:Wallet;spectator?:boolean};
 const secondary="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-white/15 bg-black/30 px-3 py-2 text-sm font-semibold text-white transition hover:bg-white/10 disabled:opacity-35 disabled:cursor-not-allowed";
@@ -46,7 +46,7 @@ export function MercyTable({game,players,me,act,busy,canRematch,onRematch,onBack
   const [now,setNow]=useState(Date.now()),[double,setDouble]=useState(false),[pick,setPick]=useState<Pick|null>(null),[confirm,setConfirm]=useState(false),[winnerDismissed,setWinnerDismissed]=useState(false);
   useEffect(()=>{if(game.phase!=="finished")setWinnerDismissed(false)},[game.phase]);
   useEffect(()=>{const id=window.setInterval(()=>setNow(Date.now()),250);return()=>clearInterval(id)},[]);
-  const mine=game.turn===me&&game.phase==="turn"&&!game.out.includes(me),alive=game.ids.includes(me)&&!game.out.includes(me);
+  const mine=game.turn===me&&game.phase==="turn"&&now>=(game.dealEndsAt??0)&&!game.out.includes(me),alive=game.ids.includes(me)&&!game.out.includes(me);
   const canDouble=mine&&game.coins.noMercy&&game.doubleLegal.some(Boolean)&&!game.combo;
   useEffect(()=>{if(!canDouble)setDouble(false);if(game.phase!=="turn"){setPick(null);setConfirm(false);}},[canDouble,game.phase]);
   const go=(card:string,boost:boolean,color?:Color,target?:string)=>{
@@ -60,7 +60,7 @@ export function MercyTable({game,players,me,act,busy,canRematch,onRematch,onBack
   // Adapt the authoritative No Mercy view to the original UNO Pro presentation.
   // Never run UNO Pro rule validation or send UNO Pro RPCs for this mode.
   const state:RoomState={me,server_now:new Date(now).toISOString(),room:{id:"mercy",code:"mercy",name:"UNO No Mercy",is_public:false,max_players:game.ids.length,host_id:me,status:"playing",rules:{...game.rules,stack:true},cards_enabled:DEFAULT_CARD_SETTINGS,initial_cards:7,winners_target:1,local_only:!online,sandbox},members:players.map(p=>({id:p.id,nickname:p.name,online:true,is_host:false,card_count:game.counts[p.id]??0,uno_called:!!game.uno[p.id],bot:!!p.bot,spectator:!game.ids.includes(p.id),...(p.online_stats?{online_stats:p.online_stats}:{}),...(p.wallet?{wallet:p.wallet}:{})})),game:{
-    status:game.phase==="finished"?"finished":"playing",top_card:game.top,current_color:game.color,direction:game.direction===-1?-1:1,current_player:game.phase==="turn"?game.turn:null,turn_order:game.ids,draw_count:game.deckCount,discard_count:1,has_drawn:false,drawn_card:null,winner_id:game.winner,last_action:null,round:1,seq:game.seq,turn_started_at:new Date(game.deadline-20000).toISOString(),my_hand:game.hand,pending_uncounterable:false,effects:[],last_draw:null,turn_cards:game.combo?[game.top]:[],pending_draw:game.debt,can_catch_uno:!!catchTarget,nine:game.nine?{...game.nine,deadline:new Date(game.nine.deadline).toISOString()}:null,
+    status:game.phase==="finished"?"finished":"playing",top_card:game.top,current_color:game.color,direction:game.direction===-1?-1:1,current_player:game.phase==="turn"?game.turn:null,turn_order:game.ids,draw_count:game.deckCount,discard_count:1,has_drawn:false,drawn_card:null,winner_id:game.winner,last_action:null,round:1,seq:game.seq,turn_started_at:new Date(game.deadline-20000).toISOString(),deal_ends_at:game.dealEndsAt?new Date(game.dealEndsAt).toISOString():null,my_hand:game.hand,pending_uncounterable:false,effects:[],last_draw:null,turn_cards:game.combo?[game.top]:[],pending_draw:game.debt,pending_draw_deadline:game.debt?new Date(game.deadline).toISOString():null,can_catch_uno:!!catchTarget,nine:game.nine?{...game.nine,deadline:new Date(game.nine.deadline).toISOString()}:null,
     card_moves:game.cardMoves??[],draw_moves:game.drawMoves??[],
     can_answer_draw:game.debt>0?game.hand.some((_,i)=>game.legal[i]||game.doubleLegal[i]):true
   }};
