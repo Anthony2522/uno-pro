@@ -39,6 +39,11 @@ export function start(players,options={},now=Date.now(),rng=Math.random){
   for(const id of ids)draw(g,id,INITIAL_CARDS,rng);
   g.initialDealDone=true;return g;
 }
+// The same eight-second dealing presentation used by UNO Pro; the rule engine
+// remains immediately playable in standalone simulations and Sandbox.
+export function beginDeal(g,now=Date.now()){
+  g.dealEndsAt=now+8000;g.deadline=g.dealEndsAt+20000;g.botAt=g.dealEndsAt+1200;return g;
+}
 function compatible(g,c){return !colorOf(c)||colorOf(c)===g.color||symbol(c)===symbol(top(g));}
 function comboMode(g,c){const b=g.combo;if(!b)return null;const s=symbol(c),prev=symbol(b.last);if(s===symbol(b.first)&&g.rules.repeat&&b.mode!=="sequence")return "repeat";const d=Number(s)-Number(prev);if(g.rules.sequence&&numeric(c)&&numeric(b.last)&&colorOf(c)===colorOf(b.last)&&Math.abs(d)===1&&b.mode!=="repeat"&&(!b.step||Math.sign(d)===b.step))return "sequence";return null;}
 export function legal(g,id,c,double=false){
@@ -80,6 +85,7 @@ function play(g,id,a,now,rng){
   end(g,now,rng);
 }
 export function act(state,id,a,now=Date.now(),rng=Math.random){
+  if(now<(state.dealEndsAt??0))fail("DEALING");
   if(!a||typeof a.type!=="string"||state.phase==="finished")fail("INVALID_ACTION");const g=clone(state);g.now=now;
   if(a.type==="revive"||a.type==="decline"){
     if(g.phase!=="mercy-choice"||g.event.id!==id)fail("NOT_ELIMINATED");
@@ -135,7 +141,7 @@ export function botAction(g,id,rng=Math.random,hard=true,allowCoins=true){
   return {type:g.combo?"end":"draw"};
 }
 export function tick(state,now=Date.now(),rng=Math.random){
-  if(state.phase==="finished")return state;
+  if(state.phase==="finished"||now<(state.dealEndsAt??0))return state;
   const g=clone(state);g.now=now;
   if(g.phase==="animation"&&now>=g.event.until){
     const e=g.event;
@@ -160,4 +166,4 @@ export function tick(state,now=Date.now(),rng=Math.random){
   g.seq++;return g;
 }
 export function forfeit(state,id,now=Date.now(),rng=Math.random){if(state.phase==="finished"||!alive(state,id))return state;const g=clone(state);g.now=now;g.out.push(id);g.eliminatedOrder.push(id);g.coins[id]={mercy:false,noMercy:false};discardHand(g,id);if(g.turn===id){g.debt=0;g.minimum=0;resetTurn(g,next(g,id),now);}if(g.nine){g.nine.eligible=g.nine.eligible.filter(x=>x!==id);g.nine.pressed=g.nine.pressed.filter(x=>x!==id);}if(g.phase==="turn")scheduleElimination(g,now);g.seq++;return g;}
-export function publicView(g,id){return {ids:g.ids,phase:g.phase,turn:g.turn,direction:g.direction,color:g.color,debt:g.debt,minimum:g.minimum,top:top(g),deckCount:g.draw.length,hand:g.hands[id]??[],counts:Object.fromEntries(g.ids.map(p=>[p,g.hands[p].length])),out:g.out,revived:g.revived,coins:g.coins[id]??{mercy:false,noMercy:false},rules:g.rules,uno:g.uno,unoSince:g.unoSince,combo:!!g.combo,legal:(g.hands[id]??[]).map(c=>legal(g,id,c)),doubleLegal:(g.hands[id]??[]).map(c=>legal(g,id,c,true)),event:g.event,nine:g.nine,winner:g.winner,placement:g.placement,seq:g.seq,deadline:g.deadline,last:g.last,cardMoves:g.cardMoves??[],drawMoves:g.drawMoves??[]};}
+export function publicView(g,id){return {dealEndsAt:g.dealEndsAt,ids:g.ids,phase:g.phase,turn:g.turn,direction:g.direction,color:g.color,debt:g.debt,minimum:g.minimum,top:top(g),deckCount:g.draw.length,hand:g.hands[id]??[],counts:Object.fromEntries(g.ids.map(p=>[p,g.hands[p].length])),out:g.out,revived:g.revived,coins:g.coins[id]??{mercy:false,noMercy:false},rules:g.rules,uno:g.uno,unoSince:g.unoSince,combo:!!g.combo,legal:(g.hands[id]??[]).map(c=>legal(g,id,c)),doubleLegal:(g.hands[id]??[]).map(c=>legal(g,id,c,true)),event:g.event,nine:g.nine,winner:g.winner,placement:g.placement,seq:g.seq,deadline:g.deadline,last:g.last,cardMoves:g.cardMoves??[],drawMoves:g.drawMoves??[]};}
