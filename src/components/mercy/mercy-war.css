@@ -1,0 +1,392 @@
+/* War layer: scarred steel, ash and blood. Everything here is scoped to No Mercy. */
+@property --mercy-sweep {syntax:"<percentage>";inherits:false;initial-value:-40%}
+
+/* ───── Battlefield surface ───── */
+.mercy-theme .mercy-photo-game::before {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='560' fill='none'%3E%3Cpath d='M0 92l46 14 18-9 39 31 8 34 27 12M103 128l33-8 12-21M420 330l-52-6-21 27-44 3-17 31-36 9M347 351l-3 38 19 22M96 560l17-49-9-29 22-38-4-31M113 511l39-18 11-27M300 0l-9 41 18 24-14 37 8 27' stroke='%23000' stroke-opacity='.34' stroke-width='1.4'/%3E%3Cpath d='M1 94l46 14 18-9 39 31M420 332l-52-6-21 27-44 3M301 2l-9 41 18 24' stroke='%23fff' stroke-opacity='.07'/%3E%3Cpath d='M40 300l58-33M52 312l33-19M290 180l70-44M310 190l28-18M210 480l61-21M170 40l24 38' stroke='%23fff' stroke-opacity='.05'/%3E%3C/svg%3E") center/420px 560px,
+    radial-gradient(ellipse at 50% 38%,#55525700 0%,#00000000 40%,#00000066 100%),
+    radial-gradient(ellipse at 50% 36%,#504d52 0%,#3b393e 40%,#29272c 72%,#1b191d 100%);
+}
+.mercy-theme .mercy-photo-game {position:relative;isolation:isolate}
+.mercy-theme .mercy-photo-game::after {
+  content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;
+  box-shadow:inset 0 0 70px 6px #5c0d1a55;animation:mercy-smoulder 5.5s ease-in-out infinite alternate;
+}
+@keyframes mercy-smoulder {from{opacity:.45}to{opacity:1}}
+.mercy-theme .mercy-photo-game[data-my-turn=true]::after {box-shadow:inset 0 0 80px 12px #a4162b66}
+
+/* Armoured plate under both piles, with rivets. */
+.mercy-photo-game .uno-stack::before {
+  inset:-18px -23px;border:2px solid #121013;border-radius:10px;
+  clip-path:polygon(14px 0,calc(100% - 22px) 0,calc(100% - 16px) 5px,calc(100% - 9px) 0,100% 12px,100% calc(100% - 14px),calc(100% - 13px) 100%,26px 100%,20px calc(100% - 5px),13px 100%,0 calc(100% - 12px),0 62%,5px 58%,0 52%,0 13px);
+  background:
+    radial-gradient(circle at 12px 12px,#b9aeb0 0 1.5px,#39343a 2.5px 4px,transparent 4.6px),
+    radial-gradient(circle at calc(100% - 12px) 12px,#b9aeb0 0 1.5px,#39343a 2.5px 4px,transparent 4.6px),
+    radial-gradient(circle at 12px calc(100% - 12px),#b9aeb0 0 1.5px,#39343a 2.5px 4px,transparent 4.6px),
+    radial-gradient(circle at calc(100% - 12px) calc(100% - 12px),#b9aeb0 0 1.5px,#39343a 2.5px 4px,transparent 4.6px),
+    repeating-linear-gradient(96deg,#ffffff07 0 1px,transparent 1px 4px),
+    linear-gradient(155deg,#5a565b,#3c393f 45%,#2b282e);
+  box-shadow:inset 0 0 0 3px #26232880,inset 0 1px 0 4px #ffffff10;
+}
+.mercy-photo-game .uno-discard-frame {box-shadow:0 0 18px -2px currentColor,inset 0 0 12px #000a}
+.mercy-photo-game .uno-purchase-pile>button:enabled:hover {filter:drop-shadow(0 0 8px #e0405c)}
+.mercy-photo-game .uno-purchase-pile>button:enabled:active {transform:translateY(2px) rotate(-2deg) scale(.96)}
+
+/* Card stock: worn back, lift on hover. */
+.mercy-back-art::after {
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:
+    linear-gradient(63deg,transparent 21%,#ffd9c93a 21.4%,transparent 22%),
+    linear-gradient(112deg,transparent 68%,#0007 68.5%,transparent 69.6%),
+    linear-gradient(104deg,transparent calc(var(--mercy-sweep) - 9%),#ffe6d333 var(--mercy-sweep),transparent calc(var(--mercy-sweep) + 9%)),
+    radial-gradient(circle at 78% 82%,#14040a88 0,transparent 26%);
+}
+.mercy-photo-game .uno-purchase-pile>button:enabled .mercy-back-art::after {animation:mercy-sweep 3.4s ease-in-out infinite}
+@keyframes mercy-sweep {0%,55%{--mercy-sweep:-40%}100%{--mercy-sweep:140%}}
+@media(hover:hover){
+  .mercy-photo-game .uno-hand-button[aria-disabled=false]:hover {transform:translateY(-7px) rotate(-2deg) scale(1.04);filter:drop-shadow(0 8px 7px #000a)}
+}
+.mercy-photo-game [data-hand-card]:active {scale:.96}
+.mercy-photo-game .uno-hand-button.uno-recently-drawn {animation:mercy-dealt .55s cubic-bezier(.2,1.5,.4,1)}
+@keyframes mercy-dealt {from{transform:translateY(-30px) rotate(9deg) scale(1.15);filter:brightness(1.8)}}
+
+/* Cursed card: black aura with rising smoke. */
+.mercy-cursed::before {
+  content:"";position:absolute;z-index:-1;inset:-18% -14% -6%;pointer-events:none;border-radius:45%;filter:blur(4px);
+  background:radial-gradient(ellipse at 28% 76%,#050007 0 20%,transparent 42%),radial-gradient(ellipse at 74% 60%,#160019 0 18%,transparent 40%),radial-gradient(ellipse at 48% 18%,#08000c 0 16%,transparent 38%);
+  animation:mercy-smoke 1.7s ease-in-out infinite alternate;
+}
+@keyframes mercy-smoke {from{transform:translateY(3px) scale(.96);opacity:.7}to{transform:translateY(-6px) scale(1.08) rotate(3deg);opacity:1}}
+
+/* ───── Seats ───── */
+.mercy-peril {position:relative;border-radius:24%}
+.mercy-peril::after {content:"";position:absolute;inset:-2px;z-index:11;border-radius:inherit;pointer-events:none;border:2px solid #f4a259;animation:mercy-alarm 1.5s ease-in-out infinite}
+.mercy-peril-critical::after {border-color:#ff2d45;animation-duration:.8s}
+@keyframes mercy-alarm {50%{box-shadow:0 0 0 3px #ff2d4544,0 0 14px 3px #ff2d45aa;opacity:.55}}
+.mercy-ghost {position:relative;filter:grayscale(1);opacity:.74;animation:mercy-hover 2.3s ease-in-out infinite}
+.mercy-ghost::after {
+  content:"";position:absolute;bottom:-15%;left:18%;width:64%;height:28%;z-index:-1;background:linear-gradient(#dbd5d3,#aca2ab00);
+  clip-path:polygon(0 0,100% 0,88% 55%,72% 42%,62% 100%,48% 58%,34% 88%,24% 40%,10% 58%);animation:mercy-wag 1.1s ease-in-out infinite alternate;
+}
+@keyframes mercy-wag {from{transform:skewX(-14deg)}to{transform:skewX(14deg)}}
+@keyframes mercy-hover {50%{transform:translateY(-3px) rotate(2deg)}}
+.mercy-halo {position:relative}
+.mercy-halo::before {content:"";position:absolute;z-index:12;top:-14%;left:21%;width:58%;height:16%;border:2px solid #ffe1a0;border-radius:50%;box-shadow:0 0 7px #ffc45e,inset 0 0 4px #ffc45e;animation:mercy-halo-float 2.4s ease-in-out infinite}
+@keyframes mercy-halo-float {0%,100%{transform:translateY(0) rotate(-9deg)}50%{transform:translateY(-3px) rotate(-5deg)}}
+
+/* ───── Command bar: tokens + 25-card limit ───── */
+.mercy-power-toolbar {display:flex;align-items:stretch;gap:6px;flex:none;margin:4px 2px 0}
+.mercy-power {
+  position:relative;overflow:hidden;display:flex;flex:none;align-items:center;gap:6px;min-height:40px;min-width:104px;padding:3px 9px 3px 5px;
+  border:1px solid #c9a56a;border-radius:11px;cursor:pointer;color:#ffeac2;font-size:12px;line-height:1.1;
+  background:repeating-linear-gradient(100deg,#ffffff08 0 1px,transparent 1px 4px),linear-gradient(160deg,#5b4833,#2c2220 70%);
+  box-shadow:inset 0 1px #ffe5c23a,inset 0 -3px #0006,0 2px 6px #0007;
+}
+.mercy-power strong {display:block;font-weight:900;text-transform:uppercase;letter-spacing:.02em}
+.mercy-power small {display:block;font-size:10px;color:#ffffffa8;white-space:nowrap}
+.mercy-power-coin {width:30px;height:30px;flex:none}
+.mercy-power-attack {padding:3px 5px 3px 9px;border-color:#d4515f;color:#ffdcd6;background:repeating-linear-gradient(80deg,#ffffff08 0 1px,transparent 1px 4px),linear-gradient(200deg,#7a1d2e,#2b0f18 72%)}
+.mercy-power-attack {margin-left:auto}
+.mercy-power:enabled::after {content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(112deg,transparent calc(var(--mercy-sweep) - 14%),#fff4dc4d var(--mercy-sweep),transparent calc(var(--mercy-sweep) + 14%));animation:mercy-sweep 3.8s ease-in-out infinite}
+.mercy-power:enabled:active {transform:translateY(2px);box-shadow:inset 0 1px #ffe5c23a,inset 0 -1px #0006}
+.mercy-power:hover:enabled,.mercy-power:focus-visible {outline:2px solid currentColor;outline-offset:1px}
+.mercy-power[aria-pressed=true] {outline:2px solid #ff4258;animation:mercy-armed .75s ease-in-out infinite alternate}
+@keyframes mercy-armed {to{box-shadow:0 0 18px 4px #ff2340aa,inset 0 0 14px #ff6b7e77}}
+.mercy-power:disabled {cursor:default;filter:saturate(.45) brightness(.78)}
+.mercy-power[data-used=true] {filter:grayscale(1) brightness(.62)}
+.mercy-power[data-used=true]::before {content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(64deg,transparent 48.4%,#000 49%,#fff5 50%,transparent 50.8%),linear-gradient(118deg,transparent 66%,#000 66.6%,transparent 68%)}
+.mercy-limit {display:flex;flex:1;min-width:0;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:#d8ccce}
+.mercy-limit>span {display:flex;align-items:baseline;gap:2px;font-size:11px;font-weight:700;font-variant-numeric:tabular-nums}
+.mercy-limit svg {width:13px;height:13px;align-self:center;margin-right:2px}
+.mercy-limit b {font-size:17px;line-height:1;font-weight:900;color:#fff}
+.mercy-limit i {
+  position:relative;display:block;width:100%;max-width:150px;height:7px;overflow:hidden;border-radius:2px;background:#0d0b0e;box-shadow:inset 0 1px 2px #000,0 0 0 1px #ffffff1f;
+}
+.mercy-limit i::before {content:"";position:absolute;inset:0;transform-origin:left;transform:scaleX(var(--fill));background:linear-gradient(90deg,#8b7d80,#d9cfd0);transition:transform .45s cubic-bezier(.2,1.4,.4,1)}
+.mercy-limit i::after {content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(4% - 1px),#0d0b0e calc(4% - 1px) 4%)}
+.mercy-limit[data-danger=warning] i::before {background:linear-gradient(90deg,#b8541f,#ffb347)}
+.mercy-limit[data-danger=warning] b,.mercy-limit[data-danger=warning] svg {color:#ffb347}
+.mercy-limit[data-danger=critical] i::before {background:linear-gradient(90deg,#7c0a1c,#ff2d45)}
+.mercy-limit[data-danger=critical] b,.mercy-limit[data-danger=critical] svg {color:#ff5266}
+.mercy-limit[data-danger=critical] {animation:mercy-throb .85s ease-in-out infinite}
+@keyframes mercy-throb {50%{transform:scale(1.07)}}
+
+/* ───── Table controls and alarms ───── */
+.mercy-theme .mercy-photo-game .uno-hand-toolbar button,.mercy-theme .mercy-photo-game .uno-turn-controls button {
+  border:1px solid #7d5a62;border-radius:8px;background:linear-gradient(170deg,#43353b,#241b20);box-shadow:inset 0 1px #ffffff17,0 2px 0 #0c090b;
+}
+.mercy-theme .mercy-photo-game .uno-hand-toolbar button:active,.mercy-theme .mercy-photo-game .uno-turn-controls button:active:enabled {transform:translateY(2px);box-shadow:none}
+.mercy-theme .mercy-photo-game .uno-turn-controls button:enabled {border-color:#ff7a82;background:linear-gradient(170deg,#c02c43,#6d1325);color:#fff;animation:mercy-ready 1.4s ease-in-out infinite}
+@keyframes mercy-ready {50%{box-shadow:inset 0 1px #ffffff33,0 2px 0 #0c090b,0 0 14px 2px #e0405c99}}
+.mercy-theme .mercy-photo-game .uno-debt-badge {
+  border:2px solid #ffb39b;background:linear-gradient(170deg,#e0253f,#6b0716);
+  clip-path:polygon(7px 0,calc(100% - 7px) 0,100% 50%,calc(100% - 7px) 100%,7px 100%,0 50%);padding-inline:16px;
+  animation:mercy-debt-slam .45s cubic-bezier(.2,1.6,.4,1),mercy-debt-beat .9s .45s ease-in-out infinite;
+}
+@keyframes mercy-debt-slam {from{transform:scale(2.4) rotate(-12deg);opacity:0}}
+@keyframes mercy-debt-beat {50%{transform:scale(1.1);filter:brightness(1.35)}}
+.mercy-photo-game .uno-notice-dock .uno-debt-panel {
+  border:2px solid #c9364a;
+  background:repeating-linear-gradient(135deg,#e9b23a 0 8px,#1b1417 8px 16px) top/100% 4px no-repeat,linear-gradient(#3a1a22,#241218);
+  animation:mercy-panel-in .3s cubic-bezier(.2,1.4,.4,1);
+}
+@keyframes mercy-panel-in {from{transform:translateY(16px) scale(.94);opacity:0}}
+.mercy-theme .uno-nine-panel {clip-path:polygon(0 14px,14px 0,calc(100% - 14px) 0,100% 14px,100% 100%,0 100%)}
+body:has(.mercy-photo-game) .uno-play-flight {filter:drop-shadow(0 0 7px #ff435c) drop-shadow(0 9px 10px #000a)}
+body:has(.mercy-photo-game) .uno-public-draw-flight {filter:drop-shadow(0 0 5px #b91d34) drop-shadow(0 5px 6px #000b)}
+.mercy-photo-game .uno-discard-frame>.mercy-card {animation:mercy-land .34s cubic-bezier(.25,1.6,.45,1)}
+@keyframes mercy-land {from{transform:scale(1.2) rotate(-7deg);filter:brightness(1.6)}}
+.mercy-arm-prompt {border:1px solid #ff4258;z-index:30;animation:mercy-panel-in .25s ease-out}
+
+/* ───── Countering rays ───── */
+.mercy-discharge {pointer-events:none;position:absolute;z-index:25;left:50%;top:50%;width:290%;max-width:none;overflow:visible;translate:-50% -50%;transform:scale(var(--arc-scale));animation:mercy-discharge 1.7s both}
+.mercy-arc-envelope,.mercy-arc-filament {stroke-dasharray:1;animation:mercy-arc-trace .2s ease-out both}
+.mercy-arc-envelope {stroke:var(--arc-color);stroke-width:4.2;filter:drop-shadow(0 0 3px var(--arc-color))}
+.mercy-arc-filament {stroke:#fff8e6;stroke-width:1.2}
+.mercy-arc-a {animation:mercy-flicker .34s steps(2,jump-none) 3}
+.mercy-arc-b {animation:mercy-flicker .27s .12s steps(2,jump-none) 4}
+@keyframes mercy-flicker {50%{opacity:.25}}
+.mercy-impact-sparks {transform-origin:center;animation:mercy-sparks 1.1s ease-out both}
+@keyframes mercy-sparks {0%,10%{opacity:0;transform:scale(.7)}26%{opacity:1}100%{opacity:0;transform:scale(1.35)}}
+.mercy-impact-ring {stroke:#ffdbb7;stroke-width:1.6;fill:none;transform-origin:center;animation:mercy-ring-out .6s ease-out both}
+.mercy-impact-ring-late {stroke:var(--arc-color);animation-delay:.18s;animation-duration:.85s}
+@keyframes mercy-discharge {0%{opacity:0}5%,40%{opacity:1}100%{opacity:0}}
+@keyframes mercy-arc-trace {from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes mercy-ring-out {from{transform:scale(.6);opacity:.95}to{transform:scale(3);opacity:0}}
+
+/* ───── Table effects (non-blocking) ───── */
+.mercy-fx-layer {position:fixed;inset:0;z-index:61;pointer-events:none;overflow:hidden}
+.mercy-fx-card {position:absolute;width:clamp(30px,9vw,46px);translate:-50% -50%;opacity:0;animation:mercy-arc-fly .85s cubic-bezier(.45,.05,.35,1) both;filter:drop-shadow(0 0 6px var(--fx-color)) drop-shadow(0 5px 6px #000a)}
+.mercy-fx-card .mercy-back {width:100%;display:block;aspect-ratio:2/3}
+@keyframes mercy-arc-fly {
+  0%{transform:translate(0,0) rotate(0) scale(.5);opacity:0}14%{opacity:1}
+  50%{transform:translate(var(--mx),var(--my)) rotate(var(--spin)) scale(1.15);opacity:1}88%{opacity:1}
+  100%{transform:translate(var(--dx),var(--dy)) rotate(0) scale(.55);opacity:0}
+}
+.mercy-fx-label {
+  position:absolute;translate:-50% -50%;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis;
+  color:#fff7ea;font-size:clamp(18px,5.4vw,26px);font-weight:900;text-transform:uppercase;letter-spacing:-.01em;
+  -webkit-text-stroke:5px #17060b;paint-order:stroke fill;text-shadow:0 4px 0 #17060b,0 0 22px var(--fx-color);
+  opacity:0;animation:mercy-stamp 1.5s var(--fx-landing) cubic-bezier(.2,1.3,.4,1) both;
+}
+[data-fx=attack]>.mercy-fx-label {font-size:clamp(52px,17vw,92px);margin-top:-8px}
+.mercy-fx-label[data-heavy=true] {font-size:clamp(68px,23vw,124px)!important;color:#ffd9c2}
+[data-fx=swap]>.mercy-fx-label,[data-fx=rotate]>.mercy-fx-label {margin-top:96px}
+@keyframes mercy-stamp {0%{opacity:0;transform:scale(2.6) rotate(-16deg)}16%{opacity:1;transform:scale(.9) rotate(-6deg)}26%{transform:scale(1.06) rotate(-6deg)}34%,72%{opacity:1;transform:scale(1) rotate(-6deg)}100%{opacity:0;transform:translateY(-34px) scale(1.04) rotate(-6deg)}}
+.mercy-fx-blast {position:absolute;width:0;height:0}
+.mercy-fx-blast i {position:absolute;left:-70px;top:-70px;width:140px;height:140px;border-radius:50%;border:5px solid var(--fx-color);opacity:0;animation:mercy-blast .7s var(--fx-landing) ease-out both}
+.mercy-fx-blast i+i {border-width:2px;border-color:#ffe0c4;animation-delay:calc(var(--fx-landing) + 110ms)}
+@keyframes mercy-blast {0%{opacity:1;transform:scale(.25)}100%{opacity:0;transform:scale(2.3)}}
+.mercy-fx-ban {position:absolute;width:64px;height:64px;translate:-50% -50%;color:#ff3148;opacity:0;animation:mercy-ban 1.4s cubic-bezier(.2,1.4,.4,1) both;filter:drop-shadow(0 0 3px #17060b) drop-shadow(0 0 12px #ff3148)}
+.mercy-fx-ban svg {width:100%;height:100%;stroke-width:3}
+@keyframes mercy-ban {0%{opacity:0;transform:scale(2.5) rotate(-50deg)}18%{opacity:1;transform:scale(.9)}28%,75%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(.85)}}
+
+/* ───── Embers ───── */
+.mercy-embers {position:absolute;inset:0;overflow:hidden;pointer-events:none;container-type:size}
+.mercy-embers i {position:absolute;left:var(--ember-x);bottom:-8px;width:var(--ember-size);height:var(--ember-size);border-radius:50%;background:#ffb27a;box-shadow:0 0 7px 2px #e2442f99;animation:mercy-rise var(--ember-time) var(--ember-delay) linear infinite}
+@keyframes mercy-rise {0%{opacity:0;transform:translate(0,0)}15%{opacity:.9}100%{opacity:0;transform:translate(var(--ember-drift),-85cqh) scale(.3)}}
+
+/* ───── Server sequences: elimination, revival, Mercy, sudden death ───── */
+/* Every animation starts at --elapsed, so late polls and reconnects join mid-sequence. */
+.mercy-event,.mercy-event-shade,.mercy-scene {position:fixed;inset:0}
+.mercy-event {z-index:55;display:grid;place-items:center;padding:16px;background:radial-gradient(ellipse at 50% 35%,#4d0f1cf2,#0e090cf5 75%);color:#fff6ee}
+.mercy-event-shade {z-index:58;background:radial-gradient(ellipse at center,#1c0d13e8,#08060af2 80%);animation:mercy-fade-in .35s ease-out}
+@keyframes mercy-fade-in {from{opacity:0}}
+.mercy-scene {z-index:59;display:grid;place-items:center;overflow:hidden;color:#fff4e6;outline:0;isolation:isolate}
+.mercy-scene-backdrop {position:absolute;inset:0;pointer-events:none}
+.mercy-scene-backdrop::after {content:"";position:absolute;inset:0;box-shadow:inset 0 0 120px 20px #7a0d1f99;animation:mercy-smoulder 1.6s ease-in-out infinite alternate}
+.mercy-scene-content {position:relative;z-index:2;display:flex;align-items:center;flex-direction:column;padding:18px;width:min(96vw,460px);text-align:center}
+.mercy-stage {position:relative;display:grid;place-items:center;width:clamp(150px,28dvh,230px);aspect-ratio:1;margin-bottom:34px}
+.mercy-rays {
+  position:absolute;inset:-65%;border-radius:50%;pointer-events:none;opacity:.5;
+  background:repeating-conic-gradient(#ff5a4a2e 0 7deg,transparent 7deg 18deg);
+  -webkit-mask:radial-gradient(circle,#000 18%,transparent 68%);mask:radial-gradient(circle,#000 18%,transparent 68%);animation:mercy-spin 22s linear infinite;
+}
+@keyframes mercy-spin {to{transform:rotate(360deg)}}
+.mercy-stage-ring {position:absolute;inset:-9%;border-radius:50%;border:2px solid #b8404f77;box-shadow:0 0 0 7px #1a0d1299,0 0 0 8px #ff8a7426,inset 0 0 46px #b0243a77}
+.mercy-stage-avatar,.mercy-stage-token,.mercy-stage-card {position:absolute;inset:9%}
+.mercy-stage-avatar {isolation:isolate}
+.mercy-quake,.mercy-spirit {position:absolute;inset:0}
+.mercy-id-photo,.mercy-shards,.mercy-shards img,.mercy-fissures {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:20%}
+.mercy-id-photo {border:3px solid #e8b9a4;box-shadow:0 8px 30px #000c}
+.mercy-shards,.mercy-fissures,.mercy-spirit-tail {pointer-events:none}
+.mercy-shards img {opacity:0;filter:drop-shadow(0 0 3px #ff6a4d)}
+.mercy-fissures {fill:none;stroke-linecap:round;stroke-linejoin:round;overflow:hidden}
+.mercy-crack path {stroke-dasharray:1;stroke-dashoffset:1}
+.mercy-spirit-tail {position:absolute;left:12%;top:86%;width:76%;height:46%;z-index:-1;opacity:0;fill:#d9d4d8;transform-origin:50% 0}
+.mercy-shockwave {position:absolute;inset:0;border-radius:50%;border:4px solid #ffcfa8;opacity:0;pointer-events:none}
+.mercy-shockwave-late {border-color:#e0253f;border-width:9px}
+.mercy-flash {position:absolute;inset:-45%;border-radius:50%;pointer-events:none;opacity:0;background:radial-gradient(circle,#fff 0%,#ffd2a8cc 24%,#ff4b3a55 46%,transparent 68%)}
+.mercy-scene-title {max-width:100%;overflow-wrap:anywhere;font-size:clamp(28px,7vw,48px);font-weight:900;line-height:1.02;letter-spacing:-.02em;text-transform:uppercase;text-wrap:balance;text-shadow:0 3px 0 #4a0713,0 0 26px #e0253f99}
+.mercy-scene-detail {margin-top:10px;color:#e1c9c4;font-size:15px;font-weight:500}
+.mercy-scene-time {margin:22px auto 0;width:96px;height:3px;border-radius:2px;background:#fff2;overflow:hidden}
+.mercy-scene-time i {display:block;height:100%;background:linear-gradient(90deg,#c9253d,#ffb39b);transform-origin:left;transition:transform .25s linear}
+.mercy-route-layer {position:absolute;inset:0;pointer-events:none;z-index:3}
+.mercy-route-card {position:absolute;width:clamp(28px,7vw,44px);aspect-ratio:2/3;translate:-50% -50%;opacity:0;filter:drop-shadow(0 0 7px #ff4b5f99);animation:mercy-fly .75s cubic-bezier(.29,.65,.34,1) both;animation-delay:calc(var(--start) + var(--elapsed))}
+.mercy-route-card .mercy-back {width:100%;height:100%}
+@keyframes mercy-fly {0%{transform:translate(0,0) rotate(-12deg) scale(.5);opacity:0}16%{opacity:1}55%{transform:translate(calc(var(--fly-x)*.55),calc(var(--fly-y)*.55 - 46px)) rotate(var(--angle)) scale(1.15)}80%{opacity:1}100%{transform:translate(var(--fly-x),var(--fly-y)) rotate(var(--angle)) scale(.6);opacity:0}}
+
+/* Coin with a real milled edge. */
+.mercy-coin {position:relative;display:block;width:100%;height:100%;transform-style:preserve-3d}
+.mercy-coin-face,.mercy-coin-edge {position:absolute;inset:0;backface-visibility:hidden}
+.mercy-coin-face {transform:translateZ(4px)}
+.mercy-coin-reverse {transform:rotateY(180deg) translateZ(4px)}
+.mercy-coin-edge {inset:4%;border-radius:50%;background:#8a6a40;backface-visibility:visible}
+.mercy-stage-token {perspective:700px;transform-style:preserve-3d}
+
+/* Elimination · 8s: approach 0–1.2, cracking 1.2–3.9, burst 3.9, ghost 4.8. */
+.mercy-scene[data-scene=eliminated] .mercy-stage-avatar {animation:mercy-approach 1.2s cubic-bezier(.2,1.25,.4,1) var(--elapsed) both}
+@keyframes mercy-approach {from{transform:translate(var(--seat-x),var(--seat-y)) scale(.26) rotate(-14deg)}}
+.mercy-scene[data-scene=eliminated] .mercy-quake {animation:mercy-quake 2.7s linear calc(var(--elapsed) + 1.2s) both}
+@keyframes mercy-quake {
+  0%,6%,100%{transform:none;filter:none}12%{transform:translate(-3px,1px) rotate(-1.5deg)}18%,30%{transform:none}
+  36%{transform:translate(4px,-2px) rotate(2deg)}41%{transform:translate(-4px,2px) rotate(-2deg)}46%,58%{transform:none;filter:sepia(.5) saturate(2.4) hue-rotate(-30deg)}
+  63%{transform:translate(6px,2px) rotate(3deg)}68%{transform:translate(-7px,-3px) rotate(-3deg)}73%{transform:translate(6px,3px) rotate(3deg)}78%{transform:translate(-8px,2px) rotate(-4deg)}
+  84%{transform:translate(8px,-4px) rotate(4deg) scale(1.05)}90%{transform:translate(-9px,3px) rotate(-5deg) scale(1.09)}96%{transform:translate(6px,0) scale(1.13);filter:brightness(2)}
+}
+.mercy-scene[data-scene=eliminated] .mercy-crack path {animation:mercy-trace .22s ease-out both}
+.mercy-scene[data-scene=eliminated] .mercy-crack-0 path {animation-delay:calc(var(--elapsed) + 1.5s)}
+.mercy-scene[data-scene=eliminated] .mercy-crack-1 path {animation-delay:calc(var(--elapsed) + 2.2s)}
+.mercy-scene[data-scene=eliminated] .mercy-crack-2 path {animation-delay:calc(var(--elapsed) + 3s)}
+@keyframes mercy-trace {to{stroke-dashoffset:0}}
+.mercy-scene[data-scene=eliminated] .mercy-fissures {animation:mercy-vanish 1ms linear calc(var(--elapsed) + 3.9s) forwards}
+@keyframes mercy-vanish {to{opacity:0;visibility:hidden}}
+.mercy-scene[data-scene=eliminated] .mercy-shards img {animation:mercy-burst 1.5s cubic-bezier(.12,.7,.3,1) calc(var(--elapsed) + 3.9s) forwards}
+@keyframes mercy-burst {
+  0%{opacity:1;transform:none}60%{opacity:1}
+  100%{opacity:0;transform:translate(var(--shard-x),calc(var(--shard-y) + 55%)) rotate(var(--shard-r)) scale(.45)}
+}
+.mercy-scene[data-scene=eliminated] .mercy-flash {animation:mercy-flash .65s ease-out calc(var(--elapsed) + 3.86s) both}
+@keyframes mercy-flash {0%{opacity:0;transform:scale(.4)}14%{opacity:1}100%{opacity:0;transform:scale(1.35)}}
+.mercy-scene[data-scene=eliminated] .mercy-shockwave {animation:mercy-wave 1s ease-out calc(var(--elapsed) + 3.9s) both}
+.mercy-scene[data-scene=eliminated] .mercy-shockwave-late {animation-delay:calc(var(--elapsed) + 4.08s)}
+@keyframes mercy-wave {0%{opacity:1;transform:scale(.5)}100%{opacity:0;transform:scale(2.7)}}
+.mercy-scene[data-scene=eliminated] .mercy-scene-content {animation:mercy-recoil .55s linear calc(var(--elapsed) + 3.9s)}
+@keyframes mercy-recoil {10%{translate:-12px 6px}25%{translate:10px -7px}42%{translate:-7px 4px}62%{translate:4px -2px}}
+.mercy-scene[data-scene=eliminated] .mercy-id-photo {animation:mercy-soul 8s linear var(--elapsed) both}
+@keyframes mercy-soul {0%,48.7%{opacity:1;filter:none;transform:none}48.8%,59%{opacity:0;filter:grayscale(1) brightness(2.4) blur(6px);transform:translateY(28px) scale(.6)}71%,100%{opacity:.9;filter:grayscale(1) brightness(1.12) drop-shadow(0 0 14px #dfe8ff);transform:none}}
+.mercy-scene[data-scene=eliminated] .mercy-spirit-tail {animation:mercy-appear .8s ease-out calc(var(--elapsed) + 5.1s) forwards,mercy-wag .7s ease-in-out infinite alternate}
+.mercy-scene[data-scene=eliminated] .mercy-spirit {animation:mercy-float 1.9s ease-in-out calc(var(--elapsed) + 5.7s) infinite}
+@keyframes mercy-appear {to{opacity:.85}}
+@keyframes mercy-float {50%{transform:translateY(-11px) rotate(2.5deg)}}
+.mercy-scene[data-scene=eliminated] .mercy-scene-title {animation:mercy-title-stamp .5s cubic-bezier(.2,1.4,.4,1) calc(var(--elapsed) + 4.15s) both}
+.mercy-scene[data-scene=eliminated] .mercy-scene-detail {animation:mercy-rise-in .5s ease-out calc(var(--elapsed) + 5s) both}
+@keyframes mercy-title-stamp {from{opacity:0;transform:scale(2.5) rotate(-9deg)}}
+@keyframes mercy-rise-in {from{opacity:0;transform:translateY(14px)}}
+
+/* Waiting for the decision: a ghost on a heartbeat. */
+.mercy-scene[data-scene=choice] .mercy-id-photo {filter:grayscale(1) brightness(1.1) drop-shadow(0 0 14px #dfe8ff)}
+.mercy-scene[data-scene=choice] .mercy-spirit-tail {opacity:.85;animation:mercy-wag .7s ease-in-out infinite alternate}
+.mercy-scene[data-scene=choice] .mercy-spirit {animation:mercy-float 1.9s ease-in-out infinite}
+.mercy-scene[data-scene=choice] .mercy-stage-ring {animation:mercy-heartbeat 1.2s ease-in-out infinite}
+@keyframes mercy-heartbeat {0%,40%,100%{transform:scale(1)}12%{transform:scale(1.13)}24%{transform:scale(1.02)}30%{transform:scale(1.1)}}
+.mercy-decision {margin-top:16px;color:#ffd9a8;font-size:17px;font-weight:800;animation:mercy-rise-in .4s ease-out}
+.mercy-decision>div {display:flex;justify-content:center;gap:10px;margin-top:14px}
+.mercy-decision button {display:flex;align-items:center;justify-content:center;gap:8px;min-width:116px;min-height:50px;padding:0 16px;border:1px solid #a66a68;border-radius:10px;background-color:#2e242a;font-weight:800;cursor:pointer}
+.mercy-decision button:disabled {opacity:.5}
+.mercy-revive-button {text-transform:uppercase;border-color:#ffcf8a!important;animation:mercy-armed .8s ease-in-out infinite alternate}
+
+/* Voluntary Mercy · 5s: the coin charges the screen, takes the hand and deals seven. */
+.mercy-scene[data-scene=mercy] .mercy-stage-token {animation:mercy-coin-charge 5s linear var(--elapsed) both}
+@keyframes mercy-coin-charge {
+  0%{transform:translate(var(--seat-x),var(--seat-y)) scale(.15) rotateY(0);opacity:0}6%{opacity:1}
+  22%{transform:scale(1.55) rotateY(1080deg)}29%{transform:scale(1.02) rotateY(1440deg)}36%{transform:scale(1.1) rotateY(1440deg)}
+  55%{transform:scale(1) rotateY(1470deg)}72%{transform:scale(1) rotateY(1410deg)}86%{transform:scale(1.06) rotateY(1440deg);opacity:1}
+  100%{transform:scale(.4) rotateY(1980deg);opacity:0}
+}
+.mercy-scene[data-scene=mercy] .mercy-shockwave {animation:mercy-wave 1s ease-out calc(var(--elapsed) + 1.1s) both}
+.mercy-scene[data-scene=mercy] .mercy-shockwave-late {animation-delay:calc(var(--elapsed) + 2.5s);border-color:#ffc45e}
+.mercy-scene[data-scene=mercy] .mercy-rays,.mercy-scene[data-scene=revived] .mercy-rays {opacity:.9;background:repeating-conic-gradient(#ffd07a3d 0 6deg,transparent 6deg 17deg);animation-duration:9s}
+.mercy-scene[data-scene=mercy] .mercy-scene-title,.mercy-scene[data-scene=revived] .mercy-scene-title {text-shadow:0 3px 0 #5a3408,0 0 26px #ffb84d99}
+.mercy-scene[data-scene=mercy] .mercy-scene-title {animation:mercy-title-stamp .5s cubic-bezier(.2,1.4,.4,1) calc(var(--elapsed) + 1.05s) both}
+
+.mercy-scene[data-scene=mercy] .mercy-scene-detail {animation:mercy-rise-in .5s ease-out calc(var(--elapsed) + 1.5s) both}
+.mercy-scene[data-scene=revived] .mercy-scene-detail {animation:mercy-rise-in .5s ease-out calc(var(--elapsed) + 3.35s) both}
+
+/* Revival · 5s: coin 0–1.5, shards return 1.5–2.9, halo 3.0, back to the seat 4.1. */
+.mercy-scene[data-scene=revived] .mercy-stage-token {animation:mercy-coin-revive 1.7s linear var(--elapsed) both}
+@keyframes mercy-coin-revive {0%{transform:scale(.15) rotateY(0);opacity:0}12%{opacity:1}55%{transform:scale(1.35) rotateY(1080deg)}78%{transform:scale(1) rotateY(1440deg);opacity:1}100%{transform:scale(2.1) rotateY(1620deg);opacity:0}}
+.mercy-scene[data-scene=revived] .mercy-flash {animation:mercy-flash .7s ease-out calc(var(--elapsed) + 1.45s) both}
+.mercy-scene[data-scene=revived] .mercy-shards img {animation:mercy-rebuild 5s cubic-bezier(.5,0,.3,1) var(--elapsed) both}
+@keyframes mercy-rebuild {
+  0%,28%{opacity:0;transform:translate(var(--shard-x),var(--shard-y)) rotate(var(--shard-r)) scale(.5)}36%{opacity:1}
+  58%{transform:none;opacity:1}59%,100%{transform:none;opacity:0}
+}
+.mercy-scene[data-scene=revived] .mercy-id-photo {animation:mercy-restored 5s linear var(--elapsed) both}
+@keyframes mercy-restored {0%,57.9%{opacity:0}58%{opacity:1;filter:brightness(2.6) drop-shadow(0 0 22px #ffd27a)}74%,100%{opacity:1;filter:drop-shadow(0 0 10px #ffd27a88)}}
+.mercy-scene[data-scene=revived] .mercy-shockwave {border-color:#ffd27a;animation:mercy-wave 1s ease-out calc(var(--elapsed) + 2.9s) both}
+.mercy-scene[data-scene=revived] .mercy-shockwave-late {animation-delay:calc(var(--elapsed) + 3.08s)}
+.mercy-return-halo {position:absolute;z-index:12;top:-14%;left:21%;width:58%;height:17%;border:4px solid #ffe6ad;border-radius:50%;box-shadow:0 0 18px 4px #ffc45e,inset 0 0 8px #ffc45e;transform:rotate(-9deg);animation:mercy-halo-drop .75s cubic-bezier(.25,1.5,.45,1) calc(var(--elapsed) + 3s) both}
+@keyframes mercy-halo-drop {from{opacity:0;transform:translateY(-90px) rotate(-9deg) scale(1.7)}}
+.mercy-scene[data-scene=revived] .mercy-fissures,.mercy-scene[data-scene=revived] .mercy-spirit-tail {display:none}
+.mercy-scene[data-scene=revived] .mercy-stage-avatar {animation:mercy-go-home 5s cubic-bezier(.5,-.2,.3,1) var(--elapsed) both}
+@keyframes mercy-go-home {0%,83%{transform:none}100%{transform:translate(var(--seat-x),var(--seat-y)) scale(.3)}}
+.mercy-scene[data-scene=revived] .mercy-scene-title {animation:mercy-title-stamp .5s cubic-bezier(.2,1.4,.4,1) calc(var(--elapsed) + 2.95s) both}
+
+/* Sudden death · 5s */
+.mercy-scene[data-scene=sudden] .mercy-scene-backdrop {background:radial-gradient(ellipse at center,transparent 25%,#8f0019aa);animation:mercy-siren 1s ease-in-out var(--elapsed) 5}
+@keyframes mercy-siren {50%{opacity:.25}}
+.mercy-stage-card {inset:0;display:flex;align-items:center;justify-content:center;animation:mercy-slam .75s cubic-bezier(.3,1.35,.5,1) var(--elapsed) both}
+.mercy-stage-card .mercy-card {width:64%;height:auto;filter:drop-shadow(0 0 16px #ff2d45) drop-shadow(0 12px 14px #000c);animation:mercy-tremble .22s linear calc(var(--elapsed) + .8s) 18}
+@keyframes mercy-slam {0%{opacity:0;transform:scale(3.6) rotate(32deg)}55%{opacity:1}100%{opacity:1;transform:scale(1) rotate(-6deg)}}
+@keyframes mercy-tremble {25%{transform:translate(2px,-1px) rotate(.8deg)}75%{transform:translate(-2px,1px) rotate(-.8deg)}}
+.mercy-scene[data-scene=sudden] .mercy-shockwave {border-color:#ff2d45;animation:mercy-wave 1.1s ease-out calc(var(--elapsed) + .55s) both}
+.mercy-scene[data-scene=sudden] .mercy-shockwave-late {animation-delay:calc(var(--elapsed) + .85s)}
+.mercy-scene[data-scene=sudden] .mercy-scene-content {animation:mercy-recoil .6s linear calc(var(--elapsed) + .55s)}
+.mercy-scene[data-scene=sudden] .mercy-scene-title {color:#ffdfd6;animation:mercy-title-stamp .5s cubic-bezier(.2,1.4,.4,1) calc(var(--elapsed) + .7s) both}
+
+/* ───── Dialogs ───── */
+.mercy-theme.glass-strong {border:2px solid #8f2c3c;box-shadow:0 0 0 4px #120b0e,0 24px 60px #000c,inset 0 0 40px #7a0d1f33}
+.mercy-color-choice {
+  position:relative;overflow:hidden;min-height:76px;padding:12px;border:3px solid #121013;border-radius:10px;cursor:pointer;color:#fff;
+  font-size:17px;font-weight:900;text-transform:uppercase;text-shadow:0 2px 2px #000b;
+  clip-path:polygon(0 0,calc(100% - 15px) 0,100% 15px,100% 100%,15px 100%,0 calc(100% - 15px));
+  background:linear-gradient(64deg,transparent 71%,#0004 71.4%,transparent 73%),radial-gradient(ellipse at 30% 15%,#ffffff40,transparent 55%),linear-gradient(160deg,var(--choice),color-mix(in srgb,var(--choice) 62%,#000));
+  animation:mercy-panel-in .35s cubic-bezier(.2,1.5,.4,1) both;transition:transform .15s,filter .15s;
+}
+.mercy-color-choice:nth-child(2){animation-delay:.05s}.mercy-color-choice:nth-child(3){animation-delay:.1s}.mercy-color-choice:nth-child(4){animation-delay:.15s}
+.mercy-color-choice>span {margin-top:2px;font-size:12px}
+.mercy-color-choice:hover,.mercy-color-choice:focus-visible {transform:scale(1.04);filter:brightness(1.18)}
+.mercy-color-choice:active {transform:scale(.96)}
+.mercy-target {position:relative;overflow:hidden;animation:mercy-panel-in .3s ease-out both}
+.mercy-target::after {content:"";position:absolute;left:0;bottom:0;height:3px;width:100%;transform-origin:left;transform:scaleX(var(--fill));background:#c9bdc0}
+.mercy-target[data-danger=warning]::after {background:#ffb347}.mercy-target[data-danger=critical]::after {background:#ff2d45}
+.mercy-confirm-coin {width:104px;height:104px;margin:4px auto 8px;perspective:600px}
+.mercy-confirm-coin .mercy-coin {animation:mercy-turn 3.2s linear infinite}
+@keyframes mercy-turn {to{transform:rotateY(360deg)}}
+
+/* ───── Victory ───── */
+.mercy-victory {position:relative;margin:auto;width:min(100%,390px);padding:20px 18px;text-align:center;border:2px solid #8f2c3c;border-radius:14px;background:linear-gradient(170deg,#2f1b22,#151014 70%);box-shadow:0 0 0 5px #0c080a,0 24px 70px #000d;animation:mercy-panel-in .5s cubic-bezier(.2,1.4,.4,1)}
+.mercy-victory-hero {position:relative;display:flex;justify-content:center;margin:26px 0 14px;isolation:isolate}
+.mercy-victory-hero>.mercy-rays {inset:auto;width:230px;height:230px;top:50%;left:50%;translate:-50% -50%;z-index:-1;background:repeating-conic-gradient(#ffd07a40 0 7deg,transparent 7deg 18deg)}
+.mercy-victory-hero>:last-child {transform:scale(1.45)}
+.mercy-victory-crown {position:absolute;top:-39px;width:42px;height:42px;color:#ffd36b;fill:#ffb72e55;filter:drop-shadow(0 0 8px #ffb72e);animation:mercy-halo-drop .8s .35s cubic-bezier(.25,1.5,.45,1) both}
+.mercy-victory h2 {margin-top:22px;font-size:30px;line-height:1.05;font-weight:900;text-transform:uppercase;overflow-wrap:anywhere;text-shadow:0 3px 0 #4a0713,0 0 22px #e0253f88;animation:mercy-title-stamp .55s .25s cubic-bezier(.2,1.4,.4,1) both}
+.mercy-victory p {margin-top:6px;color:#c9b4b8;font-size:13px}
+.mercy-victory ol {margin-top:12px;display:grid;gap:5px;max-height:34dvh;overflow-y:auto;text-align:left}
+.mercy-victory li {display:flex;align-items:center;gap:9px;padding:6px 10px;border-left:3px solid #574249;border-radius:6px;background:#ffffff0b;font-size:14px;font-weight:700;animation:mercy-row-in .4s calc(.45s + min(var(--row),8) * .09s) ease-out both}
+.mercy-victory-name {flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mercy-victory li em {font-style:normal;font-size:12px;color:#c9b4b8}
+.mercy-victory li>svg {width:16px;height:16px;color:#ffffff66}
+.mercy-victory li[data-rank="1"] {border-color:#ffd36b;background:linear-gradient(90deg,#ffb72e30,#ffffff08)}
+.mercy-victory li[data-rank="2"] {border-color:#cfd4da}.mercy-victory li[data-rank="3"] {border-color:#c98a56}
+.mercy-victory li[data-out=true] {opacity:.62}
+@keyframes mercy-row-in {from{opacity:0;transform:translateX(-26px)}}
+.mercy-victory-actions {display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:16px}
+
+/* ───── Lobby accents ───── */
+.mercy-hero-cards .mercy-card {transition:translate .3s}
+.mercy-hero-art>img {animation:mercy-logo-breathe 3.6s ease-in-out infinite}
+@keyframes mercy-logo-breathe {50%{transform:scale(1.035);filter:drop-shadow(0 0 16px #e0253f99)}}
+
+/* ───── Reduced motion: keep the information, drop the movement. ───── */
+@media(prefers-reduced-motion:reduce){
+  .mercy-route-layer,.mercy-discharge,.mercy-shards,.mercy-fissures,.mercy-fx-card,.mercy-fx-blast,.mercy-embers,.mercy-flash,.mercy-shockwave,.mercy-rays,
+  .mercy-scene[data-scene=revived] .mercy-stage-token {display:none}
+  .mercy-scene *,.mercy-scene-backdrop,.mercy-victory,.mercy-victory *,.mercy-peril::after,.mercy-limit,.mercy-power,.mercy-power::after,.mercy-color-choice,.mercy-target,
+  .mercy-confirm-coin .mercy-coin,.mercy-hero-art>img,.mercy-theme .mercy-photo-game::after,.mercy-theme .mercy-photo-game button,.mercy-theme .mercy-photo-game .uno-debt-badge,
+  .mercy-theme .mercy-card,.mercy-theme .mercy-card::before,.mercy-theme .mercy-card::after,.mercy-theme .mercy-ghost,.mercy-halo::before,.mercy-ghost::after {animation:none!important;transition:none!important}
+  .mercy-scene[data-scene=eliminated] .mercy-id-photo {filter:grayscale(1)}
+  .mercy-fx-label,.mercy-fx-ban {opacity:1;animation:none}
+}

@@ -16,6 +16,7 @@ import {MercyCard,cardName} from "@/components/mercy/MercyCard";
 import {MercyTable,MercyManual,MercyRulesFields,SANDBOX_CARDS,type MercyParticipant} from "@/components/mercy/MercyTable";
 import {start,act,tick,publicView,DEFAULT_RULES,type State,type Action,type MercyRules} from "../../server/noMercy.js";
 import "@/components/mercy/mercy.css";
+import "@/components/mercy/mercy-war.css";
 type Room={code:string;name:string;host:string;public:boolean;max:number;count:number;status:"waiting"|"playing";players:MercyParticipant[];rules:MercyRules};
 type Online=Room&{me:string;game:ReturnType<typeof publicView>|null};
 type Local={players:MercyParticipant[];game:State;me:string};
