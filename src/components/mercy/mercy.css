@@ -1,6 +1,7 @@
 /* No Mercy uses the UNO Pro layout and animation system. Only palette and
    artwork differ; no overriding shared positions, dimensions or keyframes. */
 :root:has(.mercy-shell), .mercy-theme {
+  --sandbox-accent:#d76672; --sandbox-bg:#8e26343b; --sandbox-text:#ffc7cb;
   --navy:#1b0c15; --navy-2:#351321; --background:var(--navy);
   --brand:#b72d48; --brand-soft:#db5265; --cyan:#ff9f9f; --cyan-soft:#ffc2b4;
   --glass:#3b1d2c73; --glass-strong:#321623c7; --glass-border:#eeb5b52b;
@@ -154,3 +155,17 @@ button.mercy-card:disabled{opacity:.55}.mercy-card-selected{outline:2px solid #f
 .mercy-power-toolbar .mercy-power strong,.mercy-power-toolbar .mercy-power span.block{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mercy-theme .uno-deal-card>.mercy-card{width:clamp(21px,7vw,42px)!important}
 .mercy-power span.block.text-\[10px\]{font-size:9px}
+
+/* The tokens sit outside the avatar without altering the Pro seat dimensions. */
+.mercy-seat-token{position:absolute;top:50%;width:clamp(11px,3.5vw,19px);height:clamp(11px,3.5vw,19px);z-index:25;transform:translateY(-50%);pointer-events:auto}
+.mercy-seat-token-left{right:calc(100% + 2px)}
+.mercy-seat-token-right{left:calc(100% + 2px)}
+.mercy-seat-token[data-available=false]{opacity:.28;filter:grayscale(1)}
+.mercy-seat-token[data-available=false]::after{content:"";position:absolute;inset:50% -1px auto;height:1px;background:#fff;transform:rotate(-45deg)}
+.mercy-swap-layer{position:fixed;inset:0;z-index:49;pointer-events:none}
+.mercy-swap-card{position:absolute;width:clamp(26px,7vw,43px);aspect-ratio:2/3;opacity:0}
+.mercy-swap-card .mercy-back{width:100%;height:100%}
+.mercy-swap-label{position:absolute;top:46%;left:50%;translate:-50% -50%;padding:6px 12px;border-radius:10px;background:#321623e8;border:1px solid #ff9f9f80;font-size:12px;font-weight:700;white-space:nowrap}
+@media(prefers-reduced-motion:reduce){.mercy-swap-card{display:none}}
+
+.mercy-photo-game:has(.mercy-swap-layer[data-involved=true]) .uno-hand-scroll{opacity:0;transition:opacity .15s;pointer-events:none}

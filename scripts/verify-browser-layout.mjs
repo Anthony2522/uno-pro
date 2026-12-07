@@ -215,6 +215,12 @@ try{
       assert.equal(await mercyLink.locator("img").evaluate(async img=>{await img.decode();return img.naturalWidth>0;}),true,"No Mercy logo must decode");
       await page.screenshot({path:"layout-screenshots/universe-three-games.png",fullPage:true});
       await mercyLink.click();
+      await page.getByRole("button",{name:"Como jogar",exact:true}).click();
+      await page.getByRole("heading",{name:"Manual de regras"}).waitFor();
+      await page.getByRole("heading",{name:"Cartas especiais coloridas"}).waitFor();
+      await page.keyboard.press("Escape");
+      assert.ok(await page.locator("header").evaluate(el=>el.scrollWidth<=innerWidth+1),"Mercy header must not overflow the viewport");
+      assert.equal(await page.getByRole("button",{name:/Criar sala Sandbox/}).evaluate(el=>getComputedStyle(el).getPropertyValue("--sandbox-accent").trim()),"#d76672");
       await page.getByRole("button",{name:"Criar sala",exact:true}).first().click();
       const setup=page.getByRole("dialog");
       await setup.getByText("7 cartas iniciais · 1 vencedor · eliminação com 25 cartas",{exact:true}).waitFor();
@@ -242,6 +248,8 @@ try{
         el.getBoundingClientRect().width,el.lastElementChild.getBoundingClientRect().width,
       ]);
       assert.ok(Math.abs(pileWidths[0]-pileWidths[1])<2,"Back layers must occupy a single pile");
+      assert.equal(await page.locator("[data-player-seat] [data-mercy-token=mercy]").count(),2);
+      assert.equal(await page.locator("[data-player-seat] [data-mercy-token=no-mercy]").count(),2);
       await page.getByRole("button",{name:/^Mercy 7 cartas novas/}).click();
       await page.getByRole("heading",{name:"Tem certeza de que merece misericórdia?"}).waitFor();
       await page.getByRole("button",{name:"Não",exact:true}).click();

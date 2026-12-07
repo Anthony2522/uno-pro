@@ -58,6 +58,7 @@ export type TableVariant = {
   portraitClass: (id:string)=>string;
   portrait: (id:string)=>{avatar_index:number;avatar_url:string|null};
   seatExtra: (id:string)=>ReactNode;
+  seatTokens?: (id:string)=>ReactNode;
   powerControls: ReactNode;
   sandboxControls?: ReactNode;
   minimum: number;
@@ -433,6 +434,7 @@ export function GameTable({ state, busy, actions, notices, variant }: { state: R
               <div className="uno-seat-avatar relative">
                 {turn&&<div className="uno-avatar-fire" aria-hidden="true">{Array.from({length:12},(_,i)=><i key={i} style={{"--flame-i":i,"--flame-delay":`${-(i%5)*.29}s`,"--flame-height":`${70+(i*17)%45}%`} as CSSProperties}/>)}</div>}
                 {variant?<PlayerAvatar id={p.id} name={p.nickname} portrait={variant.portrait(p.id)} size="sm" className={cn("relative z-10",variant.portraitClass(p.id))}/>:<PlayerAvatar id={p.id} name={p.nickname} size="sm" className="relative z-10"/>}
+                {variant?.seatTokens?.(p.id)}
                 {turn&&!roundEnding&&<svg className="uno-turn-ring" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
                   <path className="uno-turn-ring-track" d="M50 7 H75 Q93 7 93 25 V75 Q93 93 75 93 H25 Q7 93 7 75 V25 Q7 7 25 7 Z"/>
                   <path className="uno-turn-ring-progress" d="M50 7 H75 Q93 7 93 25 V75 Q93 93 75 93 H25 Q7 93 7 75 V25 Q7 7 25 7 Z"
@@ -461,6 +463,7 @@ export function GameTable({ state, busy, actions, notices, variant }: { state: R
           className={cn("uno-seat uno-local-seat",myTurn&&"uno-local-seat-hidden",cutFlights.some(f=>f.by===me)&&"uno-seat-cutting")} aria-hidden={myTurn?true:undefined}>
           <div className="uno-seat-avatar relative">
             {variant?<PlayerAvatar id={me} name={byId.get(me)?.nickname??"Você"} portrait={variant.portrait(me)} size="sm" className={cn("relative z-10",variant.portraitClass(me))}/>:<PlayerAvatar id={me} name={byId.get(me)?.nickname??"Você"} size="sm" className="relative z-10"/>}
+            {variant?.seatTokens?.(me)}
           </div>
           <SeatName name={byId.get(me)?.nickname??"Você"}/>
           <span data-seat-cards className="text-xs font-bold">{visibleCount(me,myCount)}</span>

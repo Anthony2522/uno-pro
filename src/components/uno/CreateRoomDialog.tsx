@@ -13,6 +13,7 @@ import { AdvancedRoomSettingsFields } from "./AdvancedRoomSettingsFields";
 import {DEFAULT_CARD_SETTINGS,type CardSettings} from "@/lib/uno/cardSettings";
 import {startLocalSolo} from "@/lib/uno/offlineRuntime";
 import {useLanguage} from "@/lib/uno/i18n";
+import {MercyRulesFields} from "@/components/mercy/MercyRulesFields";
 import {DEFAULT_RULES as MERCY_DEFAULTS,type MercyRules} from "../../../server/noMercy.js";
 
 export type DosCreateSettings={name:string;max:number;isPublic:boolean;easyBots:number;hardBots:number;offline:boolean};
@@ -201,11 +202,10 @@ export function CreateRoomDialog({ open, onOpenChange, offline=false, dosCreate,
           )}
 
 
-          {mercyCreate&&<div className="space-y-3 rounded-2xl border border-red-800/50 bg-black/25 p-3">
-            <p className="text-sm font-bold">7 cartas iniciais · 1 vencedor · eliminação com 25 cartas</p>
-            <button type="button" className="flex w-full items-center justify-between gap-3 rounded-xl px-2 py-2 font-semibold text-red-300" onClick={()=>setAdvanced(v=>!v)} aria-expanded={advanced}><span className="flex items-center gap-2"><SlidersHorizontal className="size-5"/> Configurações avançadas</span>{advanced?<ChevronUp/>:<ChevronDown/>}</button>
-            {advanced&&<div className="grid gap-3 border-t border-white/10 pt-3">{([["repeat","Cartas repetidas"],["sequence","Sequência numérica"],["nine","Regra do 9"],["cut","Corte"],["coins","Fichas Mercy / No Mercy"]] as const).map(([key,label])=><label key={key} className="flex items-center justify-between gap-3 text-sm"><span>{label}</span><input type="checkbox" checked={mercyRules[key]} onChange={e=>setMercyRules(r=>({...r,[key]:e.target.checked}))} className="size-5 accent-red-600"/></label>)}</div>}
-          </div>}
+          {mercyCreate&&<><p className="text-sm font-semibold text-muted-foreground">7 cartas iniciais · 1 vencedor · eliminação com 25 cartas</p><div className="rounded-2xl border border-glass-border bg-navy/40 p-3">
+            <button type="button" className="flex w-full items-center justify-between gap-3 rounded-xl px-2 py-2 font-semibold text-cyan" onClick={()=>setAdvanced(v=>!v)} aria-expanded={advanced}><span className="flex items-center gap-2"><SlidersHorizontal className="size-5"/> Configurações avançadas</span>{advanced?<ChevronUp className="size-4"/>:<ChevronDown className="size-4"/>}</button>
+            {advanced&&<div className="mt-3 border-t border-glass-border pt-3"><MercyRulesFields rules={mercyRules} onChange={setMercyRules}/></div>}
+          </div></>}
           {!dosCreate&&!mercyCreate&&<><fieldset className="space-y-2">
             <legend className="text-sm font-medium">Quantidade de vencedores</legend>
             <select value={winners} onChange={e=>setWinners(Number(e.target.value))}
