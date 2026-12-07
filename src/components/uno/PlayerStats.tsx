@@ -11,7 +11,7 @@ const games = [
   { key: "dos", logo: () => <DosLogo className="h-12 w-full" /> },
 ];
 
-export function RewardBalances({ wallet }: { wallet?: Wallet | null }) {
+export function RewardBalances({ wallet }: { wallet?: Wallet | null | undefined }) {
   const { language } = useLanguage();
   const en = language === "en";
   const [help, setHelp] = useState(false);
@@ -72,7 +72,7 @@ export function GameStatsRows({ stats }: { stats: OnlineStats }) {
   </div>;
 }
 
-export function PlayerStatsButton({ name, stats, wallet, compact = false }: { name: string; stats: OnlineStats; wallet?: Wallet; compact?: boolean }) {
+export function PlayerStatsButton({ name, stats, wallet, compact = false }: { name: string; stats: OnlineStats; wallet?: Wallet | undefined; compact?: boolean }) {
   const { language } = useLanguage();
   const en = language === "en";
   return <Dialog>
@@ -85,9 +85,10 @@ export function PlayerStatsButton({ name, stats, wallet, compact = false }: { na
     <DialogContent className="glass-strong z-[100] max-h-[90dvh] overflow-y-auto w-[calc(100%_-_1.5rem)] max-w-sm rounded-3xl border-glass-border">
       <DialogHeader>
         <DialogTitle className="font-display break-words">{name}</DialogTitle>
-        <DialogDescription>{en ? "Online game statistics" : "Estatísticas de partidas online"}</DialogDescription>
+        <DialogDescription className="sr-only">{en ? "Rewards and online game statistics" : "Recompensas e estatísticas de partidas online"}</DialogDescription>
       </DialogHeader>
       <RewardBalances wallet={wallet}/>
+      <h3 className="text-sm font-semibold">{en ? "Online statistics" : "Estatísticas online"}</h3>
       <GameStatsRows stats={stats}/>
     </DialogContent>
   </Dialog>;
