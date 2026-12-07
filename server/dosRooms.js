@@ -1,3 +1,4 @@
+import {pickBotName} from "./botNames.js";
 // Authoritative DOS rooms, isolated from UNO room indexes.
 import {randomBytes} from "node:crypto";
 import {RpcError} from "./game.js";
@@ -62,7 +63,7 @@ export function dosRpc(fn,args,profile){
     if(typeof args.remove==="string"){r.players=r.players.filter(p=>!(p.bot&&p.id===args.remove));}
     else{
       if(r.players.length>=r.max)fail("ROOM_FULL",409);
-      r.players.push({id:"bot-"+randomBytes(8).toString("hex"),name:"Bot "+(r.players.filter(p=>p.bot).length+1),bot:true,hard:args.hard!==false});
+      r.players.push({id:"bot-"+randomBytes(8).toString("hex"),name:pickBotName(r.players.map(p=>p.name)),bot:true,hard:args.hard!==false});
     }
   }else if(fn==="dos_start"){
     if(r.host!==id||r.game)fail("NOT_HOST",403);
