@@ -422,9 +422,10 @@ test("bots fazem primeira jogada em 3s (difícil) ou 5s (fácil)",()=>{
   assert.equal(chooseBotMoveDelay("hard"),3000);
   assert.equal(chooseBotMoveDelay("easy"),5000);
 });
-test("32 nomes fornecidos pelo jogador, sem repetições na sala",()=>{
-  assert.equal(BOT_NAMES.length,32);
-  assert.equal(new Set(BOT_NAMES).size,32);
+test("36 nomes fornecidos pelo jogador, sem repetições na sala",()=>{
+  assert.equal(BOT_NAMES.length,36);
+  assert.equal(new Set(BOT_NAMES).size,36);
+  for(const n of ["Jão","Obama","Quico","Dom Pedro II"])assert.ok(BOT_NAMES.includes(n));
   const owner=call("register_guest",{p_nickname:"Dono"});
   const code=call("create_room",{p_token:owner.token,p_name:"Nomes engraçados",p_max_players:8}).code;
   for(let i=0;i<7;i++)call("add_bot",{p_token:owner.token,p_code:code,p_difficulty:"easy"});
@@ -785,8 +786,8 @@ test("em duelo, o segundo lugar é decidido automaticamente ao vencer o primeiro
   assert.equal(g.placements[1].id,b.guest_id);
 });
 
-test("32 nomes da lista e anfitrião sempre humano",()=>{
-  assert.equal(BOT_NAMES.length,32);
+test("36 nomes da lista e anfitrião sempre humano",()=>{
+  assert.equal(BOT_NAMES.length,36);
   const host=call("register_guest",{p_nickname:"Humano host"});
   const {code}=call("create_room",{p_token:host.token,p_name:"Sem host robô",p_max_players:4});
   call("add_bot",{p_token:host.token,p_code:code,p_difficulty:"easy"});
