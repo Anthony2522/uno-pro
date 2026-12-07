@@ -419,4 +419,4 @@ test("arena notices occupy a separate lane and victory has a dismissible three-s
   assert.match(css,/uno-deck-vortex\{[^}]*scaleY\(\.76\)/);
 });
 
-test("No Mercy reuses the UNO Pro arena and seat components",()=>{const board=read("src/components/mercy/MercyTable.tsx");assert.match(board,/from "@\/components\/uno\/SharedArena"/);for(const name of ["uno-photo-arena","uno-seat-ring","uno-hand-toolbar","uno-hand-grid","uno-turn-clock-slot","uno-discard-frame"])assert.ok(board.includes(name));assert.match(board,/arenaSeats\(seatIds,spectator\)/);});
+test("No Mercy mounts the actual original GameTable rather than a duplicate",()=>{const board=read("src/components/mercy/MercyTable.tsx");assert.match(board,/<GameTable state=\{state\} busy=\{busy\} actions=\{actions\} variant=\{variant\}/);assert.doesNotMatch(board,/className="uno-photo-arena"/);const original=read("src/components/uno/GameTable.tsx");assert.match(original,/variant\?\.Card\?\?UnoCard/);});
