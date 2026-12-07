@@ -64,6 +64,7 @@ export type TableVariant = {
   frozen: boolean;
   sandbox: boolean;
   discardEffect?: ReactNode;
+  doubled?: (card:string)=>boolean;
   overlay?: ReactNode;
 };
 export function GameTable({ state, busy, actions, notices, variant }: { state: RoomState; busy: boolean; actions: GameActions; notices?: ReactNode; variant?: TableVariant }) {
@@ -410,7 +411,7 @@ export function GameTable({ state, busy, actions, notices, variant }: { state: R
       {!variant&&<ArenaStars/>}
       <section aria-label="Adversários" className="uno-opponents uno-seat-grid uno-seat-ring">
         {opponents.map((p) => {
-          const turn=game.current_player===p.id&&!dealing&&!variant?.frozen;
+          const turn=game.current_player===p.id&&!dealing;
           const pos=seatById.get(p.id);
           const blocked=activeSkips.some(e=>e.targets?.includes(p.id));
           // A continuous ellipse, not a flat ceiling. Only the active seat receives extra clearance.
@@ -686,7 +687,7 @@ export function GameTable({ state, busy, actions, notices, variant }: { state: R
                     i===freshIndex&&recentDraw&&clock-recentDraw.at<8000&&"uno-recently-drawn",
                     i===replacementIndex&&"uno-machine-new-card")}
                   style={{left:`calc(var(--uno-hand-col) * .72 + (100% - var(--uno-hand-col) * 1.44) * ${count===1?.5:i/(count-1)})`,zIndex:i+1,transform:`translateX(-50%) translateY(${arc*16}px) rotate(${angle}deg)`}}>
-                  <Face card={c} mirrorAs={game.last_wild} size="md" className="uno-hand-card"/>
+                  <Face card={variant?.doubled?.(c)?c+"~"+(variant.rank(c)-20)*2:c} mirrorAs={game.last_wild} size="md" className="uno-hand-card"/>
                 </button>;
               })}
             </div>:
@@ -696,7 +697,7 @@ export function GameTable({ state, busy, actions, notices, variant }: { state: R
                 const ok=canPlay(c);
                 return <button key={c+"-"+i} data-hand-card={c} type="button" onClick={()=>onCard(c)} aria-label={(variant?variant.label(c):cardLabel(c,game.last_wild))+(myTurn&&ok?" — jogável":"")} aria-disabled={!ok}
                   className={cn("uno-hand-button relative shrink-0 rounded-[12%] transition-all hover:z-10 hover:-translate-y-1 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan",myTurn&&played.length===0?(ok?"shadow-glow-cyan":"opacity-65"):"",i===freshIndex&&recentDraw&&clock-recentDraw.at<8000&&"uno-recently-drawn",i===replacementIndex&&"uno-machine-new-card")}>
-                  <Face card={c} mirrorAs={game.last_wild} size="md" className="uno-hand-card"/>
+                  <Face card={variant?.doubled?.(c)?c+"~"+(variant.rank(c)-20)*2:c} mirrorAs={game.last_wild} size="md" className="uno-hand-card"/>
                 </button>;
               })}
             </div>}

@@ -349,7 +349,7 @@ test("normal public draw flights go from the actual draw pile to the buyer witho
   assert.match(board,/querySelector<HTMLElement>\("\[data-draw-pile\]"\)/);
   assert.match(board,/el\.dataset\['playerSeat'\]===m\.to/);
   assert.match(board,/drawFlights\.map\(f=>/);
-  assert.match(board,/as CSSProperties\}><CardBack size="sm" className="!w-full"\/>/);
+  assert.match(board,/as CSSProperties\}><Back size="sm" className="!w-full"\/>/);
   assert.match(css,/animation:uno-public-draw 600ms/);
   assert.match(css,/translate3d\(var\(--draw-to-x\),var\(--draw-to-y\),0\)/);
 });
@@ -377,7 +377,7 @@ test("cut moves use a three-second portrait sword attack and the played card ins
   assert.match(board,/continue; \/\/ the cut has its own flight/);
   assert.match(board,/<PlayerAvatar id=\{f\.by\} name=\{f\.name\} size="lg" className="uno-cut-portrait"\/>/);
   assert.match(board,/<Sword className="uno-cut-blade"/);
-  assert.match(board,/<div className="uno-cut-thrown-card"><UnoCard card=\{f\.card\}/);
+  assert.match(board,/<div className="uno-cut-thrown-card"><Face card=\{f\.card\}/);
   assert.match(board,/},3000\);\s*motionTimers\.current\.set\(m\.id,timer\)/);
   assert.match(css,/uno-cut-lunge 3s/);
   assert.match(css,/uno-cut-card-launch 3s/);
