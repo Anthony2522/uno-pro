@@ -19,7 +19,7 @@ export function AppHeader({ children, manualRules, manualCards, game="uno", manu
   children?: React.ReactNode;
   manualRules?: RuleSettings;
   manualCards?: Partial<CardSettings>;
-  game?: "uno"|"dos";
+  game?: "uno"|"dos"|"mercy";
   manual?: ReactNode;
   onHome?: ()=>void;
 }) {
@@ -31,7 +31,7 @@ export function AppHeader({ children, manualRules, manualCards, game="uno", manu
   return (
     <header className="sticky top-0 z-30 border-b border-glass-border bg-navy/70 backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-3 sm:px-6">
-        {game==="dos"?<button type="button" onClick={onHome} className="mr-auto rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label="DOS Pro — início"><DosLogo className="h-12 w-[110px]"/></button>:<Link to="/uno" className="mr-auto rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label="UNO Pro — início">
+        {game==="mercy"?<button type="button" onClick={onHome} className="mr-auto shrink-0 rounded-lg focus-visible:ring-2 focus-visible:ring-red-400" aria-label="UNO No Mercy — início"><img src="/logo-uno-no-mercy.webp" alt="UNO No Mercy" className="h-12 w-[95px] rounded object-contain sm:w-[110px]"/></button>:game==="dos"?<button type="button" onClick={onHome} className="mr-auto rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label="DOS Pro — início"><DosLogo className="h-12 w-[110px]"/></button>:<Link to="/uno" className="mr-auto rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label="UNO Pro — início">
           <Logo size="sm" />
         </Link>}
         {children}
@@ -52,7 +52,7 @@ export function AppHeader({ children, manualRules, manualCards, game="uno", manu
       </div>
       {game==="uno"&&<FirstVisitManualHint />}
       <Dialog open={open} onOpenChange={setOpen}>
-        {open && <ProfileDialog onClose={() => setOpen(false)} theme={game} />}
+        {open && <ProfileDialog onClose={() => setOpen(false)} theme={game==="dos"?"dos":"uno"} />}
       </Dialog>
     </header>
   );

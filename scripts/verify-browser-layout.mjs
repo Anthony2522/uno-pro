@@ -127,7 +127,7 @@ try{
     assert.equal(response.status,200,fn+": "+JSON.stringify(body));
     return body.data;
   };
-  await httpRpc("start_game",{p_token:guest.token,p_code:rewardRoom});
+  await httpRpc("start_game",{p_token:developer.token,p_code:rewardRoom});
   const rewardState=store.roomsByCode.get(rewardRoom),rewardGame=rewardState.game;
   rewardGame.turn_idx=rewardGame.turn_order.indexOf(guest.guest_id);
   rewardGame.deal_ends_at=0;rewardGame.current_color="r";rewardGame.discard_pile=["r3"];rewardGame.turn_started_at=Date.now();

@@ -23,10 +23,14 @@ function GamePicker(){
       <p className="text-xs font-semibold uppercase tracking-[0.3em] text-white/70">{en?"Your game library":"Sua biblioteca de jogos"}</p>
       <h1 className="mt-3 text-4xl font-black tracking-tight sm:text-6xl">{en?"What are we playing?":"Qual vamos jogar hoje?"}</h1>
       <p className="mt-4 max-w-xl text-base text-white/80">{en?"Choose a game and invite your friends.":"Escolha um jogo e desafie seus amigos."}</p>
-      <div className="mt-10 grid gap-5 sm:grid-cols-2">
+      <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         <Link to="/uno" aria-label="UNO Pro" className="group relative overflow-hidden rounded-[2rem] border border-white/15 bg-gradient-to-br from-[#14172b] via-[#24204d] to-[#3c2870] p-6 shadow-2xl transition hover:-translate-y-1 hover:border-violet-300/60 focus-visible:outline-2 focus-visible:outline-white sm:p-8">
           <div className="absolute -right-20 -top-20 size-72 rounded-full bg-indigo-500/20 blur-3xl" aria-hidden/>
           <div className="relative flex h-44 items-center justify-center sm:h-52"><img src="/logo-uno-pro.webp" alt="UNO Pro" className="h-full w-full object-contain drop-shadow-2xl"/></div>
+        </Link>
+        <Link to="/no-mercy" search={{}} aria-label="UNO No Mercy" className="relative overflow-hidden rounded-[2rem] border border-red-800/70 bg-gradient-to-br from-[#0c0708] via-[#30080b] to-[#760b15] p-6 shadow-2xl sm:p-8 group transition hover:-translate-y-1 hover:border-red-400/70 focus-visible:outline-2 focus-visible:outline-white">
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_65%_35%,#bc192033,transparent_65%)]" aria-hidden/>
+          <div className="relative flex h-44 items-center justify-center sm:h-52"><img src="/logo-uno-no-mercy.webp" alt="UNO No Mercy" className="h-full w-full object-contain drop-shadow-2xl rounded-2xl"/></div>
         </Link>
         {isDev ? (
           <Link to="/dos" aria-label="DOS Pro" className="relative overflow-hidden rounded-[2rem] border border-white/15 bg-gradient-to-br from-[#281111] via-[#581a14] to-[#872d12] p-6 shadow-2xl sm:p-8 group transition hover:-translate-y-1 hover:border-orange-300/60 focus-visible:outline-2 focus-visible:outline-white">

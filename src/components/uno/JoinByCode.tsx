@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { parseRoomCode } from "@/lib/uno/cards";
 
-export const JoinByCode = forwardRef<HTMLInputElement,{dos?:boolean;onJoin?:(code:string)=>void;disabled?:boolean}>(function JoinByCode({dos=false,onJoin,disabled}, ref) {
+export const JoinByCode = forwardRef<HTMLInputElement,{dos?:boolean;mercy?:boolean;onJoin?:(code:string)=>void;disabled?:boolean}>(function JoinByCode({dos=false,mercy=false,onJoin,disabled}, ref) {
   const [value, setValue] = useState("");
   const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate();
@@ -13,9 +13,9 @@ export const JoinByCode = forwardRef<HTMLInputElement,{dos?:boolean;onJoin?:(cod
   function submit(e: FormEvent) {
     e.preventDefault();
     let code:string|null=null;
-    if(dos){const text=value.trim();try{const url=new URL(text);if(url.pathname==="/dos")code=url.searchParams.get("room");}catch{code=text;}code=code&&/^D[A-F0-9]{6}$/i.test(code)?code.toUpperCase():null;}else code=parseRoomCode(value);
+    if(mercy){const text=value.trim();try{const url=new URL(text);if(url.pathname==="/no-mercy")code=url.searchParams.get("room");}catch{code=text;}code=code&&/^M[A-F0-9]{6}$/i.test(code)?code.toUpperCase():null;}else if(dos){const text=value.trim();try{const url=new URL(text);if(url.pathname==="/dos")code=url.searchParams.get("room");}catch{code=text;}code=code&&/^D[A-F0-9]{6}$/i.test(code)?code.toUpperCase():null;}else code=parseRoomCode(value);
     if (!code) {
-      setError(dos?"Digite um código de sala válido (ex.: DABC123) ou cole o link do convite.":"Digite um código de sala válido (ex.: K7MX2P) ou cole o link do convite.");
+      setError(mercy?"Digite um código MABC123 ou cole o link do convite.":dos?"Digite um código de sala válido (ex.: DABC123) ou cole o link do convite.":"Digite um código de sala válido (ex.: K7MX2P) ou cole o link do convite.");
       return;
     }
     if(onJoin)onJoin(code);else navigate({ to: "/sala/$code", params: { code } });
