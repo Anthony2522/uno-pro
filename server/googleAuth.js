@@ -134,7 +134,25 @@ export async function googleLogin({ p_credential, p_token, p_nickname } = {}, al
   challenges.delete(google.nonce);
 
   const existing = [...store.guestsById.values()].find(guest => guest.google_sub === google.sub);
-  if (visitor && (visitor.bot || visitor.google_sub || (existing && existing !== visitor))) {
+  // A linked account may revalidate its own session without losing its profile or room.
+  // Require a fresh Google credential bound to this token and the same verified subject.
+  if (visitor?.google_sub) {
+    if (visitor.bot || visitor.google_sub !== google.sub || existing !== visitor) {
+      throw new RpcError("GOOGLE_ALREADY_LINKED", 409);
+    }
+    const hash = hashToken(p_token);
+    const isAdmin = isGoogleAdminEmail(google.email, allowedDigest);
+    if (isAdmin) {
+      visitor.google_admin_sessions ??= [];
+      if (!visitor.google_admin_sessions.includes(hash)) visitor.google_admin_sessions.push(hash);
+    } else {
+      delete visitor.google_admin_sessions;
+    }
+    visitor.session_expires ??= {};
+    visitor.session_expires[hash] = Date.now() + GOOGLE_SESSION_TTL;
+    return { ...publicProfile(visitor), token: p_token, is_dev: isAdmin };
+  }
+  if (visitor && (visitor.bot || (existing && existing !== visitor))) {
     throw new RpcError("GOOGLE_ALREADY_LINKED", 409);
   }
   const guest = existing ?? visitor ?? {
