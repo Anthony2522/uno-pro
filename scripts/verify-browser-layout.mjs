@@ -211,7 +211,7 @@ try{
       await mercyLink.waitFor({state:"visible"});
       await mercyLink.getByText("UNO No Mercy",{exact:true}).waitFor({state:"visible"});
       assert.equal(await mercyLink.getAttribute("href"),"/no-mercy");
-      assert.equal(await mercyLink.locator("img").evaluate(img=>img.complete&&img.naturalWidth>0),true,"No Mercy logo must decode");
+      assert.equal(await mercyLink.locator("img").evaluate(async img=>{await img.decode();return img.naturalWidth>0;}),true,"No Mercy logo must decode");
       await page.screenshot({path:"layout-screenshots/universe-three-games.png",fullPage:true});
       await mercyLink.click();
       await page.getByRole("button",{name:"Criar sala",exact:true}).first().click();
