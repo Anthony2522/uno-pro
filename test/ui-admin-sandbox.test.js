@@ -93,7 +93,8 @@ test("direção animada no descarte e avisos de cor/volta ocultos",()=>{
   assert.doesNotMatch(describe,/sentido invertido/);
   assert.match(server,/effect\(r,"reverse"/);
   assert.match(server,/effect\(r,"color_wave"/);
-  assert.match(route,/top-\[11rem\] sm:top-\[12rem\]/);
+  assert.match(route,/className="uno-effect-dock w-full"/);
+  assert.match(route,/<GameTable[^\n]*notices=/);
 });
 test("mensagem de impossibilidade de revide e congelamento final têm versões em inglês",()=>{
   const board=read("src/components/uno/GameTable.tsx");

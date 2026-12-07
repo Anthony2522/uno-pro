@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { BookOpen, Eye, Hand, Loader2, Megaphone, RotateCcw, RotateCw, Shield, ShieldAlert, SkipForward, WifiOff, Sword, LockKeyhole, Bot, Settings2, Ban, ArrowLeftRight } from "lucide-react";
 import { toast } from "sonner";
@@ -61,7 +61,7 @@ function SeatName({name}:{name:string}){
   </p>;
 }
 
-export function GameTable({ state, busy, actions }: { state: RoomState; busy: boolean; actions: GameActions }) {
+export function GameTable({ state, busy, actions, notices }: { state: RoomState; busy: boolean; actions: GameActions; notices?: ReactNode }) {
   const game = state.game!;
   const {language,tr}=useLanguage();
   const me = state.me;
@@ -481,7 +481,6 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
         </div>}
         <div className="uno-stack relative z-10 flex items-center gap-4 sm:gap-8">
           <DeckVortex/>
-          {pending>0&&<div key={pending} data-draw-total className="uno-debt-badge pointer-events-none absolute -top-11 left-1/2 z-20 -translate-x-1/2 rounded-2xl border-2 px-4 py-1 font-display text-3xl font-black tabular-nums text-white" aria-label={`${pending} cartas de come acumuladas`}>+{pending}</div>}
           <div className="uno-purchase-pile relative">
           {showNormalDraw&&<Button variant="hero" className="uno-buy-shortcut h-8 rounded-xl px-3 text-xs" onClick={actions.draw} disabled={busy}>{language==="en"?"Draw":"Comprar"}</Button>}
           <button
@@ -535,7 +534,7 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
       </div>}
       </div>
 
-      {(forcedByBeer||game.vortex_pending||(myTurn&&!forcedByBeer&&!!pending&&played.length===0&&!nine)||reactingToSkip||game.skip_reaction||(myTurn&&!forcedByBeer&&lockedColor&&pending===0)||(myTurn&&!forcedByBeer&&game.powerless_target===me))&&
+      {(notices||forcedByBeer||game.vortex_pending||(myTurn&&!forcedByBeer&&!!pending&&played.length===0&&!nine)||reactingToSkip||game.skip_reaction||(myTurn&&!forcedByBeer&&lockedColor&&pending===0)||(myTurn&&!forcedByBeer&&game.powerless_target===me))&&
       <div className="uno-notice-dock" data-arena-notice-dock>
         {forcedByBeer && <div role="status" aria-live="polite" className="relative z-20 max-w-md rounded-xl border border-cyan/50 bg-navy/95 px-4 py-3 text-center font-display text-sm font-bold text-cyan shadow-glow-cyan">
           Você está embriagado e joga uma carta aleatória.
@@ -596,6 +595,7 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
             {hasNegation&&<Button variant="glass" className="ml-2 h-9 rounded-lg" disabled={busy} onClick={()=>setPendingNegation(true)}>Negar efeito</Button>}
           </div>
         )}
+        {notices}
       </div>}
       {myPlacement&&game.status==="playing"&&(
         <div className="mx-auto mb-2 w-fit rounded-xl border border-warning/50 bg-warning/10 px-4 py-2 text-center text-sm font-bold text-warning">
@@ -604,6 +604,7 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
       )}
       {/* Reserved space outside the hand: no clock or countdown for opponents. */}
       <div className="uno-turn-clock-slot">
+{pending>0&&<div key={pending} data-draw-total className="uno-debt-badge pointer-events-none shrink-0 rounded-xl border px-2.5 py-0.5 font-display text-lg font-black tabular-nums text-white" aria-label={`${pending} cartas de come acumuladas`}>+{pending}</div>}
         {showPlacement&&placementNotice&&<button type="button" data-placement-notice
           className="uno-placement-notice" onClick={()=>setDismissedPlacement(placementKey)}
           aria-label={language==="en"?"Dismiss victory announcement":"Fechar anúncio de vitória"}>

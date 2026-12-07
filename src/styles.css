@@ -659,7 +659,7 @@
   box-shadow:0 0 28px var(--uno-fx-shadow),inset 0 0 12px rgba(0,0,0,.25);
   text-shadow:0 2px 6px rgba(0,0,0,.8);
 }
-@keyframes uno-debt-enter{from{transform:translateX(-50%) scale(1.3);opacity:.3}to{transform:translateX(-50%) scale(1);opacity:1}}
+@keyframes uno-debt-enter{from{transform:scale(1.15);opacity:.3}to{transform:scale(1);opacity:1}}
 .uno-auto-callout{animation:uno-callout-in .24s cubic-bezier(.2,.8,.2,1);}
 @keyframes uno-callout-in{from{opacity:0;scale:.85}to{opacity:1;scale:1}}
 /* The challenge is portaled to document.body, above all arena stacking contexts. */
@@ -880,3 +880,8 @@
 .uno-meteor::after{content:"";position:absolute;right:0;top:50%;width:3px;height:3px;border-radius:50%;background:#fff;transform:translateY(-50%);box-shadow:0 0 6px #fff;}
 @keyframes uno-meteor-flight{0%,74%{opacity:0;transform:translateX(-45px)}76%{opacity:.95}81%{opacity:.9}85%,100%{opacity:0;transform:translateX(170px)}}
 @media(prefers-reduced-motion:reduce){.uno-meteor{display:none;animation:none;}.uno-avatar-fire i{animation:none;transform:translateY(-10%);}.uno-placement-notice{animation:none;}.uno-photo-game .uno-seat-ring .uno-seat{transition:none;}}
+
+.uno-effect-dock{display:flex;flex-direction:column;gap:4px;min-width:0;}
+.uno-effect-dock>div{min-height:0;padding:5px 8px;gap:7px;}
+.uno-effect-dock>div>span:first-child{width:26px;height:26px;}
+.uno-effect-dock>div>span:first-child svg{width:18px;height:18px;}

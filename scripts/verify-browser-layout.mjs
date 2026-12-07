@@ -76,6 +76,7 @@ try{
       game.turn_idx=game.turn_order.indexOf(host.guest_id);
       game.turn_started_at=Date.now();
       game.seq++;
+      await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
       await seat.locator(".uno-turn-ring").waitFor({state:"detached",timeout:15000});
       await page.waitForTimeout(380);
       const idleTop=await seat.evaluate(el=>el.getBoundingClientRect().top);
@@ -83,6 +84,7 @@ try{
       const resting=await page.locator(".uno-seat-ring .uno-seat:not(.uno-local-seat)").evaluateAll(els=>els.map(e=>parseFloat(getComputedStyle(e).top)));
       assert.ok(new Set(resting.map(y=>Math.round(y))).size>=4,"idle seats must form a continuous oval");
       game.pending_draw=6;game.pending_draw_deadline=Date.now()+20000;game.seq++;
+      await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
       const dock=page.locator("[data-arena-notice-dock]");
       await dock.locator(".uno-debt-panel").waitFor({state:"visible",timeout:15000});
       const overlap=await dock.evaluate(el=>{
@@ -92,13 +94,16 @@ try{
         });
       });
       assert.equal(overlap,false,"debt panel must not cover opponents");
+      assert.equal(await page.locator(".uno-turn-clock-slot [data-draw-total]").textContent(),"+6");
       await page.screenshot({path:"layout-screenshots/debt-dock.png"});
       game.pending_draw=0;game.pending_draw_deadline=null;
       game.placement_notice={id:active,name:"Jogador vencedor",rank:1,at:Date.now()};game.seq++;
+      await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
       const notice=page.locator("[data-placement-notice]");
       await notice.waitFor({state:"visible",timeout:12000});
       await notice.click();await notice.waitFor({state:"detached"});
       game.placement_notice={id:active,name:"Outro vencedor",rank:2,at:Date.now()};game.seq++;
+      await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
       await notice.waitFor({state:"visible",timeout:12000});
       await notice.waitFor({state:"detached",timeout:4500});
       console.log("Oval, debt dock and victory dismissal/expiry verified");
