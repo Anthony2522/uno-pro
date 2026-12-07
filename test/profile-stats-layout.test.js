@@ -12,3 +12,11 @@ test("profile opens in read-only mode, then allows explicit editing without auto
   const signout=profile.indexOf('onClick={() => void action(signOut)}');
   assert.ok(avatar>=0 && avatar<rows && rows<edit && edit<signout);
 });
+
+test("wallet balances and help appear before online statistics in own and other profiles",()=>{
+  const others=readFileSync(new URL("../src/components/uno/PlayerStats.tsx",import.meta.url),"utf8");
+  assert.ok(profile.indexOf("<RewardBalances wallet={wallet}/>")<profile.indexOf("<GameStatsRows stats={stats}/>"));
+  assert.match(profile,/<RewardBalances wallet=\{wallet\}\/>/);
+  assert.ok(others.indexOf("<RewardBalances wallet={wallet}/>")<others.indexOf("<GameStatsRows stats={stats}/>"));
+  assert.match(others,/Como funcionam as recompensas/);
+});

@@ -11,12 +11,12 @@ import { JoinByCode } from "@/components/uno/JoinByCode";
 import { LobbyRoomList } from "@/components/uno/PublicRooms";
 import { Button } from "@/components/ui/button";
 import { PlayerStatsButton } from "@/components/uno/PlayerStats";
-import type { OnlineStats } from "@/lib/uno/api";
+import type { OnlineStats, Wallet } from "@/lib/uno/api";
 import { Dialog, DialogTrigger, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { DosWildFace } from "@/components/dos/DosWildFace";
 import { act, assignments, botAction, publicView, start, type Action, type Assignment, type Card, type State, type View } from "../../server/dos.js";
 
-type Player={online_stats?:OnlineStats;id:string;name:string;bot?:boolean;hard?:boolean;avatar_index?:number;avatar_url?:string|null};
+type Player={wallet?:Wallet;online_stats?:OnlineStats;id:string;name:string;bot?:boolean;hard?:boolean;avatar_index?:number;avatar_url?:string|null};
 type Room={code:string;name:string;host:string;public:boolean;max:number;count:number;status:"waiting"|"playing";players:Player[]};
 type Online=Room&{me:string;game:View|null};
 type Local={game:State;players:Player[];sandbox:boolean;me:string};
@@ -148,7 +148,7 @@ function DosPage(){
         {online?<><h1 className="text-3xl font-black">{online.name}</h1>
           <p className="mt-2 text-orange-300">{online.code} · {online.count}/{online.max}</p>
           <button className={secondary+" mt-3"} onClick={()=>void navigator.clipboard.writeText(location.origin+"/dos?room="+online.code).then(()=>setError("")).catch(()=>setError(t("Não foi possível copiar","Unable to copy")))}><Copy className="size-4"/>{t("Copiar convite","Copy invite")}</button>
-          <div className="my-5 grid gap-2 sm:grid-cols-2">{online.players.map(p=><div key={p.id} className="flex items-center justify-between rounded-xl border border-white/10 p-3"><span>{p.name}{p.id===online.host?" ♛":""}</span>{!p.bot&&p.online_stats&&<PlayerStatsButton name={p.name} stats={p.online_stats}/>}{p.bot&&online.host===me&&<button onClick={()=>void call("bot",{code:online.code,remove:p.id})} aria-label={t("Remover bot","Remove bot")}><X className="size-4"/></button>}</div>)}</div>
+          <div className="my-5 grid gap-2 sm:grid-cols-2">{online.players.map(p=><div key={p.id} className="flex items-center justify-between rounded-xl border border-white/10 p-3"><span>{p.name}{p.id===online.host?" ♛":""}</span>{!p.bot&&p.online_stats&&<PlayerStatsButton name={p.name} stats={p.online_stats} wallet={p.wallet}/>}{p.bot&&online.host===me&&<button onClick={()=>void call("bot",{code:online.code,remove:p.id})} aria-label={t("Remover bot","Remove bot")}><X className="size-4"/></button>}</div>)}</div>
           {online.host===me&&<div className="flex flex-wrap gap-2"><button disabled={busy||online.count>=online.max} className={secondary} onClick={()=>void call("bot",{code:online.code,hard:false})}>{t("Bot fácil","Easy bot")}</button><button disabled={busy||online.count>=online.max} className={secondary} onClick={()=>void call("bot",{code:online.code,hard:true})}>{t("Bot difícil","Hard bot")}</button><button className={primary} disabled={busy||online.count<2} onClick={()=>void call("start",{code:online.code})}>{t("Começar partida","Start game")}</button></div>}
           <button className={secondary+" mt-4"} onClick={()=>void call("leave",{code:online.code})}>{t("Sair da sala","Leave room")}</button>
         </>:<p>{t("Conectando à sala…","Connecting to room…")}</p>}
@@ -211,7 +211,7 @@ function DosTable({game,players,me,act:apply,en,disabled,canNext,showStats}:{gam
     <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-black/20 p-3"><span className="font-bold">{t("Rodada","Round")} {game.round}</span><span className="text-sm text-orange-200">{t("Meta: 200 pontos","Goal: 200 points")}</span><span className="text-sm">{finished?t("Rodada encerrada","Round finished"):mine?t("Sua vez","Your turn"):nameOf(players,game.turn)}</span></div>
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{players.map(p=><div key={p.id} className={"rounded-2xl border p-3 "+(game.turn===p.id&&!finished?"border-orange-400 bg-orange-500/20 shadow-[0_0_25px_#f973163b]":"border-white/10 bg-white/5")}>
       <div className="flex items-center gap-2"><PlayerAvatar id={p.id} name={p.name} size="sm" portrait={{...(p.avatar_index===undefined?{}:{avatar_index:p.avatar_index}),avatar_url:p.avatar_url??null}}/><span className="truncate text-sm font-bold">{p.name}</span></div>
-      {showStats&&!p.bot&&p.online_stats&&<PlayerStatsButton name={p.name} stats={p.online_stats}/>}
+      {showStats&&!p.bot&&p.online_stats&&<PlayerStatsButton name={p.name} stats={p.online_stats} wallet={p.wallet}/>}
       <p className="mt-2 text-sm">{game.counts[p.id]} {t("cartas","cards")} · {game.scores[p.id]} pts</p>
       {game.dos[p.id]==="called"&&<p className="font-black text-orange-300">DOS!</p>}
       {p.id!==me&&game.dos[p.id]==="open"&&!finished&&<button disabled={disabled} className="mt-2 rounded bg-orange-600 px-2 py-1 text-xs font-bold" onClick={()=>apply({type:"catch",target:p.id})}>{t("Denunciar DOS","Catch DOS")}</button>}

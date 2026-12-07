@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { RpcError, store } from "./server/game.js";
-import { publicStats, startTracking, recordFinished } from "./server/onlineStats.js";
+import { publicStats, publicWallet, startTracking, recordFinished } from "./server/onlineStats.js";
 import { DOS_RPC, dosRpc, sweepDos, dosRooms } from "./server/dosRooms.js";
 import { proRpc as rpc, RPC_NAMES, onBumpPro as onBump, proSweep as sweep } from "./server/pro.js";
 import { TokenBucket } from "./server/rateLimit.js";
@@ -125,12 +125,24 @@ function trackedRpc(fn, args, profile) {
     if (startTracking(room, dos ? "dos" : "uno", store.guestsById)) scheduleSave();
   }
   recordResults(before);
-  if (fn === "whoami") data.online_stats = publicStats(store.guestsById.get(data.guest_id));
+  if (fn === "whoami") {
+    const guest = store.guestsById.get(data.guest_id);
+    data.online_stats = publicStats(guest);
+    data.wallet = publicWallet(guest);
+  }
   if (fn === "get_room_state") {
-    for (const m of data.members) if (!m.bot) m.online_stats = publicStats(store.guestsById.get(m.id));
+    for (const m of data.members) if (!m.bot) {
+      const guest = store.guestsById.get(m.id);
+      m.online_stats = publicStats(guest);
+      m.wallet = publicWallet(guest);
+    }
   }
   if (dos && data?.players) {
-    for (const p of data.players) if (!p.bot) p.online_stats = publicStats(store.guestsById.get(p.id));
+    for (const p of data.players) if (!p.bot) {
+      const guest = store.guestsById.get(p.id);
+      p.online_stats = publicStats(guest);
+      p.wallet = publicWallet(guest);
+    }
   }
   return data;
 }

@@ -107,7 +107,7 @@ export function WaitingRoom({
                 </p>
                 <p className={cn("text-xs", m.online ? "text-success" : "text-muted-foreground")}>{m.spectator ? (room.is_public ? (en?"In waiting queue":"Na fila de espera") : (en?"Spectator":"Espectador")) : m.bot ? (m.difficulty==="hard" ? "Bot difícil" : "Bot fácil") : m.online ? "Online" : "Desconectado"}</p>
               </div>
-              {!room.local_only && !m.bot && m.online_stats && <PlayerStatsButton name={m.nickname} stats={m.online_stats}/>}
+              {!room.local_only && !m.bot && m.online_stats && <PlayerStatsButton name={m.nickname} stats={m.online_stats} wallet={m.wallet}/>}
               {m.bot && isHost && (
                 <button type="button" title="Remover bot" aria-label={`Remover ${m.nickname}`} onClick={()=>onRemoveBot(m.id)} disabled={busy} className="rounded-lg p-1.5 text-muted-foreground hover:bg-destructive/15 hover:text-destructive"><X className="size-4" /></button>
               )}
