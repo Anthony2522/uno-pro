@@ -209,7 +209,8 @@ try{
       await page.goto(origin+"/",{waitUntil:"domcontentloaded"});
       const mercyLink=page.getByRole("link",{name:"UNO No Mercy",exact:true});
       await mercyLink.waitFor({state:"visible"});
-      await mercyLink.getByText("UNO No Mercy",{exact:true}).waitFor({state:"visible"});
+      assert.equal(await mercyLink.innerText(),"","No Mercy hub card must contain only the logo");
+      await mercyLink.locator("img").evaluate(async img=>{await img.decode();const canvas=document.createElement("canvas");canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;const ctx=canvas.getContext("2d");ctx.drawImage(img,0,0);if(ctx.getImageData(0,0,1,1).data[3]!==0)throw Error("No Mercy logo must preserve transparency");});
       assert.equal(await mercyLink.getAttribute("href"),"/no-mercy");
       assert.equal(await mercyLink.locator("img").evaluate(async img=>{await img.decode();return img.naturalWidth>0;}),true,"No Mercy logo must decode");
       await page.screenshot({path:"layout-screenshots/universe-three-games.png",fullPage:true});
@@ -227,6 +228,10 @@ try{
       const hand=page.locator('[aria-label="Cartas da mão"] button');
       await hand.first().waitFor({state:"visible",timeout:15000});
       assert.equal(await hand.count(),7,"No Mercy must always start with seven cards");
+      await page.locator(".mercy-photo-game .uno-photo-arena .uno-seat-ring").waitFor();
+      const geometry=await page.evaluate(()=>{const rect=s=>document.querySelector(s).getBoundingClientRect();const arena=rect(".uno-photo-arena"),hand=rect("[data-my-hand]"),pile=rect("[data-discard-pile]");return {arena:arena.top,arenaBottom:arena.bottom,hand:hand.top,handBottom:hand.bottom,pile:pile.top,viewport:innerHeight};});
+      assert.ok(geometry.pile>geometry.arena&&geometry.pile<geometry.arenaBottom,"Discard must stay inside the shared arena");
+      assert.ok(geometry.hand>=geometry.arenaBottom-2&&geometry.handBottom<=geometry.viewport+2,"Hand must stay below arena within viewport");
       await page.getByRole("button",{name:/^Mercy 7 cartas novas/}).click();
       await page.getByRole("heading",{name:"Tem certeza de que merece misericórdia?"}).waitFor();
       await page.getByRole("button",{name:"Não",exact:true}).click();

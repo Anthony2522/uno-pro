@@ -200,7 +200,8 @@ test("reforma da mesa mantém todos os adversários, controles de mão e áudio 
 test("tela vertical: até 20 adversários sem barra horizontal, leque sem cartas cortadas",()=>{
   const board=read("src/components/uno/GameTable.tsx");
   const styles=read("src/styles.css");
-  assert.match(board,/seatIds\.length<=12/);
+  assert.match(read("src/components/uno/SharedArena.tsx"),/n<=12/);
+  assert.match(board,/arenaSeatStyle\(seatIds.length\)/);
   assert.match(styles,/uno-opponents\.uno-seat-grid-dense/);
   assert.match(styles,/grid-auto-rows:minmax\(0,1fr\)/);
   assert.match(board,/uno-fan-scroll/);
@@ -300,7 +301,8 @@ test("duel top avatar keeps its enlarged portrait inside the arena; only local p
   const board=read("src/components/uno/GameTable.tsx");
   const css=read("src/styles.css");
   assert.match(board,/headToHead=!isSpectator&&seatIds\.length===2/);
-  assert.match(board,/const seatTop=turn\?`max\(\$\{idleTop\}, calc\(var\(--safe-seat-size\) \* 1\.1 \+ 56px\)\)`\:idleTop/);
+  assert.match(read("src/components/uno/SharedArena.tsx"),/return active\?`max\(\$\{idleTop\}, calc\(var\(--safe-seat-size\) \* 1\.1 \+ 56px\)\)`\:idleTop/);
+  assert.match(board,/arenaSeatTop\(pos\?\.y\?\?10,turn\)/);
   assert.match(board,/top:seatTop/);
   assert.match(css,/--idle-seat-top:max\(10%,calc/);
   assert.match(css,/--safe-seat-size:var\(--seat-size\)/);
@@ -321,9 +323,9 @@ test("seat names stay in their own fixed label and scroll only when the actual t
   const css=read("src/styles.css");
   assert.match(board,/<SeatName name=\{p\.nickname\}\/>/);
   assert.match(board,/<SeatName name=\{byId\.get\(me\)\?\.nickname/);
-  assert.match(board,/text\.scrollWidth-viewport\.clientWidth/);
-  assert.match(board,/observer\.observe\(viewport\);observer\.observe\(text\)/);
-  assert.match(board,/data-overflow=\{overflow>0\?"true":"false"\}/);
+  assert.match(read("src/components/uno/SharedArena.tsx"),/text\.scrollWidth-viewport\.clientWidth/);
+  assert.match(read("src/components/uno/SharedArena.tsx"),/observer\.observe\(viewport\);observer\.observe\(text\)/);
+  assert.match(read("src/components/uno/SharedArena.tsx"),/data-overflow=\{overflow>0\?"true":"false"\}/);
   assert.doesNotMatch(board,/className="uno-seat-name[^"]*truncate/);
   assert.match(css,/uno-seat-name-window\[data-overflow=true\] \.uno-seat-name-text\{[^}]*animation:uno-seat-name-scroll/);
   assert.match(css,/45%,60%\{transform:translateX\(var\(--name-travel\)\)\}/);
@@ -416,3 +418,5 @@ test("arena notices occupy a separate lane and victory has a dismissible three-s
   assert.match(css,/uno-meteor-flight/);
   assert.match(css,/uno-deck-vortex\{[^}]*scaleY\(\.76\)/);
 });
+
+test("No Mercy reuses the UNO Pro arena and seat components",()=>{const board=read("src/components/mercy/MercyTable.tsx");assert.match(board,/from "@\/components\/uno\/SharedArena"/);for(const name of ["uno-photo-arena","uno-seat-ring","uno-hand-toolbar","uno-hand-grid","uno-turn-clock-slot","uno-discard-frame"])assert.ok(board.includes(name));assert.match(board,/arenaSeats\(seatIds,spectator\)/);});
