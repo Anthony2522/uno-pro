@@ -14,10 +14,11 @@ import {CopyInviteButton,LeaveButton} from "@/components/uno/RoomTopBar";
 import type {RoomState} from "@/lib/uno/api";
 import {DEFAULT_CARD_SETTINGS} from "@/lib/uno/cardSettings";
 import {Button} from "@/components/ui/button";
+import {SandboxCardPicker} from "@/components/uno/SandboxCardPicker";
 import {Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription} from "@/components/ui/dialog";
 import {MercyCard,cardName} from "@/components/mercy/MercyCard";
 import {MercyTable,MercyManual,MercyRulesFields,SANDBOX_CARDS,type MercyParticipant} from "@/components/mercy/MercyTable";
-import {start,beginDeal,act,tick,publicView,DEFAULT_RULES,type State,type Action,type MercyRules} from "../../server/noMercy.js";
+import {COLORS,colorOf,symbol,start,beginDeal,act,tick,publicView,DEFAULT_RULES,type State,type Action,type MercyRules} from "../../server/noMercy.js";
 import "@/components/mercy/mercy.css";
 type Room={code:string;name:string;host:string;public:boolean;max:number;count:number;status:"waiting"|"playing";players:MercyParticipant[];rules:MercyRules};
 type Online=Room&{me:string;game:ReturnType<typeof publicView>|null};
@@ -37,7 +38,7 @@ function MercyPage(){
   const [saves,setSaves]=useState<Saves>(()=>readSaves(key)),[mode,setMode]=useState<LocalMode|null>(null);
   const [lists,setLists]=useState<Lists>({rooms:[],mine:[]}),[online,setOnline]=useState<Online|null>(null);
   const [creating,setCreating]=useState(false),[offlineCreate,setOfflineCreate]=useState(false),[settings,setSettings]=useState<MercyRules|null>(null);
-  const [error,setError]=useState(""),[busy,setBusy]=useState(false),[grant,setGrant]=useState("rD4");
+  const [error,setError]=useState(""),[busy,setBusy]=useState(false);
   const request=useRef(0),busyRef=useRef(false),joinRef=useRef<HTMLInputElement>(null),roomsRef=useRef<HTMLDivElement>(null);
   const saved=mode?saves[mode]:null;
   useEffect(()=>{try{localStorage.setItem(key,JSON.stringify(saves));}catch{/* local storage unavailable */}},[key,saves]);
@@ -97,7 +98,7 @@ function MercyPage(){
     </>}</AppHeader>
     <main className={game?"flex w-full min-h-0 flex-1 flex-col overflow-hidden":roomCode?"flex-1":"mx-auto max-w-6xl px-4 pb-16 pt-8 sm:px-6 sm:pt-12"}>
       {error&&<p role="alert" className="mb-3 rounded-xl border border-red-500/40 bg-red-950/70 p-3 text-sm">{shortError[error]??error}</p>}
-      {game?<><MercyTable game={game} players={players} me={me} act={doAction} busy={busy} canRematch={!!saved||live?.host===me} onRematch={rematch} onBack={back} online={!saved} sandbox={mode==="sandbox"} sandboxSwitch={saved&&mode==="sandbox"?id=>save("sandbox",{...saved,me:id}):undefined} sandboxControls={saved&&mode==="sandbox"?<><select aria-label={t("Carta para adicionar","Card to add")} className="max-w-32 rounded-lg bg-[#281217] p-1 text-xs" value={grant} onChange={e=>setGrant(e.target.value)}>{SANDBOX_CARDS.map(c=><option key={c} value={c}>{cardName(c)}</option>)}</select><button className="glass rounded-lg px-2 py-1 text-xs" disabled={saved.game.phase!=="turn"||(saved.game.hands[me]?.length??0)>=24} onClick={()=>{const hand=saved.game.hands[me]??[];save("sandbox",{...saved,game:{...saved.game,hands:{...saved.game.hands,[me]:[...hand,grant]},seq:saved.game.seq+1}})}}>{t("Adicionar carta","Add card")}</button></>:undefined}/>
+      {game?<><MercyTable game={game} players={players} me={me} act={doAction} busy={busy} canRematch={!!saved||live?.host===me} onRematch={rematch} onBack={back} online={!saved} sandbox={mode==="sandbox"} sandboxSwitch={saved&&mode==="sandbox"?id=>save("sandbox",{...saved,me:id}):undefined} sandboxControls={saved&&mode==="sandbox"?<SandboxCardPicker disabled={saved.game.phase!=="turn"||(saved.game.hands[me]?.length??0)>=24} variant={{colored:[...new Set(SANDBOX_CARDS.filter(c=>colorOf(c)&&!/^\\d$/.test(symbol(c))).map(symbol))].map(k=>[k,cardName("b"+k)] as const),wilds:SANDBOX_CARDS.filter(c=>!colorOf(c)).map(c=>[c,cardName(c)] as const),preview:k=><MercyCard card={SANDBOX_CARDS.includes(k)?k:"b"+k} small className="!w-8"/>}} onGrant={kind=>{const color=COLORS[Math.floor(Math.random()*COLORS.length)]!;const card=kind==="NUMBER"?color+Math.floor(Math.random()*10):SANDBOX_CARDS.includes(kind)?kind:color+kind;const hand=saved.game.hands[me]??[];if(hand.length>=24)return;save("sandbox",{...saved,game:{...saved.game,hands:{...saved.game.hands,[me]:[...hand,card]},seq:saved.game.seq+1}})}}/>:undefined}/>
       
       </>:roomCode?waiting&&live?<WaitingRoom state={waiting} busy={busy} onStart={()=>void call("start",{code:live.code})} onAddBot={difficulty=>void call("bot",{code:live.code,hard:difficulty==="hard"})} onRemoveBot={id=>void call("bot",{code:live.code,remove:id})} onUpdateWinners={async()=>{}} onUpdateSettings={async()=>{}} variant={{invitePath:"/no-mercy?room="+live.code,settings:<Button variant="glass" className="h-11 rounded-xl" onClick={()=>setSettings({...live.rules})}><Settings className="size-4"/>{t("Configurações avançadas","Advanced settings")}</Button>}}/>:<p className="pt-24 text-center text-muted-foreground">{t("Conectando à sala…","Connecting to room…")}</p>:<>
 
