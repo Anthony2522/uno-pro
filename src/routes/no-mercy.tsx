@@ -1,4 +1,5 @@
 // @ts-ignore shared bot names are plain JavaScript
+import {queueOfflineReward} from "@/lib/uno/offlineRewards";
 import {pickBotName} from "../../server/botNames.js";
 import {createFileRoute,Link} from "@tanstack/react-router";
 import {useCallback,useEffect,useRef,useState} from "react";
@@ -25,7 +26,7 @@ import {COLORS,colorOf,symbol,start,beginDeal,act,tick,publicView,DEFAULT_RULES,
 import "@/components/mercy/mercy.css";
 type Room={code:string;name:string;host:string;public:boolean;max:number;count:number;status:"waiting"|"playing";players:MercyParticipant[];rules:MercyRules};
 type Online=Room&{me:string;game:ReturnType<typeof publicView>|null};
-type Local={players:MercyParticipant[];game:State;me:string};
+type Local={players:MercyParticipant[];game:State;me:string;rewardId?:string};
 type LocalMode="offline"|"sandbox";
 type Saves={offline:Local|null;sandbox:Local|null};
 type Lists={rooms:Room[];mine:Room[]};
@@ -45,6 +46,11 @@ function MercyPage(){
   const request=useRef(0),busyRef=useRef(false),joinRef=useRef<HTMLInputElement>(null),roomsRef=useRef<HTMLDivElement>(null);
   const saved=mode?saves[mode]:null;
   useEffect(()=>{try{localStorage.setItem(key,JSON.stringify(saves));}catch{/* local storage unavailable */}},[key,saves]);
+  useEffect(()=>{
+    const match=saves.offline;if(!match||match.game.phase!=="finished"||!match.game.winner||match.me!==guest.guest_id||!match.players.every(p=>p.id===match.me||p.bot))return;
+    const rank=publicView(match.game,match.me).placement.indexOf(match.me)+1;
+    queueOfflineReward(guest.guest_id,"mercy:"+(match.rewardId??String(match.game.dealEndsAt??match.game.deadline)),"mercy",rank,match.game.ids.length);
+  },[saves.offline,guest.guest_id]);
   const save=useCallback((kind:LocalMode,next:Local|null)=>setSaves(s=>({...s,[kind]:next})),[]);
   const refresh=useCallback(async()=>{if(guest.localOnly)return;try{const l=await rpc<Lists>(token,"list");setLists(l);setError("");}catch(e){setError(e instanceof Error?e.message:"NETWORK");}},[token,guest.localOnly]);
   const call=useCallback(async(fn:string,args:Record<string,unknown>={})=>{
@@ -78,7 +84,7 @@ function MercyPage(){
   function back(){++request.current;setMode(null);setOnline(null);setError("");void navigate({search:{}});}
   function newLocal(kind:LocalMode,rules:MercyRules={...DEFAULT_RULES},easy=0,hard=3){
     const names=[guest.nickname];const me=guest.guest_id,players:MercyParticipant[]=[{id:me,name:guest.nickname,...guestPortrait(guest)},...Array.from({length:kind==="sandbox"?1:easy+hard},(_,i)=>({id:"mercy-local-"+i,name:kind==="sandbox"?t("Jogador 2","Player 2"):(()=>{const name=pickBotName(names);names.push(name);return name;})(),bot:kind!=="sandbox",hard:i>=easy}))];
-    save(kind,{players,game:kind==="sandbox"?start(players,rules):beginDeal(start(players,rules)),me});setMode(kind);setOnline(null);setError("");void navigate({search:{}});
+    save(kind,{players,rewardId:crypto.randomUUID(),game:kind==="sandbox"?start(players,rules):beginDeal(start(players,rules)),me});setMode(kind);setOnline(null);setError("");void navigate({search:{}});
   }
   function localAction(a:Action){if(!saved||!mode)return;try{save(mode,{...saved,game:act(saved.game,saved.me,a)});setError("");}catch(e){setError(e instanceof Error?e.message:"INVALID_ACTION");}}
   const live=roomCode&&online?.code===roomCode?online:null;
@@ -88,7 +94,7 @@ function MercyPage(){
   useEffect(()=>{if(!finished)setWinnerDismissed(false)},[finished]);
   const me=saved?.me??guest.guest_id;
   const doAction=(a:Action)=>{if(saved)localAction(a);else if(live?.game)void call("action",{code:live.code,seq:live.game.seq,action:a});};
-  const rematch=()=>{if(saved&&mode)save(mode,{...saved,game:mode==="sandbox"?start(saved.players,saved.game.rules):beginDeal(start(saved.players,saved.game.rules)),me:saved.me});else if(live)void call(live.game?"rematch":"start",{code:live.code});};
+  const rematch=()=>{if(saved&&mode)save(mode,{...saved,rewardId:crypto.randomUUID(),game:mode==="sandbox"?start(saved.players,saved.game.rules):beginDeal(start(saved.players,saved.game.rules)),me:saved.me});else if(live)void call(live.game?"rematch":"start",{code:live.code});};
   const leave=()=>{if(live)void call("leave",{code:live.code});else back();};
   const members:RoomState["members"]=players.map(p=>({id:p.id,nickname:p.name,online:true,is_host:p.id===(live?.host??guest.guest_id),card_count:game?.counts[p.id]??0,uno_called:!!game?.uno[p.id],bot:!!p.bot,spectator:!!p.spectator,...(p.avatar_index!==undefined?{avatar_index:p.avatar_index}:{}),...(p.avatar_url!==undefined?{avatar_url:p.avatar_url}:{}),...(p.online_stats?{online_stats:p.online_stats}:{}),...(p.wallet?{wallet:p.wallet}:{}),...(p.bot?{difficulty:p.hard===false?"easy":"hard"}:{})}));
   const waiting:RoomState|null=live||saved?{me,server_now:new Date().toISOString(),room:{id:live?.code??"mercy-local",code:live?.code??"OFFLINE",name:live?.name??"UNO No Mercy",is_public:live?.public??false,max_players:live?.max??(mode==="sandbox"?2:20),host_id:live?.host??me,status:"waiting",rules:{...(live?.rules??saved!.game.rules),stack:true},cards_enabled:DEFAULT_CARD_SETTINGS,initial_cards:7,winners_target:1,local_only:!!saved},members,game:finished&&game?{status:"finished",top_card:game.top,current_color:game.color,direction:game.direction===-1?-1:1,current_player:null,turn_order:game.ids,draw_count:game.deckCount,discard_count:1,has_drawn:false,drawn_card:null,winner_id:game.winner,last_action:null,round:1,seq:game.seq,turn_started_at:new Date(game.deadline-20000).toISOString(),my_hand:game.hand,pending_uncounterable:false,effects:[],last_draw:null,turn_cards:[],pending_draw:0,can_catch_uno:false,nine:null,placements:game.placement.map((id,i)=>({id,name:members.find(p=>p.id===id)?.nickname??"Jogador",rank:i+1}))}:null}:null;
