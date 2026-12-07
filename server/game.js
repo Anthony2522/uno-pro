@@ -2,6 +2,7 @@
 // Ported 1:1 from the original database functions (register_guest … catch_uno).
 // All state lives in this Node process: a restart (e.g. Render Free going to sleep) wipes it.
 import crypto from "node:crypto";
+import { publicWallet } from "./onlineStats.js";
 import { AVATAR_COUNT, assignRoomAvatars, preferredAvatar, validAvatarIndex } from "./avatars.js";
 
 export class RpcError extends Error {
@@ -152,6 +153,7 @@ export function publicProfile(guest) {
     avatar_index: validAvatarIndex(guest.avatar_index) ? guest.avatar_index : preferredAvatar(guest.id),
     avatar_url: guest.avatar_url ?? null,
     google_linked: !!guest.google_sub,
+    wallet: publicWallet(guest),
   };
 }
 

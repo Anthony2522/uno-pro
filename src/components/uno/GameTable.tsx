@@ -446,7 +446,7 @@ export function GameTable({ state, busy, actions, notices }: { state: RoomState;
                 {(game.swords?.[p.id]||0)>0&&<Sword className="size-3 text-amber-300" aria-label="Espada ativa"/>}
                 {!p.online&&<WifiOff className="size-3 text-white/50"/>}
               </div>
-              {!state.room.local_only && !p.bot && p.online_stats && <PlayerStatsButton name={p.nickname} stats={p.online_stats} compact/>}
+              {!state.room.local_only && !p.bot && p.online_stats && <PlayerStatsButton name={p.nickname} stats={p.online_stats} wallet={p.wallet} compact/>}
             </div>
           );
         })}

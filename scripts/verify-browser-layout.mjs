@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {mkdir} from "node:fs/promises";
 import {chromium} from "playwright";
 import {createServer} from "../server.js";
-import {proRpc} from "../server/pro.js";
+import {proRpc,proSweep} from "../server/pro.js";
 import {store,hashToken} from "../server/game.js";
 const server=createServer();
 await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
@@ -117,6 +117,42 @@ try{
   devProfile.session_expires={[hash]:Date.now()+600000};
   devProfile.google_admin_sessions=[hash];
   assert.equal(rpc("dev_status",{p_token:developer.token}).is_dev,true);
+  // Play the last card through the HTTP boundary, settle the real engine, and
+  // read the persisted wallet through the same profile RPC used by the UI.
+  const rewardRoom=rpc("create_room",{p_token:guest.token,p_name:"Recompensas teste",p_max_players:2,p_is_public:false}).code;
+  rpc("join_room",{p_token:developer.token,p_code:rewardRoom});
+  const httpRpc=async(fn,args)=>{
+    const response=await fetch(origin+"/api/rpc/"+fn,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(args)});
+    const body=await response.json();
+    assert.equal(response.status,200,fn+": "+JSON.stringify(body));
+    return body.data;
+  };
+  await httpRpc("start_game",{p_token:guest.token,p_code:rewardRoom});
+  const rewardState=store.roomsByCode.get(rewardRoom),rewardGame=rewardState.game;
+  rewardGame.turn_idx=rewardGame.turn_order.indexOf(guest.guest_id);
+  rewardGame.deal_ends_at=0;rewardGame.current_color="r";rewardGame.discard_pile=["r3"];rewardGame.turn_started_at=Date.now();
+  rewardState.hands.get(guest.guest_id).cards=["r2"];
+  await httpRpc("play_card",{p_token:guest.token,p_code:rewardRoom,p_card:"r2"});
+  assert.ok(rewardGame.round_ends_at);
+  rewardGame.round_ends_at=Date.now()-1;proSweep();
+  assert.equal(rewardGame.status,"finished");
+  assert.deepEqual((await httpRpc("whoami",{p_token:guest.token})).wallet,{coins:25,diamonds:3});
+  assert.deepEqual((await httpRpc("whoami",{p_token:developer.token})).wallet,{coins:5,diamonds:0});
+  assert.deepEqual((await httpRpc("whoami",{p_token:guest.token})).wallet,{coins:25,diamonds:3});
+  const rewardsLobby=rpc("create_room",{p_token:guest.token,p_name:"Carteiras teste",p_max_players:3,p_is_public:false}).code;
+  rpc("join_room",{p_token:developer.token,p_code:rewardsLobby});
+  const rewardsPage=await pageFor(guest,{width:390,height:844});
+  try{
+    await rewardsPage.goto(origin+"/sala/"+rewardsLobby,{waitUntil:"domcontentloaded"});
+    await rewardsPage.getByRole("button",{name:"Dados: Dev teste",exact:true}).click();
+    const profile=rewardsPage.getByRole("dialog");
+    const balance=profile.getByRole("region",{name:"Recompensas",exact:true});
+    await balance.getByText("5",{exact:true}).waitFor({state:"visible"});
+    await balance.getByText("Diamantes",{exact:true}).waitFor({state:"visible"});
+    await balance.getByRole("button",{name:"Como funcionam as recompensas"}).click();
+    await balance.getByText("Com dois participantes",{exact:false}).waitFor({state:"visible"});
+    await rewardsPage.screenshot({path:"layout-screenshots/player-wallet.png"});
+  }finally{await rewardsPage.close();}
   for(const [identity,allowed] of [[guest,false],[developer,true]]){
     const page=await pageFor(identity,{width:390,height:844});
     try{
@@ -130,6 +166,11 @@ try{
       await page.getByRole("button",{name:identity.nickname,exact:true}).click();
       const profile=page.getByRole("dialog");
       await profile.waitFor({state:"visible"});
+      const balance=profile.getByRole("region",{name:"Recompensas",exact:true});
+      await balance.getByText(allowed?"5":"25",{exact:true}).waitFor({state:"visible"});
+      await balance.getByRole("button",{name:"Como funcionam as recompensas"}).click();
+      await balance.getByText("Com dois participantes",{exact:false}).waitFor({state:"visible"});
+      await balance.getByRole("button",{name:"Como funcionam as recompensas"}).click();
       if(allowed)await profile.getByText("Acesso desenvolvedor",{exact:true}).waitFor({state:"visible"});
       else assert.equal(await profile.getByText("Acesso desenvolvedor",{exact:true}).count(),0);
       await page.keyboard.press("Escape");

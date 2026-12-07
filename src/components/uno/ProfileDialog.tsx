@@ -11,8 +11,8 @@ import { AVATAR_COUNT } from "../../../server/avatars.js";
 import { GoogleSignInButton } from "./GoogleSignInButton";
 import { cleanNickname } from "./NicknameForm";
 import { galleryAvatar, PlayerAvatar } from "./PlayerAvatar";
-import { api, type OnlineStats } from "@/lib/uno/api";
-import { GameStatsRows } from "./PlayerStats";
+import { api, type OnlineStats, type Wallet } from "@/lib/uno/api";
+import { GameStatsRows, RewardBalances } from "./PlayerStats";
 
 const maxSourceBytes = 12 * 1024 * 1024;
 const cropSize = 256;
@@ -24,12 +24,13 @@ export function ProfileDialog({ onClose, theme="uno" }: { onClose: () => void;th
   const [editing, setEditing] = useState(false);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const [stats, setStats] = useState<OnlineStats | null>(guest.online_stats ?? null);
+  const [wallet, setWallet] = useState<Wallet | null>(guest.wallet ?? null);
   const [statsLoading, setStatsLoading] = useState(true);
   useEffect(() => {
     let active = true;
     setStatsLoading(!guest.localOnly);
     if (!guest.localOnly) void api.whoami(guest.token).then(p => {
-      if (active) setStats(p.online_stats ?? {});
+      if (active) { setStats(p.online_stats ?? {}); setWallet(p.wallet ?? { coins: 0, diamonds: 0 }); }
     }).catch(() => {}).finally(() => { if (active) setStatsLoading(false); });
     return () => { active = false; };
   }, [guest.token, guest.localOnly]);
@@ -149,6 +150,7 @@ export function ProfileDialog({ onClose, theme="uno" }: { onClose: () => void;th
         </div>
         {guest.google_linked && <p className="text-xs text-muted-foreground">{tr("Conta Google vinculada")}</p>}
       </div>
+      <RewardBalances wallet={wallet}/>
       <section className="grid gap-2">
         <h3 className="text-sm font-semibold">{en ? "Online statistics" : "Estatísticas online"}</h3>
         {stats ? <GameStatsRows stats={stats}/> : <p className="text-xs text-muted-foreground">{statsLoading ? (en ? "Loading…" : "Carregando…") : (en ? "Connect to view your online statistics." : "Conecte-se para consultar suas estatísticas online.")}</p>}
