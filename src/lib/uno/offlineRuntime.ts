@@ -5,13 +5,14 @@ import {proRpc,proSweep} from "../../../server/pro.js";
 // @ts-ignore Shared Node engine, aliased to browser crypto by Vite.
 import {store,makeRoach} from "../../../server/game.js";
 
+import {currentOfflineOwner,queueOfflineReward} from "./offlineRewards";
 const LOCAL_KEY="unopro.offline.solo.v2";
 const BACKUP_KEY="unopro.solo.server-backup.v1";
 const SANDBOX_KEY="unopro.offline.sandbox.v1";
 const VERSION=1;
 type GuestRecord={id:string;tokenHash:string;nickname:string;avatar_index?:number;avatar_url?:string|null;last_seen:number;bot?:boolean;difficulty?:string};
 type RoomRecord={id:string;code:string;name:string;version:number;hands:[string,unknown][];game:any;members:{guest_id:string}[];[key:string]:any};
-type Saved={version:number;code:string;token:string;saved_at:number;room:RoomRecord;guests:GuestRecord[];source:"local"|"rescued"|"sandbox";human_id:string;sandbox_opponent_token?:string;sandbox_opponent_id?:string;sandbox_selected_id?:string};
+type Saved={version:number;code:string;token:string;saved_at:number;room:RoomRecord;guests:GuestRecord[];source:"local"|"rescued"|"sandbox";human_id:string;reward_owner?:string;reward_players?:number;sandbox_opponent_token?:string;sandbox_opponent_id?:string;sandbox_selected_id?:string};
 export type SoloBackup=Omit<Saved,"token"|"source">;
 let active:Saved|null=null;
 let timer:number|null=null;
@@ -34,13 +35,20 @@ function snapshot(){
   if(!room)return null;
   const guests=room.members.map(m=>store.guestsById.get(m.guest_id)).filter(Boolean) as GuestRecord[];
   return {version:VERSION,code:room.code,token:active.token,saved_at:Date.now(),
-    source:active.source,human_id:active.human_id,
+    source:active.source,human_id:active.human_id,reward_owner:active.reward_owner,reward_players:active.reward_players,
     sandbox_opponent_token:active.sandbox_opponent_token,sandbox_opponent_id:active.sandbox_opponent_id,sandbox_selected_id:active.sandbox_selected_id,
     room:{...room,hands:[...room.hands] as [string,unknown][]},guests} as Saved;
 }
 function persist(){
   const data=snapshot();
   if(!data)return;
+  if(data.source==="local"&&data.room.game?.status==="finished"&&data.room.game.winner_id){
+    const g=data.room.game,profile=currentOfflineOwner(),human=data.guests.find(p=>p.id===data.human_id);
+    const owner=data.reward_owner??(profile?.nickname===human?.nickname?profile?.guest_id:undefined);
+    const total=data.reward_players??data.guests.length;
+    const rank=g.placements?.find((p:any)=>p.id===data.human_id)?.rank??(g.winner_id===data.human_id?1:g.second_winner_id===data.human_id?2:total);
+    if(owner&&data.guests.every(p=>p.id===data.human_id||p.bot))queueOfflineReward(owner,"uno:"+data.room.id+":"+g.round,"uno",rank,total);
+  }
   try{
     localStorage.setItem(active?.source==="sandbox"?SANDBOX_KEY:LOCAL_KEY,JSON.stringify(data));
     active=data;storageError=false;
@@ -216,7 +224,7 @@ export function startLocalSolo(nickname:string,options?:OfflineRoomConfig){
   });
   proRpc("start_game",{p_token:guest.token,p_code:room.code,p_deal_animation:true});
   active={version:VERSION,source:"local",code:room.code,token:guest.token,
-    human_id:guest.guest_id,saved_at:Date.now(),
+    human_id:guest.guest_id,reward_owner:currentOfflineOwner()?.guest_id,reward_players:botCount+1,saved_at:Date.now(),
     guests:[],room:{...room,hands:[...room.hands]}};
   persist();startTicker();
   void navigator.storage?.persist?.().catch(()=>{});
@@ -314,6 +322,7 @@ export function localRpc<T>(fn:string,args:Record<string,unknown>={}):T{
   const selectedToken=active.source==="sandbox"&&active.sandbox_selected_id===active.sandbox_opponent_id
     ?active.sandbox_opponent_token!:active.token;
   const result=proRpc(fn,{...args,p_token:selectedToken,p_code:active.code});
+  if(fn==="start_game"&&active.source==="local")active.reward_players=store.roomsByCode.get(active.code)?.game?.turn_order.length??active.reward_players;
   if(fn==="get_room_state" && result?.room){
     result.room.local_only=true;
     result.game.local_only=true;
