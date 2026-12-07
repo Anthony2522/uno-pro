@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { RpcError, store } from "./server/game.js";
 import { publicStats, publicWallet, startTracking, recordFinished } from "./server/onlineStats.js";
 import { DOS_RPC, dosRpc, sweepDos, dosRooms } from "./server/dosRooms.js";
+import { MERCY_RPC, mercyRpc, sweepMercy } from "./server/noMercyRooms.js";
 import { proRpc as rpc, RPC_NAMES, onBumpPro as onBump, proSweep as sweep } from "./server/pro.js";
 import { TokenBucket } from "./server/rateLimit.js";
 import { scheduleSave, restoreState, flushState, persistenceEnabled } from "./server/persistence.js";
@@ -197,14 +198,14 @@ async function handleRpc(req, res, url) {
   // Accept POST /api/rpc/<fn> {args} or POST /api/rpc {fn, args}
   const fn = fromPath || (body && typeof body.fn === "string" ? body.fn : "");
   const args = (fromPath ? body : body?.args) ?? {};
-  if (!RPC_NAMES.includes(fn) && !DOS_RPC.includes(fn) && fromPath !== "update_profile") return json(res, 404, { error: { code: "UNKNOWN_FUNCTION", message: "UNKNOWN_FUNCTION" } });
+  if (!RPC_NAMES.includes(fn) && !DOS_RPC.includes(fn) && !MERCY_RPC.includes(fn) && fromPath !== "update_profile") return json(res, 404, { error: { code: "UNKNOWN_FUNCTION", message: "UNKNOWN_FUNCTION" } });
   if (fn === "register_guest" && !registerLimiter.take(ip)) {
     return json(res, 429, { error: { code: "RATE_LIMITED", message: "Muitos apelidos criados. Tente de novo em alguns minutos." } });
   }
   if (["google_login", "google_challenge"].includes(fn) && !googleLimiter.take(accountIp(req))) {
     return json(res, 429, { error: { code: "RATE_LIMITED", message: "RATE_LIMITED" } });
   }
-  if (["create_room","dos_create"].includes(fn) && !createLimiter.take(ip)) {
+  if (["create_room","dos_create","mercy_create"].includes(fn) && !createLimiter.take(ip)) {
     return json(res, 429, { error: { code: "RATE_LIMITED", message: "Muitas salas criadas. Aguarde um minuto." } });
   }
   try {
@@ -212,6 +213,13 @@ async function handleRpc(req, res, url) {
     if (DOS_RPC.includes(fn)) {
       const { is_dev } = await rpc("dev_status", { p_token: args.p_token });
       if (!is_dev) throw new RpcError("DEV_ACCESS_DENIED", 403);
+    }
+    if (MERCY_RPC.includes(fn)) {
+      const profile = await rpc("whoami",{p_token:args.p_token});
+      const {is_dev} = await rpc("dev_status",{p_token:args.p_token});
+      const data = mercyRpc(fn,args,profile,is_dev);
+      if(!["mercy_list","mercy_state"].includes(fn))scheduleSave();
+      return json(res,200,{data});
     }
     const data = DOS_RPC.includes(fn) ? trackedRpc(fn,args,await rpc("whoami",{p_token:args.p_token})) : await (fn === "update_profile" ? saveProfile(args) : trackedRpc(fn, args));
     if (DOS_RPC.includes(fn) && !["dos_state","dos_list"].includes(fn)) scheduleSave();
@@ -338,6 +346,7 @@ if (isMain) {
     const before = [...store.rooms.values(), ...dosRooms.values()].filter(r => r.online_stats_match && !r.online_stats_match.recorded);
     sweep();
     if(sweepDos())scheduleSave();
+    if(sweepMercy())scheduleSave();
     recordResults(before);
   }, 250);
   const limiterGc = setInterval(() => {

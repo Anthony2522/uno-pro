@@ -13,9 +13,11 @@ import { AdvancedRoomSettingsFields } from "./AdvancedRoomSettingsFields";
 import {DEFAULT_CARD_SETTINGS,type CardSettings} from "@/lib/uno/cardSettings";
 import {startLocalSolo} from "@/lib/uno/offlineRuntime";
 import {useLanguage} from "@/lib/uno/i18n";
+import {DEFAULT_RULES as MERCY_DEFAULTS,type MercyRules} from "../../../server/noMercy.js";
 
 export type DosCreateSettings={name:string;max:number;isPublic:boolean;easyBots:number;hardBots:number;offline:boolean};
-export function CreateRoomDialog({ open, onOpenChange, offline=false, dosCreate }: { open: boolean; onOpenChange: (o: boolean) => void; offline?:boolean;dosCreate?:(settings:DosCreateSettings)=>Promise<void> }) {
+export type MercyCreateSettings=DosCreateSettings & {rules:MercyRules};
+export function CreateRoomDialog({ open, onOpenChange, offline=false, dosCreate, mercyCreate }: { open: boolean; onOpenChange: (o: boolean) => void; offline?:boolean;dosCreate?:(settings:DosCreateSettings)=>Promise<void>;mercyCreate?:(settings:MercyCreateSettings)=>Promise<void> }) {
   const { guest, resetSession } = useReadyGuest();
   const {language}=useLanguage();
   const navigate = useNavigate();
@@ -29,6 +31,7 @@ export function CreateRoomDialog({ open, onOpenChange, offline=false, dosCreate 
   const [startingCards, setStartingCards] = useState(8);
   const [advanced, setAdvanced] = useState(false);
   const [rules, setRules] = useState<RuleSettings>({ repeat:true,sequence:true,nine:true,cut:true,stack:true });
+  const [mercyRules,setMercyRules]=useState<MercyRules>({...MERCY_DEFAULTS});
   const [cards,setCards]=useState<CardSettings>({...DEFAULT_CARD_SETTINGS});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -38,7 +41,8 @@ export function CreateRoomDialog({ open, onOpenChange, offline=false, dosCreate 
       setName((offline?`Offline de ${guest.nickname}`:`Sala de ${guest.nickname}`).slice(0, 32));
       setError(null);
       setAdvanced(false);
-      setStartingCards(8);
+      setStartingCards(mercyCreate?7:8);
+      setMercyRules({...MERCY_DEFAULTS});
       setMax(dosCreate?4:6);
       setEasyBots(offline?0:1);
       setHardBots(offline?2:1);
@@ -67,6 +71,7 @@ export function CreateRoomDialog({ open, onOpenChange, offline=false, dosCreate 
     setBusy(true);
     setError(null);
     try {
+      if(mercyCreate){await mercyCreate({name:clean,max:totalPlayers,isPublic,easyBots,hardBots,offline,rules:mercyRules});onOpenChange(false);return;}
       if(dosCreate){await dosCreate({name:clean,max:totalPlayers,isPublic,easyBots,hardBots,offline});onOpenChange(false);return;}
       const code=offline ? startLocalSolo(guest.nickname,{name:clean,maxPlayers:totalPlayers,easyBots,hardBots,startingCards,winners,rules,cards}) :
         (await api.createRoom(guest.token, clean, isPublic, max, rules, startingCards, winners, cards)).code;
@@ -82,7 +87,7 @@ export function CreateRoomDialog({ open, onOpenChange, offline=false, dosCreate 
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent onOpenAutoFocus={(event)=>event.preventDefault()} className={`glass-strong max-h-[90dvh] overflow-y-auto overscroll-contain touch-pan-y rounded-3xl border-glass-border sm:max-w-md ${dosCreate?"dos-theme":""}`}>
+      <DialogContent onOpenAutoFocus={(event)=>event.preventDefault()} className={`glass-strong max-h-[90dvh] overflow-y-auto overscroll-contain touch-pan-y rounded-3xl border-glass-border sm:max-w-md ${mercyCreate?"mercy-theme":dosCreate?"dos-theme":""}`}>
         <DialogHeader>
           <DialogTitle className="font-display text-2xl">{offline?"Criar sala offline":"Criar sala"}</DialogTitle>
           <DialogDescription>{offline?(dosCreate?"Escolha separadamente bots fáceis e difíceis. Sem Wi-Fi durante a partida.":"Escolha separadamente bots fáceis e difíceis, além das regras, cartas e vencedores. Sem Wi-Fi durante a partida."):"Você será o anfitrião e poderá iniciar a partida."}</DialogDescription>
@@ -196,7 +201,12 @@ export function CreateRoomDialog({ open, onOpenChange, offline=false, dosCreate 
           )}
 
 
-          {!dosCreate&&<><fieldset className="space-y-2">
+          {mercyCreate&&<div className="space-y-3 rounded-2xl border border-red-800/50 bg-black/25 p-3">
+            <p className="text-sm font-bold">7 cartas iniciais · 1 vencedor · eliminação com 25 cartas</p>
+            <button type="button" className="flex w-full items-center justify-between gap-3 rounded-xl px-2 py-2 font-semibold text-red-300" onClick={()=>setAdvanced(v=>!v)} aria-expanded={advanced}><span className="flex items-center gap-2"><SlidersHorizontal className="size-5"/> Configurações avançadas</span>{advanced?<ChevronUp/>:<ChevronDown/>}</button>
+            {advanced&&<div className="grid gap-3 border-t border-white/10 pt-3">{([["repeat","Cartas repetidas"],["sequence","Sequência numérica"],["nine","Regra do 9"],["cut","Corte"],["coins","Fichas Mercy / No Mercy"]] as const).map(([key,label])=><label key={key} className="flex items-center justify-between gap-3 text-sm"><span>{label}</span><input type="checkbox" checked={mercyRules[key]} onChange={e=>setMercyRules(r=>({...r,[key]:e.target.checked}))} className="size-5 accent-red-600"/></label>)}</div>}
+          </div>}
+          {!dosCreate&&!mercyCreate&&<><fieldset className="space-y-2">
             <legend className="text-sm font-medium">Quantidade de vencedores</legend>
             <select value={winners} onChange={e=>setWinners(Number(e.target.value))}
               className="h-11 w-full rounded-xl border border-glass-border bg-navy px-3 text-foreground"

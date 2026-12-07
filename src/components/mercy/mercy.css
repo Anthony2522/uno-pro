@@ -1,0 +1,44 @@
+/* No Mercy has a separate theme; no styles leak into the UNO Pro or DOS surfaces. */
+.mercy-theme{--background:#10070a;--navy:#1c1014;--cyan:#f16b70;--felt:#280b10;--glass-border:#6f242a;--sandbox-accent:#e45864;--sandbox-bg:#66121c33;--sandbox-text:#ffc3c6;color:#fff;background-color:#10070a}
+.mercy-shell{background:radial-gradient(ellipse at 50% 0%,#5e0d18 0%,#20090f 35%,#0b0608 85%);min-height:100dvh}
+.mercy-theme .glass,.mercy-theme .glass-strong{border-color:#752b34;background:linear-gradient(155deg,#321317ee,#170a0ded)}
+.mercy-theme .bg-felt{background:radial-gradient(ellipse at 70% 35%,#8b1520,#2b0b10 70%)}
+.mercy-theme .text-gradient{background:linear-gradient(90deg,#ffd6ce,#ff495b);background-clip:text;color:transparent}
+.mercy-theme button[data-variant="hero"]{background:#a6192a}
+.mercy-primary{background:linear-gradient(135deg,#ed343d,#8c101f);box-shadow:0 4px 16px #a20c2440;color:white}
+.mercy-card{display:inline-flex;width:clamp(55px,13vw,88px);aspect-ratio:72/106;flex:0 0 auto;border-radius:8px;filter:drop-shadow(0 3px 4px #0009);transition:transform .18s,filter .18s;vertical-align:middle}
+button.mercy-card:not(:disabled):hover{transform:translateY(-7px);filter:drop-shadow(0 0 8px #f7656c)}
+button.mercy-card:disabled{opacity:.55;cursor:not-allowed}
+.mercy-card-small{width:44px}
+.mercy-card-selected{transform:translateY(-7px);outline:2px solid #ff746d;outline-offset:3px}
+.mercy-cursed{filter:drop-shadow(0 0 8px #000) drop-shadow(0 0 6px #b91c35);animation:mercy-curse 1.8s ease-in-out infinite alternate}
+@keyframes mercy-curse{to{filter:drop-shadow(0 0 12px #000) drop-shadow(0 0 12px #9e1427)}}
+.mercy-back{padding:5px;border:3px solid #0c0c0c;background:#ad1521}
+.mercy-back-art{display:flex;align-items:center;justify-content:center;width:100%;border-radius:4px;background:repeating-conic-gradient(from -20deg at center,#d52a36 0 8deg,#9f1422 8deg 11deg)}
+.mercy-back-art img{width:96%;border-radius:4px}
+.mercy-arena{position:relative;isolation:isolate;overflow:hidden;border:2px solid #5c5253;border-radius:25px;background:radial-gradient(ellipse at center,#494649,#29272b 75%);box-shadow:inset 0 0 60px #0009,0 0 22px #8b121744}
+.mercy-arena:before{content:"";position:absolute;z-index:-1;inset:0;pointer-events:none;background:repeating-linear-gradient(132deg,transparent 0 30px,#ffffff04 31px 32px,transparent 33px 68px)}
+.mercy-seat{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;border:1px solid #ffffff15;border-radius:14px;padding:6px;min-width:0;background:#120d11b5;transition:box-shadow .2s}
+.mercy-seat-active{border-color:#ff5666;box-shadow:0 0 0 2px #e3264b66,0 0 17px #ed234b55}
+.mercy-ghost{filter:grayscale(1);opacity:.55;position:relative;animation:mercy-float 2s ease-in-out infinite}
+.mercy-ghost:after{content:"";position:absolute;bottom:-8px;left:50%;width:18px;height:15px;background:#ddd;clip-path:polygon(0 0,100% 0,55% 40%,86% 65%,28% 100%);transform:translateX(-50%);opacity:.7}
+.mercy-halo{position:relative}.mercy-halo:before{content:"";position:absolute;z-index:1;top:-6px;left:50%;width:26px;height:10px;border:2px solid #ffe293;border-radius:50%;box-shadow:0 0 10px #fbe7a4;transform:translateX(-50%)}
+@keyframes mercy-float{50%{transform:translateY(-4px)}}
+.mercy-event{position:fixed;z-index:55;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse,#280910ed,#050305f5);padding:16px;text-align:center}
+.mercy-event-card{width:min(100%,420px);padding:20px;display:flex;flex-direction:column;align-items:center;gap:16px}
+.mercy-event-avatar{position:relative;display:flex;align-items:center;justify-content:center;width:160px;height:160px}
+.mercy-event-avatar .mercy-event-portrait{width:144px;height:144px;border-radius:50%;object-fit:cover;border:5px solid #a4192e;box-shadow:0 0 55px #ff2c44a0}
+.mercy-event-eliminated .mercy-event-portrait{animation:mercy-shatter 8s both}
+.mercy-event-eliminated .mercy-cracks{position:absolute;inset:0;animation:mercy-crack 8s both}
+@keyframes mercy-shatter{0%{transform:scale(.1) translateY(-120px);opacity:0}20%{transform:scale(1);opacity:1}52%{filter:brightness(1.5);transform:scale(1.04)}62%{filter:brightness(3);transform:scale(1.35);opacity:0}74%{opacity:0;transform:scale(.8)}85%,100%{opacity:.75;transform:scale(1);filter:grayscale(1)}}
+@keyframes mercy-crack{0%,18%{opacity:0;transform:scale(.1)}30%{opacity:.8;transform:scale(1)}55%{opacity:1}68%,100%{opacity:0;transform:scale(1.7)}}
+.mercy-event-coin{height:110px;width:110px;animation:mercy-coin 5s both}
+@keyframes mercy-coin{0%{transform:scale(.2) rotateY(0);opacity:0}30%{transform:scale(1.2) rotateY(720deg);opacity:1}64%{transform:scale(1) rotateY(1440deg);opacity:1}100%{transform:scale(.2) rotateY(1800deg);opacity:0}}
+.mercy-event-revived .mercy-event-portrait{animation:mercy-return 5s both}
+@keyframes mercy-return{0%,45%{opacity:0;filter:grayscale(1);transform:scale(.2)}60%{opacity:1;transform:scale(1.2);filter:brightness(3)}100%{opacity:1;transform:scale(1);filter:none}}
+.mercy-lightning{position:absolute;inset:-35px;pointer-events:none;animation:mercy-lightning 1.7s ease-out both;filter:drop-shadow(0 0 6px #fff) drop-shadow(0 0 10px #fb3255)}
+@keyframes mercy-lightning{0%,15%{opacity:1;transform:scale(.7)}35%{opacity:.85;transform:scale(1.12)}100%{opacity:0;transform:scale(1.4)}}
+.mercy-sudden-cards{display:flex;gap:2px;justify-content:center;flex-wrap:wrap}
+.mercy-sudden-cards .mercy-card{width:27px}.mercy-sudden-slot{animation:mercy-deal .65s both}
+@keyframes mercy-deal{from{opacity:0;transform:translateY(-55px) scale(.4) rotate(-24deg)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.mercy-theme *{animation-duration:.001ms!important;transition-duration:.001ms!important}}

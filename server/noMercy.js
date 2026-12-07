@@ -1,0 +1,161 @@
+// UNO No Mercy — independent, serializable rules engine, usable on the server and offline.
+export const COLORS=["r","y","g","b"];
+export const DEFAULT_RULES=Object.freeze({repeat:true,sequence:true,nine:false,cut:false,coins:true});
+export const MAX_PLAYERS=20, INITIAL_CARDS=7, MERCY_LIMIT=25;
+export const CARD_COUNTS=Object.freeze({"0":3,"1":3,"2":3,"3":3,"4":3,"5":3,"6":3,"7":3,"8":3,"9":3,S:3,R:3,D2:3,R2:3,D4:2,A:3,X:2});
+export const WILD_COUNTS=Object.freeze({W:8,WR4:4,W6:4,W8:4,W10:4,WA:2,WS:1});
+const fail=code=>{throw Error(code);};
+export const face=c=>typeof c==="string"?c.split("~")[0]:c.face;
+export const colorOf=c=>COLORS.includes(face(c)[0])?face(c)[0]:null;
+export const symbol=c=>colorOf(c)?face(c).slice(1):face(c);
+export const attack=c=>({D2:2,R2:2,D4:4,WR4:4,W6:6,W8:8,W10:10})[symbol(c)]||0;
+const numeric=c=>/^[0-9]$/.test(symbol(c));
+const shuffle=(a,rng=Math.random)=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
+export function deck(){return [...COLORS.flatMap(c=>Object.entries(CARD_COUNTS).flatMap(([s,n])=>Array(n).fill(c+s))),...Object.entries(WILD_COUNTS).flatMap(([s,n])=>Array(n).fill(s))];}
+export function rulesFor(input={}){return Object.fromEntries(Object.entries(DEFAULT_RULES).map(([k,v])=>[k,typeof input?.[k]==="boolean"?input[k]:v]));}
+const clone=g=>JSON.parse(JSON.stringify(g));
+const active=g=>g.ids.filter(id=>!g.out.includes(id));
+const next=(g,id,steps=1)=>{const n=g.ids.length;let idx=g.ids.indexOf(id);if(idx<0)idx=0;let found=id;for(let i=0;i<steps;i++){let count=0;do{idx=(idx+g.direction+n)%n;found=g.ids[idx];}while(g.out.includes(found)&&++count<n);}return found;};
+const alive=(g,id)=>g.ids.includes(id)&&!g.out.includes(id);
+const top=g=>g.discard.at(-1);
+const event=(g,type,id,now,duration,extra={})=>{g.event={type,id,at:now,until:now+duration,...extra};};
+const resetUno=(g,id)=>{g.uno[id]=false;g.unoSince[id]=g.hands[id].length===1?g.now:null;};
+function fill(g,rng){if(g.draw.length)return;if(g.discard.length>1){const last=g.discard.pop();g.draw=shuffle(g.discard.map(c=>face(c)),rng);g.discard=[last];}else g.draw=shuffle(deck(),rng);}
+function draw(g,id,count,rng){for(let i=0;i<count;i++){fill(g,rng);g.hands[id].push(g.draw.pop());}resetUno(g,id);}
+function discardHand(g,id){const t=g.discard.pop();g.discard.push(...g.hands[id],t);g.hands[id]=[];resetUno(g,id);}
+function discardColor(g,id,c){const t=g.discard.pop();const hand=g.hands[id];g.discard.push(...hand.filter(x=>colorOf(x)===c),t);g.hands[id]=hand.filter(x=>colorOf(x)!==c);resetUno(g,id);}
+function resetTurn(g,id,now){g.turn=id;g.combo=null;g.deadline=now+20000;g.botAt=now+1000;}
+function finish(g,id){g.winner=id;g.phase="finished";g.debt=0;g.minimum=0;g.combo=null;g.event=null;g.nine=null;g.placement=[id,...active(g).filter(x=>x!==id).sort((a,b)=>g.hands[a].length-g.hands[b].length),...g.eliminatedOrder.slice().reverse().filter(x=>x!==id)];}
+function settle(g,now){if(g.phase!=="turn")return;const ids=active(g);if(ids.length===0){g.phase="finished";g.winner=null;return;}if(ids.length===1){finish(g,ids[0]);return;}const won=ids.find(id=>g.hands[id].length===0);if(won){finish(g,won);return;}if(!alive(g,g.turn))resetTurn(g,next(g,g.turn),now);}
+function scheduleElimination(g,now){const id=active(g).find(id=>g.hands[id].length>=MERCY_LIMIT);if(!id){settle(g,now);return;}g.out.push(id);g.eliminatedOrder.push(id);g.phase="animation";g.combo=null;event(g,"eliminated",id,now,8000,{count:g.hands[id].length});}
+function resume(g,now){g.event=null;g.phase="turn";g.deadline=now+20000;g.botAt=now+1000;scheduleElimination(g,now);}
+function revive(g,id,now,rng,wasOut){if(!g.rules.coins||!g.coins[id]?.mercy)fail("MERCY_USED");g.coins[id].mercy=false;discardHand(g,id);draw(g,id,INITIAL_CARDS,rng);if(wasOut){g.out=g.out.filter(x=>x!==id);g.eliminatedOrder=g.eliminatedOrder.filter(x=>x!==id);g.revived.push(id);}g.phase="animation";event(g,wasOut?"revived":"mercy",id,now,5000);}
+function closeNine(g,now,rng){const n=g.nine;if(!n)return;for(const id of n.eligible.filter(x=>!n.pressed.includes(x)&&alive(g,x)))draw(g,id,n.count,rng);g.nine=null;g.phase="turn";g.deadline=now+20000;g.botAt=now+1000;scheduleElimination(g,now);}
+function end(g,now,rng){const combo=g.combo,id=g.turn;if(!combo)fail("PLAY_REQUIRED");const nines=combo.nines||0;const target=combo.replay?id:next(g,id,1+(combo.skips||0));resetTurn(g,target,now);if(g.rules.nine&&nines&&active(g).length>=3&&!g.debt){g.phase="nine";g.nine={source:id,count:nines,eligible:active(g).filter(x=>x!==id),pressed:[],deadline:now+9200,botAt:now+1500};}else scheduleElimination(g,now);}
+export function start(players,options={},now=Date.now(),rng=Math.random){
+  if(!Array.isArray(players)||players.length<2||players.length>MAX_PLAYERS||new Set(players.map(p=>p.id)).size!==players.length)fail("INVALID_PLAYERS");
+  const ids=players.map(p=>p.id),rules=rulesFor(options),g={ids,players:players.map(p=>({id:p.id,name:p.name,avatar_index:p.avatar_index,avatar_url:p.avatar_url,bot:!!p.bot,hard:p.hard!==false})),rules,hands:Object.fromEntries(ids.map(id=>[id,[]])),draw:shuffle(deck(),rng),discard:[],out:[],eliminatedOrder:[],revived:[],coins:Object.fromEntries(ids.map(id=>[id,{mercy:rules.coins,noMercy:rules.coins}])),uno:{},unoSince:{},turn:ids[0],direction:1,color:"r",debt:0,minimum:0,combo:null,phase:"turn",event:null,nine:null,winner:null,placement:[],seq:0,deadline:now+20000,botAt:now+1200,now,last:null};
+  const i=g.draw.findIndex(c=>numeric(c)&&!["0","7"].includes(symbol(c)));g.discard=[g.draw.splice(i,1)[0]];g.color=colorOf(top(g));
+  for(const id of ids)draw(g,id,INITIAL_CARDS,rng);
+  return g;
+}
+function compatible(g,c){return !colorOf(c)||colorOf(c)===g.color||symbol(c)===symbol(top(g));}
+function comboMode(g,c){const b=g.combo;if(!b)return null;const s=symbol(c),prev=symbol(b.last);if(s===symbol(b.first)&&g.rules.repeat&&b.mode!=="sequence")return "repeat";const d=Number(s)-Number(prev);if(g.rules.sequence&&numeric(c)&&numeric(b.last)&&colorOf(c)===colorOf(b.last)&&Math.abs(d)===1&&b.mode!=="repeat"&&(!b.step||Math.sign(d)===b.step))return "sequence";return null;}
+export function legal(g,id,c,double=false){
+  if(g.phase!=="turn"||!alive(g,id)||!g.hands[id].includes(c))return false;
+  if(double&&(!g.rules.coins||!g.coins[id].noMercy||!attack(c)))return false;
+  if(id!==g.turn){return !double&&g.rules.cut&&!g.debt&&!g.combo&&colorOf(c)!==null&&face(c)===face(top(g));}
+  if(g.combo)return !double&&!!comboMode(g,c)&&!["0","7","WS","WA","A"].includes(symbol(c));
+  if(g.debt)return attack(c)*(double?2:1)>=g.minimum;
+  return compatible(g,c);
+}
+function play(g,id,a,now,rng){
+  const c=a.card,double=a.double===true;
+  if(!legal(g,id,c,double))fail("INVALID_CARD");
+  const s=symbol(c),col=colorOf(c),n=attack(c)*(double?2:1);
+  if(!col&&!COLORS.includes(a.color))fail("COLOR_REQUIRED");
+  if(s==="7"&&(!alive(g,a.target)||a.target===id))fail("TARGET_REQUIRED");
+  if(id!==g.turn)resetTurn(g,id,now);
+  const old=g.combo,mode=old?comboMode(g,c):null;
+  if(double)g.coins[id].noMercy=false;
+  g.hands[id].splice(g.hands[id].indexOf(c),1);
+  g.discard.push(double?face(c)+"~"+n:c);g.color=col||a.color;resetUno(g,id);
+  g.last={type:"play",id,card:top(g),at:now,lightning:n>g.minimum&&g.debt>0,double};
+  const debtBefore=g.debt;
+  if(n){g.debt+=n;g.minimum=n;}
+  if(s==="R"||s==="R2"||s==="WR4")g.direction*=-1;
+  if(s==="7"){const h=g.hands[id];g.hands[id]=g.hands[a.target];g.hands[a.target]=h;resetUno(g,id);resetUno(g,a.target);}
+  if(s==="0"){const hands=Object.fromEntries(active(g).map(pid=>[next(g,pid),g.hands[pid]]));for(const pid of active(g)){g.hands[pid]=hands[pid];resetUno(g,pid);}}
+  if(s==="A"||s==="WA")discardColor(g,id,g.color);
+  if(s==="WS"){for(const pid of active(g))if(g.hands[pid].length<24)draw(g,pid,24-g.hands[pid].length,rng);}
+  g.combo={first:old?.first??c,last:c,mode,step:mode==="sequence"?Math.sign(Number(s)-Number(symbol(old.last))):0,skips:(old?.skips||0)+(s==="S"||(s==="R"&&active(g).length===2)?1:0),replay:s==="X"||!!old?.replay,nines:s==="9"?(old?.nines||0)+1:0};
+  // Resolve swaps/discards/mercy threshold before any next turn or victory.
+  if(s==="WS"){resetTurn(g,next(g,id),now);g.phase="animation";event(g,"sudden",id,now,5000);return;}
+  if(active(g).some(pid=>g.hands[pid].length>=25)){resetTurn(g,next(g,id),now);scheduleElimination(g,now);return;}
+  if(active(g).some(pid=>g.hands[pid].length===0)){g.phase="turn";settle(g,now);return;}
+  const more=!debtBefore&&!n&&!["0","7","A","WA","W","WS"].includes(s)&&g.hands[id].some(x=>legal(g,id,x));
+  if(more){g.deadline=now+20000;g.botAt=now+850;return;}
+  end(g,now,rng);
+}
+export function act(state,id,a,now=Date.now(),rng=Math.random){
+  if(!a||typeof a.type!=="string"||state.phase==="finished")fail("INVALID_ACTION");const g=clone(state);g.now=now;
+  if(a.type==="revive"||a.type==="decline"){
+    if(g.phase!=="mercy-choice"||g.event.id!==id)fail("NOT_ELIMINATED");
+    if(a.type==="revive")revive(g,id,now,rng,true);else{discardHand(g,id);resume(g,now);}
+  }else if(a.type==="nine"){
+    if(g.phase!=="nine"||!g.nine.eligible.includes(id)||g.nine.pressed.includes(id)||now>=g.nine.deadline)fail("NINE_NOT_ACTIVE");
+    g.nine.pressed.push(id);if(g.nine.eligible.filter(x=>!g.nine.pressed.includes(x)).length<=1)closeNine(g,now,rng);
+  }else{
+    if(g.phase!=="turn"||!alive(g,id))fail("NOT_ACTIVE");
+    if(a.type==="play")play(g,id,a,now,rng);
+    else if(a.type==="uno"){
+      if(g.hands[id].length!==1)fail("UNO_NOT_AVAILABLE");g.uno[id]=true;
+    }else if(a.type==="catch"){
+      const p=a.target;if(p===id||!alive(g,p)||g.hands[p].length!==1||g.uno[p]||now-(g.unoSince[p]??now)<4000)fail("NO_UNO_VIOLATION");
+      draw(g,p,2,rng);scheduleElimination(g,now);
+    }else{
+      if(g.turn!==id)fail("NOT_YOUR_TURN");
+      if(a.type==="end")end(g,now,rng);
+      else if(a.type==="mercy"){if(g.combo)fail("FINISH_TURN");revive(g,id,now,rng,false);}
+      else if(a.type==="draw"){
+        if(g.combo)fail("PLAY_ALREADY_STARTED");
+        if(g.debt){draw(g,id,g.debt,rng);g.debt=0;g.minimum=0;resetTurn(g,next(g,id),now);}
+        else {draw(g,id,1,rng);g.deadline=now+20000;g.botAt=now+850;}
+        scheduleElimination(g,now);
+      }else fail("INVALID_ACTION");
+    }
+  }
+  g.seq++;return g;
+}
+function chooseColor(g,id){return COLORS.slice().sort((a,b)=>g.hands[id].filter(c=>colorOf(c)===b).length-g.hands[id].filter(c=>colorOf(c)===a).length)[0];}
+function chooseTarget(g,id){return active(g).filter(x=>x!==id).sort((a,b)=>g.hands[a].length-g.hands[b].length)[0];}
+export function botAction(g,id,rng=Math.random,hard=true,allowCoins=true){
+  if(g.phase==="mercy-choice"&&g.event.id===id)return {type:g.coins[id].mercy&&allowCoins?"revive":"decline"};
+  if(g.phase==="nine"&&g.nine.eligible.includes(id)&&!g.nine.pressed.includes(id))return {type:"nine"};
+  if(g.phase!=="turn"||g.turn!==id)return null;
+  if(g.hands[id].length===1&&!g.uno[id])return {type:"uno"};
+  const others=active(g).filter(x=>x!==id),count=g.hands[id].length;
+  if(allowCoins&&g.coins[id].mercy&&!g.combo&&others.length<=2&&count>18&&others.some(x=>g.hands[x].length<=3)&&rng()<.2)return {type:"mercy"};
+  const available=g.hands[id].filter(c=>legal(g,id,c));
+  const target=next(g,id),doubles=allowCoins?g.hands[id].filter(c=>legal(g,id,c,true)):[];let double=false,card=null;
+  if(doubles.length){
+    const dangerous=g.debt>0&&g.debt+count>23;
+    card=doubles.sort((a,b)=>attack(b)-attack(a)).find(c=>{
+      if(available.some(other=>other!==c))return false;
+      const reversed=["R2","WR4"].includes(symbol(c));
+      const victim=reversed?next({...g,direction:-g.direction},id):target;
+      return dangerous||g.hands[victim].length+g.debt+attack(c)*2>=25;
+    });
+    double=!!card;
+  }
+  if(!card&&available.length){card=hard?available.slice().sort((a,b)=>(attack(b)*2+(symbol(b)==="A"?g.hands[id].filter(x=>colorOf(x)===colorOf(b)).length:0))-(attack(a)*2+(symbol(a)==="A"?g.hands[id].filter(x=>colorOf(x)===colorOf(a)).length:0)))[0]:available[Math.floor(rng()*available.length)];}
+  if(card)return {type:"play",card,color:chooseColor(g,id),target:chooseTarget(g,id),double};
+  return {type:g.combo?"end":"draw"};
+}
+export function tick(state,now=Date.now(),rng=Math.random){
+  if(state.phase==="finished")return state;
+  const g=clone(state);g.now=now;
+  if(g.phase==="animation"&&now>=g.event.until){
+    const e=g.event;
+    if(e.type==="eliminated"){
+      if(g.coins[e.id].mercy){g.phase="mercy-choice";g.event={...e,until:now+12000};if(g.players.find(p=>p.id===e.id)?.bot)revive(g,e.id,now,rng,true);}
+      else {discardHand(g,e.id);resume(g,now);}
+    }else resume(g,now);
+  }else if(g.phase==="mercy-choice"&&now>=g.event.until){discardHand(g,g.event.id);resume(g,now);}
+  else if(g.phase==="nine"){
+    if(now>=g.nine.deadline)closeNine(g,now,rng);
+    else if(now>=g.nine.botAt){const p=g.players.find(p=>p.bot&&g.nine.eligible.includes(p.id)&&!g.nine.pressed.includes(p.id));if(!p)return state;return act(state,p.id,{type:"nine"},now,rng);}
+    else return state;
+  }else if(g.phase==="turn"){
+    const catcher=g.players.find(p=>p.bot&&alive(g,p.id));
+    const offender=catcher&&active(g).find(id=>id!==catcher.id&&g.hands[id].length===1&&!g.uno[id]&&now-(g.unoSince[id]??now)>=4000);
+    if(offender)return act(state,catcher.id,{type:"catch",target:offender},now,rng);
+    const p=g.players.find(p=>p.id===g.turn);
+    if(p?.bot&&now>=g.botAt){const a=botAction(g,p.id,rng,p.hard);if(a)return act(state,p.id,a,now,rng);}
+    else if(now>=g.deadline){const a=botAction(g,g.turn,rng,true,false);if(a)return act(state,g.turn,a,now,rng);}
+    else return state;
+  }else return state;
+  g.seq++;return g;
+}
+export function forfeit(state,id,now=Date.now(),rng=Math.random){if(state.phase==="finished"||!alive(state,id))return state;const g=clone(state);g.now=now;g.out.push(id);g.eliminatedOrder.push(id);g.coins[id]={mercy:false,noMercy:false};discardHand(g,id);if(g.turn===id){g.debt=0;g.minimum=0;resetTurn(g,next(g,id),now);}if(g.nine){g.nine.eligible=g.nine.eligible.filter(x=>x!==id);g.nine.pressed=g.nine.pressed.filter(x=>x!==id);}if(g.phase==="turn")scheduleElimination(g,now);g.seq++;return g;}
+export function publicView(g,id){return {ids:g.ids,phase:g.phase,turn:g.turn,direction:g.direction,color:g.color,debt:g.debt,minimum:g.minimum,top:top(g),deckCount:g.draw.length,hand:g.hands[id]??[],counts:Object.fromEntries(g.ids.map(p=>[p,g.hands[p].length])),out:g.out,revived:g.revived,coins:g.coins[id]??{mercy:false,noMercy:false},rules:g.rules,uno:g.uno,unoSince:g.unoSince,combo:!!g.combo,legal:(g.hands[id]??[]).map(c=>legal(g,id,c)),doubleLegal:(g.hands[id]??[]).map(c=>legal(g,id,c,true)),event:g.event,nine:g.nine,winner:g.winner,placement:g.placement,seq:g.seq,deadline:g.deadline,last:g.last};}
