@@ -29,11 +29,11 @@ export async function copyText(text: string) {
   }
 }
 
-export function useCopyInvite(code: string) {
+export function useCopyInvite(code: string, invitePath?: string) {
   const {tr}=useLanguage();
   const [copied, setCopied] = useState<"link" | "code" | null>(null);
   const copy = async (kind: "link" | "code") => {
-    const text = kind === "link" ? `${window.location.origin}/sala/${code}` : code;
+    const text = kind === "link" ? `${window.location.origin}${invitePath??`/sala/${code}`}` : code;
     const ok = await copyText(text);
     if (ok) {
       setCopied(kind);
@@ -46,8 +46,8 @@ export function useCopyInvite(code: string) {
   return { copied, copy };
 }
 
-export function CopyInviteButton({ code, compact }: { code: string; compact?: boolean }) {
-  const { copied, copy } = useCopyInvite(code);
+export function CopyInviteButton({ code, compact, invitePath }: { code: string; compact?: boolean; invitePath?: string }) {
+  const { copied, copy } = useCopyInvite(code,invitePath);
   return (
     <Button variant="cyan" className="h-11 rounded-xl" onClick={() => void copy("link")}>
       {copied === "link" ? <Check /> : <Link2 />}
