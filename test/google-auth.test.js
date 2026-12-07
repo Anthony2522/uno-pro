@@ -32,7 +32,7 @@ test("Google links safely, verifies nonces and claims, and restores the same pro
 
   try {
     const visitor = proRpc("register_guest", { p_nickname: "Tony", p_avatar_index: 7 });
-    const room = proRpc("create_room", { p_token: visitor.token, p_name: "Private test", p_max_players: 3 });
+    const room = proRpc("create_room", { p_token: visitor.token, p_name: "Private test", p_max_players: 3, p_is_public: false });
     const legacy = store.guestsById.get(visitor.guest_id);
     legacy.is_dev = true; legacy.dev_token_hash = legacy.tokenHash;
     assert.equal(proRpc("dev_status", { p_token: visitor.token }).is_dev, false);
@@ -81,7 +81,14 @@ test("Google links safely, verifies nonces and claims, and restores the same pro
     assert.equal(admin.is_dev, true);
     assert.equal(proRpc("dev_status", { p_token: admin.token }).is_dev, true);
     assert.equal(proRpc("dev_status", { p_token: spoof.token }).is_dev, false);
-    assert.ok(proRpc("admin_list_rooms", { p_token: admin.token }).some(r => r.code === room.code));
+    assert.ok(!proRpc("admin_list_rooms", { p_token: admin.token }).some(r => r.code === room.code));
+    assert.throws(()=>proRpc("admin_delete_room",{p_token:admin.token,p_code:room.code}),/DEV_ACCESS_DENIED/);
+    const revalidated = await googleLogin({p_credential:credential(spoof.token,{sub:"admin-sub",email}),p_token:spoof.token},testDigest);
+    assert.equal(revalidated.guest_id,spoof.guest_id);
+    assert.equal(revalidated.token,spoof.token);
+    assert.equal(revalidated.is_dev,true);
+    assert.equal(proRpc("dev_status",{p_token:spoof.token}).is_dev,true);
+    await assert.rejects(googleLogin({p_credential:credential(spoof.token,{sub:"another-sub",email}),p_token:spoof.token},testDigest),/GOOGLE_ALREADY_LINKED/);
     await assert.rejects(googleLogin({ p_credential: adminCredential({ email_verified: false }) }, testDigest), /INVALID_GOOGLE_TOKEN/);
     await assert.rejects(googleLogin({ p_credential: adminCredential({ email_verified: "true" }) }, testDigest), /INVALID_GOOGLE_TOKEN/);
     const second = await googleLogin({ p_credential: adminCredential() }, testDigest);

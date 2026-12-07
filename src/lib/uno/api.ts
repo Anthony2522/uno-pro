@@ -226,7 +226,7 @@ export const api = {
   sandboxSwitch: (code:string,targetId:string)=>call<{ok:boolean}>("sandbox_switch",{p_code:code,p_target_id:targetId}),
   sandboxToggleBot: (code:string)=>call<{ok:boolean;enabled:boolean}>("sandbox_toggle_bot",{p_code:code}),
   sandboxGrantCard: (code:string,kind:string)=>call<{ok:boolean;card:string}>("sandbox_grant_card",{p_code:code,p_kind:kind}),
-  devDeletePublicRoom: (token:string,code:string)=>call("admin_delete_room",{p_token:token,p_code:code}),
+  devDeletePublicRoom: (token:string,code:string)=>call("dev_delete_public_room",{p_token:token,p_code:code}),
   createRoom: (token: string, name: string, isPublic: boolean, maxPlayers: number, rules: RuleSettings, startingCards = 8, winners = 2, cards:CardSettings=DEFAULT_CARD_SETTINGS) =>
     call<{ code: string }>("create_room", {
       p_token: token,

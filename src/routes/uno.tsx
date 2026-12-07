@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 import { AppHeader } from "@/components/uno/AppHeader";
-import {AdminRoomsPanel} from "@/components/uno/AdminRoomsPanel";
 import { CreateRoomDialog } from "@/components/uno/CreateRoomDialog";
 import { JoinByCode } from "@/components/uno/JoinByCode";
 import { PublicRooms } from "@/components/uno/PublicRooms";
@@ -63,7 +62,6 @@ function Home() {
 
 
 
-        <AdminRoomsPanel />
         <div ref={roomsRef} className="mt-8 grid scroll-mt-24 gap-6 lg:grid-cols-[1fr_22rem]">
           <PublicRooms onCreate={() => setCreateOpen(true)} />
           <div className="lg:sticky lg:top-24 lg:self-start">

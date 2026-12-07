@@ -123,7 +123,7 @@ try{
       await page.goto(origin+"/",{waitUntil:"domcontentloaded"});
       await page.getByText("Em Breve",{exact:true}).waitFor({state:"visible"});
       const dosLink=page.getByRole("link",{name:"DOS Pro",exact:true});
-      if(allowed){await dosLink.waitFor({state:"visible"});await page.getByText("Desenvolvedor",{exact:true}).waitFor({state:"visible"});}
+      if(allowed){await dosLink.waitFor({state:"visible"});await page.getByText("Acesso desenvolvedor",{exact:true}).waitFor({state:"visible"});await page.getByRole("button",{name:/Dev teste/}).click();await page.getByRole("dialog").getByText("Acesso desenvolvedor",{exact:true}).waitFor({state:"visible"});}
       else assert.equal(await dosLink.count(),0);
       const response=await page.request.post(origin+"/api/rpc/dos_list",{data:{p_token:identity.token}});
       assert.equal(response.status(),allowed?200:403);
