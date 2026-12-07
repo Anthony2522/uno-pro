@@ -56,8 +56,8 @@ button.mercy-card:disabled{opacity:.55;cursor:not-allowed}
 .mercy-theme .uno-turn-ring-progress{stroke:#ffb5ad;filter:drop-shadow(0 0 2px #e5414f)}
 .mercy-theme .uno-turn-clock{background:#290a12;border-color:#e46874}
 .mercy-theme .mercy-photo-game .uno-hand{background:linear-gradient(transparent,#2a1018b8 26%,#210b13ea)}
-.mercy-photo-game .uno-stack .mercy-card{width:min(17vw,11dvh,76px)!important;aspect-ratio:2/3}
-.mercy-photo-game .uno-hand-scroll .mercy-card{width:var(--uno-hand-col)!important;height:calc(var(--uno-hand-col)*1.5);aspect-ratio:2/3}
+
+
 .mercy-theme .mercy-photo-game .uno-hand-single{height:min(37dvh,calc(var(--uno-hand-col)*1.5 + 116px))}
 .mercy-theme .mercy-photo-game .uno-hand-double{height:min(49dvh,calc(var(--uno-hand-col)*3 + 120px))}
 .mercy-theme .mercy-photo-game .uno-hand-fan-mode{height:min(40dvh,calc(var(--uno-hand-col)*1.8 + 119px))}
@@ -68,3 +68,6 @@ button.mercy-card:disabled{opacity:.55;cursor:not-allowed}
 .mercy-photo-game .uno-hand-toolbar button{min-height:36px}
 .mercy-photo-game .uno-hand-grid button:not(:disabled){filter:drop-shadow(0 0 4px #f16b7088)}
 .mercy-theme .uno-hand-scroll{scrollbar-color:#ed687b99 transparent}
+
+/* Card art follows the actual UnoCard sizing classes passed by GameTable. */
+.mercy-size-xs{width:1rem}.mercy-size-sm{width:2.5rem}.mercy-size-md{width:3.5rem}.mercy-size-lg{width:5rem}.mercy-photo-game .mercy-card{aspect-ratio:2/3}.mercy-photo-game .uno-hand-card{height:calc(var(--uno-hand-col)*1.5)}.mercy-photo-game .uno-seat-avatar>div>span>span:first-child{width:var(--seat-size);height:var(--seat-size);border-radius:22%}.mercy-photo-game .uno-seat-avatar>div img{border-radius:20%}.mercy-photo-game .uno-seat-avatar>div{display:flex}.mercy-theme .mercy-photo-game .uno-hand-single{height:min(36dvh,calc(var(--uno-hand-col)*1.5 + 116px))}.mercy-theme .mercy-photo-game .uno-hand-double{height:min(48dvh,calc(var(--uno-hand-col)*3 + 116px))}

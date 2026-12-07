@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type ComponentType, type ComponentProps } from "react";
 import { createPortal } from "react-dom";
 import { BookOpen, Eye, Hand, Loader2, Megaphone, RotateCcw, RotateCw, Shield, ShieldAlert, SkipForward, WifiOff, Sword, LockKeyhole, Bot, Settings2, Ban, ArrowLeftRight } from "lucide-react";
 import { toast } from "sonner";
@@ -42,7 +42,33 @@ export type GameActions = {
 // Preserve the seat width. Measure actual rendered text, not nickname length:
  // narrow and wide letters, font loading, and active-seat styling all affect fit.
 
-export function GameTable({ state, busy, actions, notices }: { state: RoomState; busy: boolean; actions: GameActions; notices?: ReactNode }) {
+// Variant hooks change artwork, legal moves and special controls only. The
+// arena, hand, seats, controls, timings and animations below are the original UI.
+export type TableVariant = {
+  Card: ComponentType<ComponentProps<typeof UnoCard>>;
+  Back: ComponentType<ComponentProps<typeof CardBack>>;
+  label: (card:string)=>string;
+  rank: (card:string)=>number;
+  canPlay: (card:string)=>boolean;
+  canDraw: boolean;
+  canEnd: boolean;
+  canUno: boolean;
+  counter: (card:string)=>boolean;
+  handGuide: (trigger:ReactNode)=>ReactNode;
+  portraitClass: (id:string)=>string;
+  portrait: (id:string)=>{avatar_index:number;avatar_url:string|null};
+  seatExtra: (id:string)=>ReactNode;
+  powerControls: ReactNode;
+  sandboxControls?: ReactNode;
+  minimum: number;
+  frozen: boolean;
+  sandbox: boolean;
+  discardEffect?: ReactNode;
+  doubled?: (card:string)=>boolean;
+  overlay?: ReactNode;
+};
+export function GameTable({ state, busy, actions, notices, variant }: { state: RoomState; busy: boolean; actions: GameActions; notices?: ReactNode; variant?: TableVariant }) {
+  const Face=variant?.Card??UnoCard, Back=variant?.Back??CardBack;
   const game = state.game!;
   const {language,tr}=useLanguage();
   const me = state.me;
@@ -80,17 +106,17 @@ export function GameTable({ state, busy, actions, notices }: { state: RoomState;
   const byId = useMemo(() => new Map(state.members.map((m) => [m.id, m])), [state.members]);
   const roundEnding=!!game.round_ends_at;
   const reactingToSkip=!!game.skip_reaction && game.skip_reaction.target===me && !roundEnding;
-  const myTurn = game.current_player === me && !game.skip_reaction && !roundEnding && !dealing;
+  const myTurn = game.current_player === me && !game.skip_reaction && !roundEnding && !dealing && !variant?.frozen;
   const forcedByBeer = myTurn && !!game.beer_remaining?.includes(me);
   const lockedColor = myTurn && game.lock_remaining?.includes(me) ? game.lock_color : null;
   const hand = useMemo(()=>{
     const colors=["b","y","g","r"], special=["R","S","H","E","L","V","C","A","W","D","T","W4","W5","WD","X","B","N","P","M","Q"];
     const col=(c:string)=>colors.indexOf(c[0]??"")===-1?4:colors.indexOf(c[0]??"");
-    const rank=(c:string)=>{const v=cardValue(c);return /^\d$/.test(v)?Number(v):10+Math.max(0,special.indexOf(v));};
+    const rank=(c:string)=>{if(variant)return variant.rank(c);const v=cardValue(c);return /^\d$/.test(v)?Number(v):10+Math.max(0,special.indexOf(v));};
     return [...game.my_hand].sort((a,b)=>handOrder==="color"
       ?col(a)-col(b)||rank(a)-rank(b)
       :rank(a)-rank(b)||col(a)-col(b));
-  },[game.my_hand,handOrder]);
+  },[game.my_hand,handOrder,variant]);
 
   // Opponents in seat order, starting with whoever plays after me.
   const opponents = useMemo(() => {
@@ -121,6 +147,7 @@ export function GameTable({ state, busy, actions, notices }: { state: RoomState;
   const pending = game.pending_draw || 0;
   const effectiveCard=(c:string)=>c==="Q"?(game.last_wild||"W"):c;
   const counterCard=(c:string)=>{
+    if(variant)return variant.counter(c);
     const e=effectiveCard(c);
     const validKind=state.room.rules.stack &&
       (game.pending_uncounterable?e==="W5":e==="WD"||e==="W4"||e==="W5"||cardValue(e)==="D"||cardValue(e)==="T");
@@ -132,7 +159,7 @@ export function GameTable({ state, busy, actions, notices }: { state: RoomState;
     return game.legal_draw_counters===undefined||!myTurn||!pending||
       game.legal_draw_counters.includes(c);
   };
-  const hasNegation=game.my_hand.includes("N")||(game.last_wild==="N"&&game.my_hand.includes("Q"));
+  const hasNegation=!variant&&(game.my_hand.includes("N")||(game.last_wild==="N"&&game.my_hand.includes("Q")));
   const lastPrivateNotice=useRef<number|null>(null);
   useEffect(()=>{
     const notice=game.private_notice;
@@ -168,6 +195,7 @@ export function GameTable({ state, busy, actions, notices }: { state: RoomState;
   const played = game.turn_cards || [];
   const nine = game.nine;
   const canPlay = (c:string) => {
+    if(variant)return !busy&&!dealing&&!variant.frozen&&variant.canPlay(c);
     if(dealing || busy || nine || game.detective_pending_player || game.wild_color_pending_player || game.vortex_pending || forcedByBeer)return false;
     if(game.powerless_remaining?.includes(me) && !/^[rygb][0-9]$/.test(c))return false;
     if(lockedColor && (isWild(c) || c[0]!==lockedColor))return false;
@@ -187,15 +215,15 @@ export function GameTable({ state, busy, actions, notices }: { state: RoomState;
     const prev=Number(cardValue(played[1]!))-Number(cardValue(played[0]!));
     return state.room.rules.sequence&&sequential&&Math.sign(diff)===Math.sign(prev);
   };
-  const canDrawNormal=myTurn&&!forcedByBeer&&!game.has_drawn&&!played.length&&!pending&&!nine&&!game.detective_pending_player&&!game.wild_color_pending_player&&!game.vortex_pending;
+  const canDrawNormal=variant?myTurn&&variant.canDraw:myTurn&&!forcedByBeer&&!game.has_drawn&&!played.length&&!pending&&!nine&&!game.detective_pending_player&&!game.wild_color_pending_player&&!game.vortex_pending;
   // Only offer the extra draw button when the hand has no valid move. The pile remains available for strategic draws.
-  const hasPlayableNormal=hand.some(c=>{
+  const hasPlayableNormal=variant?hand.some(variant.canPlay):hand.some(c=>{
     if(game.powerless_remaining?.includes(me)&&!/^\d$/.test(cardValue(c)))return false;
     if(lockedColor&&(isWild(c)||c[0]!==lockedColor))return false;
     return isPlayable(c,game.top_card,game.current_color);
   })||(hasNegation&&!!(lockedColor||game.powerless_remaining?.includes(me)));
   const showNormalDraw=canDrawNormal&&!hasPlayableNormal;
-  const canEndTurn=myTurn&&!nine&&!forcedByBeer&&(!pending||played.length>0)&&(game.has_drawn||played.length>0)&&!game.detective_pending_player&&!game.wild_color_pending_player&&!game.vortex_pending;
+  const canEndTurn=variant?myTurn&&variant.canEnd:myTurn&&!nine&&!forcedByBeer&&(!pending||played.length>0)&&(game.has_drawn||played.length>0)&&!game.detective_pending_player&&!game.wild_color_pending_player&&!game.vortex_pending;
   const myCount = hand.length;
   // Row-major arrangement: first row is in sorted order, second row continues it.
   // Prefer one complete row; use two only if all cards cannot fit without shrinking.
@@ -217,7 +245,7 @@ export function GameTable({ state, busy, actions, notices }: { state: RoomState;
     window.addEventListener("resize",measure);
     return ()=>{observer.disconnect();window.removeEventListener("resize",measure);};
   },[myCount]);
-  const canUno = myCount===1||(myCount===2&&myTurn);
+  const canUno = variant?variant.canUno:myCount===1||(myCount===2&&myTurn);
   const myPlacement=game.placements?.find(p=>p.id===me);
   const normalDeadline=new Date(game.turn_started_at).getTime()+clockDeadlineMs;
   const deadline=game.offline_deadline_at ? Math.min(normalDeadline,new Date(game.offline_deadline_at).getTime()) : normalDeadline;
@@ -348,6 +376,7 @@ export function GameTable({ state, busy, actions, notices }: { state: RoomState;
     }
   },[game.draw_moves,me,isSpectator,serverOffset]);
   function onCard(c: string) {
+    if(variant){if(canPlay(c))actions.play(c);else{sfx("error");toast.error(tr("Essa carta não pode ser jogada agora."));}return;}
     if(dealing||game.detective_pending_player||game.wild_color_pending_player)return;
     if(!myTurn&&!isSpectator&&state.room.rules.cut&&!nine&&!busy){
       const retryAt=Math.max(cutRetryUntil,new Date(game.cut_retry_at||0).getTime());
@@ -370,16 +399,16 @@ export function GameTable({ state, busy, actions, notices }: { state: RoomState;
   }
 
   return (
-    <main data-my-turn={myTurn?"true":"false"} data-current-color={game.current_color} data-dealing={dealing?"true":"false"} className={cn("uno-game uno-photo-game mx-auto flex w-full min-h-0 flex-1 flex-col overflow-hidden px-2",roundEnding&&"pointer-events-none")}>
+    <main data-my-turn={myTurn?"true":"false"} data-current-color={game.current_color} data-dealing={dealing?"true":"false"} className={cn("uno-game uno-photo-game mx-auto flex w-full min-h-0 flex-1 flex-col overflow-hidden px-2",roundEnding&&"pointer-events-none",variant&&"mercy-photo-game")} data-table-variant={variant?"mercy":"uno"}>
       {state.room.sandbox&&<div className="relative z-30 mb-2 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-violet-400/45 bg-violet-500/15 px-3 py-2 text-xs">
         <p className="font-bold text-violet-100">SANDBOX · Você controla {byId.get(me)?.nickname??"Jogador"}.
           <span className="ml-1 font-normal">Toque no status do outro jogador para trocar de mão.</span>
         </p>
-        <div className="flex items-center gap-2">{actions.sandboxToggleBot&&<Button variant="glass" size="sm" disabled={busy} onClick={actions.sandboxToggleBot} title="Alternar bot difícil no outro jogador" aria-label="Alternar bot difícil no outro jogador"><Bot className="size-4"/> {state.members.some(p=>p.bot)?"Desativar bot":"Bot difícil"}</Button>}{actions.sandboxGrant&&<SandboxCardPicker disabled={busy} onGrant={actions.sandboxGrant}/>}</div>
+        <div className="flex items-center gap-2">{variant?.sandboxControls??<>{actions.sandboxToggleBot&&<Button variant="glass" size="sm" disabled={busy} onClick={actions.sandboxToggleBot} title="Alternar bot difícil no outro jogador" aria-label="Alternar bot difícil no outro jogador"><Bot className="size-4"/> {state.members.some(p=>p.bot)?"Desativar bot":"Bot difícil"}</Button>}{actions.sandboxGrant&&<SandboxCardPicker disabled={busy} onGrant={actions.sandboxGrant}/>}</>}</div>
       </div>}
       {roundEnding&&<p role="status" className="mx-auto mb-2 w-fit rounded-xl border border-warning/50 bg-navy/95 px-4 py-2 text-center text-xs font-bold text-warning shadow-glow sm:text-sm">{language==="en"?`Final card on the table · Match ends in ${revealRemaining}s`:`Última carta na mesa · Partida termina em ${revealRemaining}s`}</p>}
       <div className="uno-photo-arena" data-head-to-head={headToHead?"true":"false"} style={arenaSeatStyle(seatIds.length)}>
-      <ArenaStars/>
+      {!variant&&<ArenaStars/>}
       <section aria-label="Adversários" className="uno-opponents uno-seat-grid uno-seat-ring">
         {opponents.map((p) => {
           const turn=game.current_player===p.id&&!dealing;
@@ -401,7 +430,7 @@ export function GameTable({ state, busy, actions, notices }: { state: RoomState;
               <div className="uno-seat-portrait relative">
               <div className="uno-seat-avatar relative">
                 {turn&&<div className="uno-avatar-fire" aria-hidden="true">{Array.from({length:12},(_,i)=><i key={i} style={{"--flame-i":i,"--flame-delay":`${-(i%5)*.29}s`,"--flame-height":`${70+(i*17)%45}%`} as CSSProperties}/>)}</div>}
-                <PlayerAvatar id={p.id} name={p.nickname} size="sm" className="relative z-10"/>
+                {variant?<div className={variant.portraitClass(p.id)}><PlayerAvatar id={p.id} name={p.nickname} portrait={variant.portrait(p.id)} size="sm" className="relative z-10"/></div>:<PlayerAvatar id={p.id} name={p.nickname} size="sm" className="relative z-10"/>}
                 {turn&&!roundEnding&&<svg className="uno-turn-ring" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
                   <path className="uno-turn-ring-track" d="M50 7 H75 Q93 7 93 25 V75 Q93 93 75 93 H25 Q7 93 7 75 V25 Q7 7 25 7 Z"/>
                   <path className="uno-turn-ring-progress" d="M50 7 H75 Q93 7 93 25 V75 Q93 93 75 93 H25 Q7 93 7 75 V25 Q7 7 25 7 Z"
@@ -416,11 +445,11 @@ export function GameTable({ state, busy, actions, notices }: { state: RoomState;
               </div>
               <SeatName name={p.nickname}/>
               <div data-seat-cards className="flex items-center justify-center gap-1" aria-label={`${p.card_count} ${language==="en"?"cards":"cartas"}`}>
-                <span className="relative flex h-4 w-3 items-center"><CardBack size="xs" className="!absolute !h-4 !w-2.5 !rounded-[2px] shadow-sm"/></span>
+                <span className="relative flex h-4 w-3 items-center"><Back size="xs" className="!absolute !h-4 !w-2.5 !rounded-[2px] shadow-sm"/></span>
                 <span className="text-xs font-black tabular-nums text-white">{visibleCount(p.id,p.card_count)}</span>
                 {(game.shields?.[p.id]||0)>0&&<Shield className="size-3 text-cyan" aria-label="Escudo ativo"/>}
                 {(game.swords?.[p.id]||0)>0&&<Sword className="size-3 text-amber-300" aria-label="Espada ativa"/>}
-                {!p.online&&<WifiOff className="size-3 text-white/50"/>}
+                {!p.online&&<WifiOff className="size-3 text-white/50"/>}{variant?.seatExtra(p.id)}
               </div>
               {!state.room.local_only && !p.bot && p.online_stats && <PlayerStatsButton name={p.nickname} stats={p.online_stats} wallet={p.wallet} compact/>}
             </div>
@@ -429,7 +458,7 @@ export function GameTable({ state, busy, actions, notices }: { state: RoomState;
         {!isSpectator&&<div data-player-seat={me} style={{left:"50%",top:"90%"}} aria-current={myTurn?"true":undefined}
           className={cn("uno-seat uno-local-seat",myTurn&&"uno-local-seat-hidden",cutFlights.some(f=>f.by===me)&&"uno-seat-cutting")} aria-hidden={myTurn?true:undefined}>
           <div className="uno-seat-avatar relative">
-            <PlayerAvatar id={me} name={byId.get(me)?.nickname??"Você"} size="sm" className="relative z-10"/>
+            {variant?<div className={variant.portraitClass(me)}><PlayerAvatar id={me} name={byId.get(me)?.nickname??"Você"} portrait={variant.portrait(me)} size="sm" className="relative z-10"/></div>:<PlayerAvatar id={me} name={byId.get(me)?.nickname??"Você"} size="sm" className="relative z-10"/>}
           </div>
           <SeatName name={byId.get(me)?.nickname??"Você"}/>
           <span data-seat-cards className="text-xs font-bold">{visibleCount(me,myCount)}</span>
@@ -456,7 +485,7 @@ export function GameTable({ state, busy, actions, notices }: { state: RoomState;
           <Ban className="uno-central-skip-icon size-24 animate-pop"/>
         </div>}
         <div className="uno-stack relative z-10 flex items-center gap-4 sm:gap-8">
-          <DeckVortex/>
+          {!variant&&<DeckVortex/>}
           <div className="uno-purchase-pile relative">
           {showNormalDraw&&<Button variant="hero" className="uno-buy-shortcut h-8 rounded-xl px-3 text-xs" onClick={actions.draw} disabled={busy}>{language==="en"?"Draw":"Comprar"}</Button>}
           <button
@@ -464,15 +493,15 @@ export function GameTable({ state, busy, actions, notices }: { state: RoomState;
             onClick={actions.draw}
             disabled={!canDrawNormal || busy}
             data-draw-pile
-            aria-label="Comprar carta do baralho infinito"
+            aria-label={variant?"Comprar carta":"Comprar carta do baralho infinito"}
             className={cn(
               "group relative rounded-[12%] transition-transform focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring disabled:cursor-default",
               myTurn && !game.has_drawn && "hover:-translate-y-1 hover:rotate-[-3deg]",
             )}
           >
-            <CardBack size="lg" className="uno-center-card absolute left-1 top-1 opacity-60" />
-            <CardBack size="lg" className="uno-center-card absolute left-0.5 top-0.5 opacity-80" />
-            <CardBack size="lg" className={cn("uno-center-card relative", myTurn && !game.has_drawn && "shadow-glow")} />
+            <Back size="lg" className="uno-center-card absolute left-1 top-1 opacity-60" />
+            <Back size="lg" className="uno-center-card absolute left-0.5 top-0.5 opacity-80" />
+            <Back size="lg" className={cn("uno-center-card relative", myTurn && !game.has_drawn && "shadow-glow")} />
           </button>
           </div>
 
@@ -489,9 +518,10 @@ export function GameTable({ state, busy, actions, notices }: { state: RoomState;
                  </g>
                </svg>
              </div>}
-             <UnoCard key={game.seq + game.top_card} card={game.top_card} mirrorAs={game.top_card==="Q"?(game.mirror_played_as||game.last_wild):undefined} size="lg" className="uno-center-card relative z-10" rotate={0} />
+             <Face key={game.seq + game.top_card} card={game.top_card} mirrorAs={game.top_card==="Q"?(game.mirror_played_as||game.last_wild):undefined} size="lg" className="uno-center-card relative z-10" rotate={0} />
+            {variant?.discardEffect}
             {pileCover&&(
-              <div className="absolute inset-[var(--discard-padding)] z-20"><UnoCard card={pileCover.card} size="lg" className="uno-center-card" /></div>
+              <div className="absolute inset-[var(--discard-padding)] z-20"><Face card={pileCover.card} size="lg" className="uno-center-card" /></div>
             )}
           </div>
 
@@ -506,7 +536,7 @@ export function GameTable({ state, busy, actions, notices }: { state: RoomState;
         </div>
       </section>
       {dealing&&<div className="uno-deal-flights" aria-hidden="true">
-        {flightCards.map(f=><div key={f.i} className="uno-deal-card" style={{left:f.x+"%",top:f.y+"%",transform:`translate(-50%,-50%) rotate(${f.rotation}deg) scale(${f.scale})`}}><CardBack size="sm"/></div>)}
+        {flightCards.map(f=><div key={f.i} className="uno-deal-card" style={{left:f.x+"%",top:f.y+"%",transform:`translate(-50%,-50%) rotate(${f.rotation}deg) scale(${f.scale})`}}><Back size="sm"/></div>)}
       </div>}
       </div>
 
@@ -525,6 +555,7 @@ export function GameTable({ state, busy, actions, notices }: { state: RoomState;
             <p className="mt-1 text-sm text-warning">{language==="en"
               ?`Automatic draw in ${debtRemaining}s if you do not counter.`
               :`Compra automática em ${debtRemaining}s se você não revidar.`}</p>
+            {variant&&<p className="text-sm font-bold text-warning">{language==="en"?"Counter with +":"Rebata com +"}{variant.minimum}{language==="en"?" or more":" ou mais"}</p>}
             {lockedDebtColor&&<p className="mt-2 flex items-center justify-center gap-1.5 rounded-lg border border-warning/35 bg-warning/10 px-2 py-2 text-xs font-bold text-warning">
               <LockKeyhole className="size-4 shrink-0"/>
               {game.pending_uncounterable
@@ -535,7 +566,7 @@ export function GameTable({ state, busy, actions, notices }: { state: RoomState;
                   ?`Lock: counter only with ${lockReplyColor} +2 / +2 Reverse. No draw wilds.`
                   :`Cadeado: só pode revidar com +2 ou +2 Volta ${lockReplyColor}, sem coringas de compra.`)}
             </p>}
-            {hand.some(counterCard)&&<p className="mt-1 text-sm text-cyan">{language==="en"?"Counter":"Revidar"} → <strong>{byId.get(game.turn_order[(game.turn_order.indexOf(me)+game.direction+game.turn_order.length)%game.turn_order.length] ?? "")?.nickname??"Jogador"}</strong>
+            {!variant&&hand.some(counterCard)&&<p className="mt-1 text-sm text-cyan">{language==="en"?"Counter":"Revidar"} → <strong>{byId.get(game.turn_order[(game.turn_order.indexOf(me)+game.direction+game.turn_order.length)%game.turn_order.length] ?? "")?.nickname??"Jogador"}</strong>
               {!game.pending_uncounterable && hand.some(c=>counterCard(c)&&cardValue(c)==="T") && game.turn_order.length>2 && <> · +2 Volta → <strong>{byId.get(game.turn_order[(game.turn_order.indexOf(me)-game.direction+game.turn_order.length)%game.turn_order.length] ?? "")?.nickname??"Jogador"}</strong></>}
             </p>}
             <div className="mt-3 flex flex-wrap justify-center gap-2">
@@ -589,7 +620,7 @@ export function GameTable({ state, busy, actions, notices }: { state: RoomState;
         </button>}
         {myTurn&&!nine&&!game.solo_paused&&<div className="uno-turn-clock" role="timer" aria-live="off"
           aria-label={language==="en"?`Your turn: ${ownTurnSeconds} seconds remaining`:`Sua vez: ${ownTurnSeconds} segundos restantes`}
-          data-urgent={ownTurnSeconds<=5?"true":"false"}>{ownTurnSeconds}<span>s</span></div>}
+          data-urgent={ownTurnSeconds<=5?"true":"false"}>{variant?.sandbox?"∞":ownTurnSeconds}<span>s</span></div>}
       </div>
       {/* Spectators watch the table without a hand or playable controls. */}
       {isSpectator ? <div className="mx-auto w-full rounded-xl border border-glass-border bg-navy/80 px-4 py-4 text-center text-sm text-muted-foreground">{language==="en"?"You are watching this match. You can join the next round if a seat opens up.":"Você está assistindo à partida. Sua vez de jogar será na próxima rodada, quando houver vaga."}</div> : <section data-my-hand aria-label="Sua mão" className={cn("uno-hand shrink-0 z-20 -mx-2 border-t border-glass-border bg-navy/90 px-2 pb-[max(0.3rem,env(safe-area-inset-bottom))] pt-1 backdrop-blur-xl sm:mx-0 sm:rounded-t-3xl sm:border-x",handRows===1?"uno-hand-single":"uno-hand-double",handFan&&"uno-hand-fan-mode")}>
@@ -620,12 +651,15 @@ export function GameTable({ state, busy, actions, notices }: { state: RoomState;
           </Dialog>
           <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-bold text-foreground" title={`${myCount} cartas na sua mão`}>
             {visibleCount(me,myCount)}<span className="hidden sm:inline">{myCount===1?" carta":" cartas"}</span>{(game.shields?.[me]||0)>0&&<Shield aria-label="Escudo ativo" className="ml-1 inline-block size-3.5 align-[-2px] text-cyan" strokeWidth={2.7}/>}{(game.swords?.[me]||0)>0&&<Sword aria-label="Espada ativa" className="ml-1 inline-block size-3.5 align-[-2px] text-amber-300" strokeWidth={2.7}/>} </span>
-          <HandCardsGuide cards={hand} trigger={
+          {variant?variant.handGuide(<button type="button" title="Ver o significado das cartas especiais que tenho"
+              className="glass flex min-h-12 min-w-0 w-full max-w-44 items-center justify-center gap-1 rounded-xl px-1.5 py-1 text-[10px] leading-tight sm:px-2 sm:text-xs">
+              <BookOpen className="size-4 shrink-0"/><span className="min-w-0 whitespace-normal break-words text-center text-balance">{language==="en"?"What do my cards do?":"O que minhas cartas fazem?"}</span>
+            </button>):<HandCardsGuide cards={hand} trigger={
             <button type="button" title="Ver o significado das cartas especiais que tenho"
               className="glass flex min-h-12 min-w-0 w-full max-w-44 items-center justify-center gap-1 rounded-xl px-1.5 py-1 text-[10px] leading-tight sm:px-2 sm:text-xs">
               <BookOpen className="size-4 shrink-0"/><span className="min-w-0 whitespace-normal break-words text-center text-balance">{language==="en"?"What do my cards do?":"O que minhas cartas fazem?"}</span>
             </button>
-          }/>
+          }/>}
           <Button variant="glass" className="h-9 shrink-0 rounded-xl px-2 text-xs sm:px-3"
             onClick={()=>{if(busy||dealing)return;if(!game.can_catch_uno){toast.info(language==="en"?"DESUNO: you can only catch players who have held one card for at least 4 seconds without calling UNO.":"DESUNO: só é possível denunciar quem está há pelo menos 4 segundos com uma carta sem gritar UNO.");return;}actions.catchUno();}}
             title="Desuno: denuncie quem está há 4 segundos com uma carta sem gritar UNO."
@@ -637,7 +671,8 @@ export function GameTable({ state, busy, actions, notices }: { state: RoomState;
           </Button>
         </div>
         
-        <div ref={handViewportRef} className={cn("uno-hand-scroll mt-1 min-w-0 overflow-y-hidden overflow-x-auto px-1 pb-1 pt-1",handFan?"uno-fan-scroll":"no-scrollbar")}>
+        {variant?.powerControls}
+        <div ref={handViewportRef} aria-label={variant?(language==="en"?"Hand cards":"Cartas da mão"):undefined} className={cn("uno-hand-scroll mt-1 min-w-0 overflow-y-hidden overflow-x-auto px-1 pb-1 pt-1",handFan?"uno-fan-scroll":"no-scrollbar")}>
           {handFan?
             <div className="uno-hand-fan relative mx-auto h-full w-full" style={{minWidth:`calc(var(--uno-hand-col) * ${Math.max(1,1.35+(myCount-1)*.57)})`}}>
               {hand.slice(0,visibleCount(me,myCount)).map((c,i)=>{
@@ -646,13 +681,13 @@ export function GameTable({ state, busy, actions, notices }: { state: RoomState;
                 const angle=(i-(count-1)/2)*Math.min(5.5,68/Math.max(1,count-1));
                 const arc=Math.pow((i-(count-1)/2)/Math.max(1,count/2),2);
                 return <button key={c+"-"+i} data-hand-card={c} type="button"
-                  onClick={()=>onCard(c)} aria-label={cardLabel(c,game.last_wild)}
+                  onClick={()=>onCard(c)} aria-label={variant?variant.label(c):cardLabel(c,game.last_wild)}
                   aria-disabled={!ok} className={cn("uno-fan-card absolute bottom-1 origin-bottom rounded-[12%] transition-[filter] hover:z-50 focus-visible:z-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan",
                     myTurn&&played.length===0?(ok?"drop-shadow-[0_0_8px_#22d3ee]":"opacity-65"):"",
                     i===freshIndex&&recentDraw&&clock-recentDraw.at<8000&&"uno-recently-drawn",
                     i===replacementIndex&&"uno-machine-new-card")}
                   style={{left:`calc(var(--uno-hand-col) * .72 + (100% - var(--uno-hand-col) * 1.44) * ${count===1?.5:i/(count-1)})`,zIndex:i+1,transform:`translateX(-50%) translateY(${arc*16}px) rotate(${angle}deg)`}}>
-                  <UnoCard card={c} mirrorAs={game.last_wild} size="md" className="uno-hand-card"/>
+                  <Face card={variant?.doubled?.(c)?c+"~"+(variant.rank(c)-20)*2:c} mirrorAs={game.last_wild} size="md" className="uno-hand-card"/>
                 </button>;
               })}
             </div>:
@@ -660,9 +695,9 @@ export function GameTable({ state, busy, actions, notices }: { state: RoomState;
               style={{gridTemplateColumns:`repeat(${columnCount}, var(--uno-hand-col))`,gridTemplateRows:`repeat(${handRows}, calc(var(--uno-hand-col) * 1.5))`}}>
               {hand.slice(0,visibleCount(me,myCount)).map((c,i)=>{
                 const ok=canPlay(c);
-                return <button key={c+"-"+i} data-hand-card={c} type="button" onClick={()=>onCard(c)} aria-label={cardLabel(c,game.last_wild)+(myTurn&&ok?" — jogável":"")} aria-disabled={!ok}
+                return <button key={c+"-"+i} data-hand-card={c} type="button" onClick={()=>onCard(c)} aria-label={(variant?variant.label(c):cardLabel(c,game.last_wild))+(myTurn&&ok?" — jogável":"")} aria-disabled={!ok}
                   className={cn("uno-hand-button relative shrink-0 rounded-[12%] transition-all hover:z-10 hover:-translate-y-1 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan",myTurn&&played.length===0?(ok?"shadow-glow-cyan":"opacity-65"):"",i===freshIndex&&recentDraw&&clock-recentDraw.at<8000&&"uno-recently-drawn",i===replacementIndex&&"uno-machine-new-card")}>
-                  <UnoCard card={c} mirrorAs={game.last_wild} size="md" className="uno-hand-card"/>
+                  <Face card={variant?.doubled?.(c)?c+"~"+(variant.rank(c)-20)*2:c} mirrorAs={game.last_wild} size="md" className="uno-hand-card"/>
                 </button>;
               })}
             </div>}
@@ -677,7 +712,7 @@ export function GameTable({ state, busy, actions, notices }: { state: RoomState;
               "--mid-x":(f.fromX+f.toX)/2+"px","--mid-y":((f.fromY+f.toY)/2-52)+"px",
               "--end-x":f.toX+"px","--end-y":f.toY+"px",
             } as CSSProperties}>
-              <UnoCard card={f.card} mirrorAs={f.mirrorAs||game.last_wild} size="md" className="!w-[70px] shadow-glow-cyan"/>
+              <Face card={f.card} mirrorAs={f.mirrorAs||game.last_wild} size="md" className="!w-[70px] shadow-glow-cyan"/>
             </div>
           ))}
         </div>
@@ -695,7 +730,7 @@ export function GameTable({ state, busy, actions, notices }: { state: RoomState;
               <div className="uno-cut-sword-pivot"><Sword className="uno-cut-blade" strokeWidth={2.3}/></div>
             </div>
             <div className="uno-cut-slash"><svg viewBox="0 0 160 160" fill="none"><path d="M25 125 Q70 8 143 33" stroke="#a855f7" strokeWidth="18" strokeLinecap="round"/><path d="M25 125 Q70 8 143 33" stroke="#f4e8ff" strokeWidth="5" strokeLinecap="round"/></svg></div>
-            <div className="uno-cut-thrown-card"><UnoCard card={f.card} mirrorAs={f.mirrorAs} size="md" className="!w-full"/></div>
+            <div className="uno-cut-thrown-card"><Face card={f.card} mirrorAs={f.mirrorAs} size="md" className="!w-full"/></div>
             <div className="uno-cut-impact"/>
           </div>)}
         </div>,document.body
@@ -705,7 +740,7 @@ export function GameTable({ state, busy, actions, notices }: { state: RoomState;
           {drawFlights.map(f=><div key={f.id} className="uno-public-draw-flight" style={{
             "--draw-from-x":f.fromX+"px","--draw-from-y":f.fromY+"px",
             "--draw-to-x":f.toX+"px","--draw-to-y":f.toY+"px"
-          } as CSSProperties}><CardBack size="sm" className="!w-full"/></div>)}
+          } as CSSProperties}><Back size="sm" className="!w-full"/></div>)}
         </div>,document.body
       )}
       <Dialog open={!!game.detective_pending_target}>
@@ -741,7 +776,7 @@ export function GameTable({ state, busy, actions, notices }: { state: RoomState;
             <div className="flex max-h-[52dvh] flex-wrap justify-center gap-2 overflow-y-auto p-1">
               {game.detective.cards.map((card,i)=>(
                 <div key={i} className="flex w-[84px] shrink-0 flex-col items-center gap-1 rounded-lg bg-background/50 p-1 sm:w-[98px]">
-                  <UnoCard card={card} size="lg" className="!w-[72px] !min-w-[72px] !opacity-100 sm:!w-[84px] sm:!min-w-[84px]"/>
+                  <Face card={card} size="lg" className="!w-[72px] !min-w-[72px] !opacity-100 sm:!w-[84px] sm:!min-w-[84px]"/>
                   <span className="max-w-full truncate text-center text-[10px] font-bold text-foreground sm:text-xs" title={cardLabel(card)}>
                     {cardLabel(card)}
                   </span>
@@ -752,6 +787,7 @@ export function GameTable({ state, busy, actions, notices }: { state: RoomState;
           </div>
         </div>
       )}
+      {variant?.overlay}
       <ColorPicker
         open={!!game.wild_pending_color||pendingNegation||detectiveColorOpen}
         onClose={() => {if(!game.wild_pending_color)setPendingNegation(false)}}

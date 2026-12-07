@@ -8,7 +8,7 @@ function Skip(){return <g fill="none" stroke="#080808" strokeWidth="11"><circle 
 function SkipWhite(){return <g><Skip/><g fill="none" stroke="white" strokeWidth="6"><circle cx="36" cy="52" r="19"/><path d="m23 65 26-26"/></g></g>}
 function RingArrow(){return <g stroke="#090909" strokeWidth="9" fill="none"><path d="M54 45a19 19 0 1 0 0 15"/><path d="m46 44 13 4 4-14" strokeLinejoin="round"/><g stroke="white" strokeWidth="5"><path d="M54 45a19 19 0 1 0 0 15"/><path d="m46 44 13 4 4-14" strokeLinejoin="round"/></g></g>}
 function Discard({wild}:{wild:boolean}){return <g><g transform="translate(18 20) rotate(-12)"><rect x="0" y="0" width="17" height="24" rx="2" fill={wild?"#1879c6":"white"} stroke="#111" strokeWidth="2"/><rect x="11" y="2" width="17" height="24" rx="2" fill={wild?"#e8c320":"white"} stroke="#111" strokeWidth="2"/><rect x="22" y="5" width="17" height="24" rx="2" fill={wild?"#c92329":"white"} stroke="#111" strokeWidth="2"/></g><path d="M49 47Q49 64 32 68" fill="none" stroke="#080808" strokeWidth="3" markerEnd="none"/><path d="m26 68 12-8-1 10Z" fill="#080808"/>{[4,2,0].map(n=><rect key={n} x="20" y={75+n} width="30" height="13" rx="2" fill="white" stroke="#111" strokeWidth="2"/>)}</g>}
-export function MercyCard({card,small=false,onClick,disabled=false,selected=false,doubled=false}:{card:string;small?:boolean;onClick?:()=>void;disabled?:boolean;selected?:boolean;doubled?:boolean}){
+export function MercyCard({card,small=false,onClick,disabled=false,selected=false,doubled=false,className="",size}:{card:string;small?:boolean;onClick?:()=>void;disabled?:boolean;selected?:boolean;doubled?:boolean;className?:string|undefined;size?:"xs"|"sm"|"md"|"lg"|undefined}){
   const s=symbol(card),col=colorOf(card),wild=!col,n=doubled?attack(card)*2:Number(card.split("~")[1]||attack(card)),cursed=doubled||card.includes("~");
   const label=attack(card)?(s.startsWith("R")||s==="WR4"?"↔":"")+"+"+n:(({S:"⊘",R:"↔",X:"↻",A:"▱",WA:"▱",WS:"24",W:"✦"} as Record<string,string>)[s]??s);
   const number=/^[0-9]$/.test(s);
@@ -24,10 +24,10 @@ export function MercyCard({card,small=false,onClick,disabled=false,selected=fals
     <g fontFamily="Arial,sans-serif" fontWeight="900" fontSize={label.length>3?9:label.length>2?12:17} fill="white" stroke="#080808" strokeWidth="1.8" paintOrder="stroke"><text x="9" y="21">{label}</text><text x="9" y="21" transform="rotate(180 36 53)">{label}</text></g>
     {cursed&&<g><rect x="3" y="3" width="66" height="100" rx="7" fill="none" stroke="#000" strokeWidth="5"/><path d="M7 9 21 31 17 45 34 67 30 86M65 22 52 37 58 60 41 94" stroke="#0c0c0c" strokeWidth="3" opacity=".9" fill="none"/><text x="36" y="55" fontSize="27" fontWeight="900" textAnchor="middle" fill="#fff" stroke="#000" strokeWidth="4" paintOrder="stroke">+{n}</text></g>}
   </svg>;
-  const cls="mercy-card "+(small?"mercy-card-small ":"")+(selected?"mercy-card-selected ":"")+(cursed?"mercy-cursed ":"");
+  const cls="mercy-card "+(size?"mercy-size-"+size+" ":"")+className+" "+(small?"mercy-card-small ":"")+(selected?"mercy-card-selected ":"")+(cursed?"mercy-cursed ":"");
   return onClick?<button type="button" className={cls} disabled={disabled} onClick={onClick} aria-label={cardName(card)} aria-pressed={selected}>{graphic}</button>:<span className={cls}>{graphic}</span>;
 }
-export function MercyBack(){return <span className="mercy-card mercy-back"><span className="mercy-back-art"><img src="/logo-uno-no-mercy.webp" alt="" draggable={false}/></span></span>}
+export function MercyBack({className="",size}:{className?:string;size?:"xs"|"sm"|"md"|"lg"|undefined}={}){return <span className={"mercy-card mercy-back "+(size?"mercy-size-"+size+" ":"")+className}><span className="mercy-back-art"><img src="/logo-uno-no-mercy.webp" alt="" draggable={false}/></span></span>}
 export function MercyToken({dark=false}:{dark?:boolean}){return <svg viewBox="0 0 80 80" className="h-full w-full" aria-hidden="true">
   <circle cx="40" cy="40" r="37" fill="#a80816" stroke="#ff4b42" strokeWidth="3"/>
   <circle cx="40" cy="40" r="30" fill="#171317" stroke="#5d111a" strokeWidth="3"/>

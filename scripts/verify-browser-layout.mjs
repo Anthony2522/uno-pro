@@ -228,7 +228,9 @@ try{
       const hand=page.locator('[aria-label="Cartas da mão"] button');
       await hand.first().waitFor({state:"visible",timeout:15000});
       assert.equal(await hand.count(),7,"No Mercy must always start with seven cards");
-      await page.locator(".mercy-photo-game .uno-photo-arena .uno-seat-ring").waitFor();
+      await page.locator('[data-table-variant="mercy"] .uno-photo-arena .uno-seat-ring').waitFor();
+      await page.locator('[data-table-variant="mercy"] .uno-hand-toolbar').waitFor();
+      assert.equal(await page.locator('[data-table-variant="mercy"] [data-hand-card]').count(),7);
       const geometry=await page.evaluate(()=>{const rect=s=>document.querySelector(s).getBoundingClientRect();const arena=rect(".uno-photo-arena"),hand=rect("[data-my-hand]"),pile=rect("[data-discard-pile]");return {arena:arena.top,arenaBottom:arena.bottom,hand:hand.top,handBottom:hand.bottom,pile:pile.top,viewport:innerHeight};});
       assert.ok(geometry.pile>geometry.arena&&geometry.pile<geometry.arenaBottom,"Discard must stay inside the shared arena");
       assert.ok(geometry.hand>=geometry.arenaBottom-2&&geometry.handBottom<=geometry.viewport+2,"Hand must stay below arena within viewport");
@@ -236,7 +238,7 @@ try{
       await page.getByRole("heading",{name:"Tem certeza de que merece misericórdia?"}).waitFor();
       await page.getByRole("button",{name:"Não",exact:true}).click();
       await page.screenshot({path:"layout-screenshots/no-mercy-online.png"});
-      await page.getByRole("button",{name:"Voltar ao lobby",exact:true}).click();
+      await page.getByRole("button",{name:"UNO No Mercy — início",exact:true}).click();
       await page.getByRole("button",{name:/Criar sala Sandbox/}).click();
       await page.getByRole("button",{name:"Adicionar carta",exact:true}).waitFor();
       assert.equal(await page.locator('[aria-label="Cartas da mão"] button').count(),7);

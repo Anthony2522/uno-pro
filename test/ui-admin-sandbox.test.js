@@ -349,7 +349,7 @@ test("normal public draw flights go from the actual draw pile to the buyer witho
   assert.match(board,/querySelector<HTMLElement>\("\[data-draw-pile\]"\)/);
   assert.match(board,/el\.dataset\['playerSeat'\]===m\.to/);
   assert.match(board,/drawFlights\.map\(f=>/);
-  assert.match(board,/as CSSProperties\}><CardBack size="sm" className="!w-full"\/>/);
+  assert.match(board,/as CSSProperties\}><Back size="sm" className="!w-full"\/>/);
   assert.match(css,/animation:uno-public-draw 600ms/);
   assert.match(css,/translate3d\(var\(--draw-to-x\),var\(--draw-to-y\),0\)/);
 });
@@ -377,7 +377,7 @@ test("cut moves use a three-second portrait sword attack and the played card ins
   assert.match(board,/continue; \/\/ the cut has its own flight/);
   assert.match(board,/<PlayerAvatar id=\{f\.by\} name=\{f\.name\} size="lg" className="uno-cut-portrait"\/>/);
   assert.match(board,/<Sword className="uno-cut-blade"/);
-  assert.match(board,/<div className="uno-cut-thrown-card"><UnoCard card=\{f\.card\}/);
+  assert.match(board,/<div className="uno-cut-thrown-card"><Face card=\{f\.card\}/);
   assert.match(board,/},3000\);\s*motionTimers\.current\.set\(m\.id,timer\)/);
   assert.match(css,/uno-cut-lunge 3s/);
   assert.match(css,/uno-cut-card-launch 3s/);
@@ -395,7 +395,7 @@ test("a cut animation is consumed once per public card-move ID",()=>{
 
 test("procedural arena keeps vortex with both piles and avoids pointer interception",()=>{
   const board=read("src/components/uno/GameTable.tsx"),css=read("src/styles.css");
-  assert.match(board,/<ArenaStars\/>/);assert.match(board,/uno-stack[^\n]*\n\s*<DeckVortex\/>/);
+  assert.match(board,/<ArenaStars\/>/);assert.match(board,/uno-stack[^\n]*\n\s*\{!variant&&<DeckVortex\/>\}/);
   assert.doesNotMatch(css,/url\('\/game-table(?:-hd)?\.webp'\)/);
   assert.match(css,/uno-deck-vortex\{[^}]*pointer-events:none/);
   assert.match(css,/uno-star-heading 150s linear infinite/);
@@ -419,4 +419,4 @@ test("arena notices occupy a separate lane and victory has a dismissible three-s
   assert.match(css,/uno-deck-vortex\{[^}]*scaleY\(\.76\)/);
 });
 
-test("No Mercy reuses the UNO Pro arena and seat components",()=>{const board=read("src/components/mercy/MercyTable.tsx");assert.match(board,/from "@\/components\/uno\/SharedArena"/);for(const name of ["uno-photo-arena","uno-seat-ring","uno-hand-toolbar","uno-hand-grid","uno-turn-clock-slot","uno-discard-frame"])assert.ok(board.includes(name));assert.match(board,/arenaSeats\(seatIds,spectator\)/);});
+test("No Mercy mounts the actual original GameTable rather than a duplicate",()=>{const board=read("src/components/mercy/MercyTable.tsx");assert.match(board,/<GameTable state=\{state\} busy=\{busy\} actions=\{actions\} variant=\{variant\}/);assert.doesNotMatch(board,/className="uno-photo-arena"/);const original=read("src/components/uno/GameTable.tsx");assert.match(original,/variant\?\.Card\?\?UnoCard/);});
