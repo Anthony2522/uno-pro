@@ -1,3 +1,4 @@
+import {pickBotName} from "./botNames.js";
 // Authoritative No Mercy rooms. Never share the UNO Pro or DOS room maps.
 import {randomBytes} from "node:crypto";
 import {RpcError,store} from "./game.js";
@@ -88,7 +89,7 @@ export function mercyRpc(fn,args,profile,isDev=false,now=Date.now()){
   if(fn==="mercy_bot"){
     if(r.host!==id||playing(r))fail("NOT_HOST",403);
     if(typeof args.remove==="string")r.players=r.players.filter(p=>!(p.bot&&p.id===args.remove));
-    else{if(r.players.filter(p=>!p.spectator).length>=r.max)fail("ROOM_FULL",409);const used=new Set(r.players.map(p=>p.name));let n=1;while(used.has("Bot "+n))n++;r.players.push({id:"mercy-bot-"+randomBytes(8).toString("hex"),name:"Bot "+n,bot:true,hard:args.hard!==false});}
+    else{if(r.players.filter(p=>!p.spectator).length>=r.max)fail("ROOM_FULL",409);const name=pickBotName(r.players.map(p=>p.name));r.players.push({id:"mercy-bot-"+randomBytes(8).toString("hex"),name,bot:true,hard:args.hard!==false});}
     r.game=null;
   }else if(fn==="mercy_settings"){
     if(r.host!==id||playing(r))fail("NOT_HOST",403);r.rules=rulesFor(args.rules);r.game=null;
