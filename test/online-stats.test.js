@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {publicStats,publicWallet,unoReward,startTracking,recordFinished} from "../server/onlineStats.js";
+import {publicStats,publicWallet,unoReward,startTracking,recordFinished,claimOfflineRewards} from "../server/onlineStats.js";
 const people=()=>new Map([["a",{}],["b",{}],["c",{}],["bot",{bot:true}],["spectator",{}]]);
 test("UNO counts once, excludes bots and spectators, respects configured winners",()=>{
   const guests=people(),r={game:{status:"playing",turn_order:["a","b","c","bot"],winners_target:2}};
@@ -80,4 +80,14 @@ test("DOS, legacy markers and untracked offline matches do not mint currency",()
   r.game={status:"finished",turn_order:["a","bot"],winner_id:"a"};r.online_stats_match={game:"uno",ids:["a"],recorded:false};
   recordFinished(r,guests);
   assert.deepEqual(publicWallet(guests.get("a")),{coins:0,diamonds:0});
+});
+
+test("offline receipts add solo rewards to shared wallet, persist and deduplicate",()=>{
+  const g={wallet:{coins:25,diamonds:3}};
+  const a={id:"uno:room-123:1",game:"uno",rank:1,players:2},b={id:"mercy:room-456",game:"mercy",rank:2,players:3};
+  assert.deepEqual(claimOfflineRewards(g,[a,b]).wallet,{coins:50,diamonds:4});
+  const restored=JSON.parse(JSON.stringify(g));
+  assert.deepEqual(claimOfflineRewards(restored,[a,b]).wallet,{coins:50,diamonds:4});
+  assert.equal(claimOfflineRewards(restored,[{...a,id:"fake-12345",rank:0}]),null);
+  assert.equal(claimOfflineRewards(restored,[{...a,game:"sandbox"}]),null);
 });
