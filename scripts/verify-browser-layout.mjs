@@ -4,7 +4,7 @@ import {mkdir} from "node:fs/promises";
 import {chromium} from "playwright";
 import {createServer} from "../server.js";
 import {proRpc} from "../server/pro.js";
-import {store} from "../server/game.js";
+import {store,hashToken} from "../server/game.js";
 const server=createServer();
 await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
 const origin="http://127.0.0.1:"+server.address().port;
@@ -110,8 +110,32 @@ try{
     }finally{await page.close();}
   }
   const guest=rpc("register_guest",{p_nickname:"Comparar lobby"});
+  const developer=rpc("register_guest",{p_nickname:"Desenvolvedor teste"});
+  // Test fixture only: simulate an authenticated Google developer session on the isolated server.
+  const devProfile=store.guestsById.get(developer.guest_id),hash=hashToken(developer.token);
+  devProfile.google_sub="layout-test-developer";
+  devProfile.session_expires={[hash]:Date.now()+600000};
+  devProfile.google_admin_sessions=[hash];
+  assert.equal(rpc("dev_status",{p_token:developer.token}).is_dev,true);
+  for(const [identity,allowed] of [[guest,false],[developer,true]]){
+    const page=await pageFor(identity,{width:390,height:844});
+    try{
+      await page.goto(origin+"/",{waitUntil:"domcontentloaded"});
+      await page.getByText("Em Breve",{exact:true}).waitFor({state:"visible"});
+      const dosLink=page.getByRole("link",{name:"DOS Pro",exact:true});
+      if(allowed)await dosLink.waitFor({state:"visible"});
+      else assert.equal(await dosLink.count(),0);
+      const response=await page.request.post(origin+"/api/rpc/dos_list",{data:{p_token:identity.token}});
+      assert.equal(response.status(),allowed?200:403);
+      if(!allowed){
+        await page.goto(origin+"/dos?room=D123456",{waitUntil:"domcontentloaded"});
+        await page.getByRole("heading",{name:"DOS Pro — Em Breve"}).waitFor({state:"visible"});
+        assert.equal(await page.getByRole("button",{name:"Criar sala",exact:true}).count(),0);
+      }
+    }finally{await page.close();}
+  }
   for(const route of ["/uno","/dos"]){
-    const page=await pageFor(guest,{width:390,height:844});
+    const page=await pageFor(route==="/dos"?developer:guest,{width:390,height:844});
     try{
       await page.goto(origin+route,{waitUntil:"domcontentloaded"});
       const create=page.getByRole("button",{name:"Criar sala",exact:true}).first();
