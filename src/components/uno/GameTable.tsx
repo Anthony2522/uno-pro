@@ -419,7 +419,7 @@ export function GameTable({ state, busy, actions, notices, variant }: { state: R
           // A continuous ellipse, not a flat ceiling. Only the active seat receives extra clearance.
           const seatTop=arenaSeatTop(pos?.y??10,turn);
           return (
-            <div key={p.id} data-player-seat={p.id} style={{left:pos?.x+"%",top:seatTop}} role={state.room.sandbox?"button":undefined}
+            <div key={p.id} data-player-seat={p.id} style={{left:pos?.x+"%",top:seatTop,"--seat-idle-top":arenaSeatTop(pos?.y??10,false)} as CSSProperties} role={state.room.sandbox?"button":undefined}
               tabIndex={state.room.sandbox?0:undefined}
               aria-label={state.room.sandbox?`Controlar ${p.nickname} no Sandbox`:`${p.nickname}, ${p.card_count} cartas`}
               onClick={()=>{if(state.room.sandbox)actions.sandboxSwitch?.(p.id)}}

@@ -380,6 +380,46 @@ body:has(.mercy-photo-game) .uno-public-draw-flight {filter:drop-shadow(0 0 5px 
 .mercy-hero-art>img {animation:mercy-logo-breathe 3.6s ease-in-out infinite}
 @keyframes mercy-logo-breathe {50%{transform:scale(1.035);filter:drop-shadow(0 0 16px #e0253f99)}}
 
+/* ───── Fit: piles and portraits follow the room the arena really has ───── */
+.mercy-photo-game .uno-photo-arena {container:mercy-arena / size}
+.mercy-theme .mercy-photo-game .uno-center-card {width:clamp(30px,min(17vw,21cqh),76px)!important}
+
+@container mercy-arena (max-height:490px) {
+  .mercy-theme .mercy-photo-game .uno-seat-ring {--safe-seat-size:min(var(--seat-size),15cqh);--idle-seat-top:calc(var(--safe-seat-size) * .5 + 18px)}
+  .mercy-theme .mercy-photo-game .uno-seat-ring .uno-seat-avatar>div>span>span:first-child {width:var(--safe-seat-size);height:var(--safe-seat-size)}
+  /* The active portrait grows in place instead of dropping onto the piles. */
+  .mercy-theme .mercy-photo-game .uno-seat-ring .uno-seat-active {top:calc(var(--seat-idle-top) + var(--safe-seat-size) * .18 + 3px)!important}
+  .mercy-theme .mercy-photo-game .uno-seat-active .uno-seat-avatar {scale:1.18}
+  .mercy-theme .mercy-photo-game .uno-seat-ring .uno-seat-active .uno-seat-name {margin-top:1px;padding:1px 3px;font-size:9px}
+  /* The hand already represents the local player. */
+  .mercy-theme .mercy-photo-game .uno-local-seat {visibility:hidden;pointer-events:none}
+  .mercy-theme .mercy-photo-game .uno-table {inset:0;translate:0 7cqh}
+  .mercy-photo-game .uno-stack::before {inset:-8px -11px}
+  .mercy-photo-game .uno-stack {gap:clamp(22px,7vw,44px)}
+  .mercy-photo-game .uno-under-piles {top:calc(100% + 9px)}
+  /* A disabled button would only cover seats. */
+  .mercy-photo-game .uno-photo-arena:has(.uno-seat:nth-child(9)) .uno-turn-controls button:disabled {visibility:hidden}
+  .mercy-theme .mercy-card.uno-center-card {width:clamp(28px,min(15vw,19cqh),76px)!important}
+}
+@container mercy-arena (max-height:230px) {
+  .mercy-theme .mercy-photo-game .uno-seat-ring .uno-seat-name {display:none}
+  .mercy-theme .mercy-photo-game .uno-seat-ring {--idle-seat-top:calc(var(--safe-seat-size) * .5 + 10px)}
+}
+/* Crowded tables: a narrower centre leaves the side seats clear. */
+.mercy-photo-game .uno-photo-arena:has(.uno-seat:nth-child(9)) .uno-stack {gap:20px}
+.mercy-photo-game .uno-photo-arena:has(.uno-seat:nth-child(9)) .uno-stack::before {inset:-8px -9px}
+.mercy-theme .mercy-photo-game .uno-photo-arena:has(.uno-seat:nth-child(9)) .uno-center-card {width:clamp(28px,min(13vw,19cqh),62px)!important}
+
+/* The counter prompt takes one compact row, so it no longer squeezes the table. */
+.mercy-theme .mercy-photo-game .uno-notice-dock .uno-debt-panel {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:10px;padding:8px 10px 6px;text-align:left}
+.mercy-theme .mercy-photo-game .uno-notice-dock .uno-debt-panel>p {grid-column:1;margin:0}
+.mercy-theme .mercy-photo-game .uno-notice-dock .uno-debt-panel>div {grid-column:2;grid-row:1 / span 3;margin:0}
+
+@media(max-height:760px){
+  .mercy-theme .mercy-photo-game>.border-violet-400\/45 {margin-bottom:3px;padding-block:3px}
+  .mercy-theme .mercy-photo-game>.border-violet-400\/45 p>span {display:none}
+}
+
 /* ───── Reduced motion: keep the information, drop the movement. ───── */
 @media(prefers-reduced-motion:reduce){
   .mercy-route-layer,.mercy-discharge,.mercy-shards,.mercy-fissures,.mercy-fx-card,.mercy-fx-blast,.mercy-embers,.mercy-flash,.mercy-shockwave,.mercy-rays,
