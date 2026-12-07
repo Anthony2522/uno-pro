@@ -202,6 +202,39 @@ try{
       console.log("Shared lobby and create dialog verified",route);
     }finally{await page.close();}
   }
+  // Verify actual browser integration of the third game, not just its engine.
+  {
+    const page=await pageFor(guest,{width:390,height:844});
+    try{
+      await page.goto(origin+"/",{waitUntil:"domcontentloaded"});
+      await page.getByRole("link",{name:"UNO No Mercy",exact:true}).click();
+      await page.getByRole("button",{name:"Criar sala",exact:true}).first().click();
+      const setup=page.getByRole("dialog");
+      await setup.getByText("7 cartas iniciais · 1 vencedor · eliminação com 25 cartas",{exact:true}).waitFor();
+      await setup.getByRole("button",{name:"Configurações avançadas"}).click();
+      assert.equal(await setup.getByRole("checkbox",{name:"Regra do 9"}).isChecked(),false);
+      assert.equal(await setup.getByRole("checkbox",{name:"Corte"}).isChecked(),false);
+      assert.equal(await setup.getByRole("checkbox",{name:"Fichas Mercy / No Mercy"}).isChecked(),true);
+      await setup.getByRole("button",{name:"Criar e abrir sala"}).click();
+      await page.getByRole("button",{name:"Bot fácil",exact:true}).click();
+      await page.getByRole("button",{name:"Começar partida",exact:true}).click();
+      const hand=page.locator('[aria-label="Cartas da mão"] button');
+      await hand.first().waitFor({state:"visible",timeout:15000});
+      assert.equal(await hand.count(),7,"No Mercy must always start with seven cards");
+      await page.getByRole("button",{name:/^Mercy 7 cartas novas/}).click();
+      await page.getByRole("heading",{name:"Tem certeza de que merece misericórdia?"}).waitFor();
+      await page.getByRole("button",{name:"Não",exact:true}).click();
+      await page.screenshot({path:"layout-screenshots/no-mercy-online.png"});
+      await page.getByRole("button",{name:"Voltar ao lobby",exact:true}).click();
+      await page.getByRole("button",{name:/Criar sala Sandbox/}).click();
+      await page.getByRole("button",{name:"Adicionar carta",exact:true}).waitFor();
+      assert.equal(await page.locator('[aria-label="Cartas da mão"] button').count(),7);
+      await page.getByRole("button",{name:"Adicionar carta",exact:true}).click();
+      assert.equal(await page.locator('[aria-label="Cartas da mão"] button').count(),8);
+      await page.screenshot({path:"layout-screenshots/no-mercy-sandbox.png"});
+      console.log("No Mercy hub, advanced settings, seven-card online game, token dialog and sandbox verified");
+    }finally{await page.close();}
+  }
 }finally{
   await browser.close();
   server.closeAllConnections?.();

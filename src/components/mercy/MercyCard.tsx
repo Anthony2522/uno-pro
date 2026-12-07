@@ -10,7 +10,7 @@ function RingArrow(){return <g stroke="#090909" strokeWidth="9" fill="none"><pat
 function Discard({wild}:{wild:boolean}){return <g><g transform="translate(18 20) rotate(-12)"><rect x="0" y="0" width="17" height="24" rx="2" fill={wild?"#1879c6":"white"} stroke="#111" strokeWidth="2"/><rect x="11" y="2" width="17" height="24" rx="2" fill={wild?"#e8c320":"white"} stroke="#111" strokeWidth="2"/><rect x="22" y="5" width="17" height="24" rx="2" fill={wild?"#c92329":"white"} stroke="#111" strokeWidth="2"/></g><path d="M49 47Q49 64 32 68" fill="none" stroke="#080808" strokeWidth="3" markerEnd="none"/><path d="m26 68 12-8-1 10Z" fill="#080808"/>{[4,2,0].map(n=><rect key={n} x="20" y={75+n} width="30" height="13" rx="2" fill="white" stroke="#111" strokeWidth="2"/>)}</g>}
 export function MercyCard({card,small=false,onClick,disabled=false,selected=false,doubled=false}:{card:string;small?:boolean;onClick?:()=>void;disabled?:boolean;selected?:boolean;doubled?:boolean}){
   const s=symbol(card),col=colorOf(card),wild=!col,n=doubled?attack(card)*2:Number(card.split("~")[1]||attack(card)),cursed=doubled||card.includes("~");
-  const label=attack(card)?(s.startsWith("R")||s==="WR4"?"↔":"")+"+"+n:({S:"⊘",R:"↔",X:"↻",A:"▱",WA:"▱",WS:"24",W:"✦"}[s]??s);
+  const label=attack(card)?(s.startsWith("R")||s==="WR4"?"↔":"")+"+"+n:(({S:"⊘",R:"↔",X:"↻",A:"▱",WA:"▱",WS:"24",W:"✦"} as Record<string,string>)[s]??s);
   const number=/^[0-9]$/.test(s);
   const graphic=<svg viewBox="0 0 72 106" className="block h-full w-full" aria-hidden="true">
     <rect x="1" y="1" width="70" height="104" rx="7" fill="#080808" stroke="#3c3636" strokeWidth="1"/>
