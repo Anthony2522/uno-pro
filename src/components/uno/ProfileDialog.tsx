@@ -140,8 +140,13 @@ export function ProfileDialog({ onClose, theme="uno" }: { onClose: () => void;th
         <DialogDescription className="sr-only">{en ? "Your profile and online game statistics" : "Seu perfil e suas estatísticas de partidas online"}</DialogDescription>
       </DialogHeader>
       <div className="flex flex-col items-center gap-2 text-center">
-        <PlayerAvatar id={guest.guest_id} name={guest.nickname} size="lg" portrait={currentPortrait} />
-        <p className="max-w-full break-words text-xl font-bold">{guest.nickname}</p>
+        <div className="flex max-w-full items-center gap-3">
+          <PlayerAvatar id={guest.guest_id} name={guest.nickname} size="lg" portrait={currentPortrait} />
+          <div className="min-w-0 text-left">
+            <p className="break-words text-xl font-bold">{guest.nickname}</p>
+            {isDev && <p className="mt-1 flex items-center gap-1 text-xs font-semibold text-cyan"><ShieldCheck className="size-4 shrink-0" />{en?"Developer access":"Acesso desenvolvedor"}</p>}
+          </div>
+        </div>
         {guest.google_linked && <p className="text-xs text-muted-foreground">{tr("Conta Google vinculada")}</p>}
       </div>
       <section className="grid gap-2">
@@ -213,8 +218,15 @@ export function ProfileDialog({ onClose, theme="uno" }: { onClose: () => void;th
               }} />}
           </>
       </div>}
-      {isDev && <div className="rounded-xl border border-cyan/30 p-3">
-        <p className="flex items-center gap-2 text-sm font-semibold"><ShieldCheck className="size-4" /> {tr("Acesso desenvolvedor")} ✓</p>
+      {guest.google_linked && !isDev && !guest.localOnly && <div className="grid gap-2">
+        <Button type="button" variant="glass" disabled={busy || dirty || loadingImage} onClick={()=>setLink(value=>!value)} aria-expanded={link}>
+          {en?"Revalidate Google account":"Revalidar conta Google"}
+        </Button>
+        {link && <GoogleSignInButton token={guest.token} disabled={busy || dirty || loadingImage} onCredential={async credential=>{
+          await authenticateGoogle(credential, undefined, true);
+          setLink(false);
+          toast.success(en?"Google account verified":"Conta Google revalidada");
+        }}/>} 
       </div>}
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       <Button type="button" variant="outline" disabled={busy} onClick={() => void action(signOut)}>{tr("Sair da conta")}</Button>
