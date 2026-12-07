@@ -42,3 +42,29 @@ button.mercy-card:disabled{opacity:.55;cursor:not-allowed}
 .mercy-sudden-cards .mercy-card{width:27px}.mercy-sudden-slot{animation:mercy-deal .65s both}
 @keyframes mercy-deal{from{opacity:0;transform:translateY(-55px) scale(.4) rotate(-24deg)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.mercy-theme *{animation-duration:.001ms!important;transition-duration:.001ms!important}}
+
+/* Shared UNO Pro arena, with No Mercy colors and power cards. */
+.mercy-theme .mercy-photo-game{background:#282628}
+.mercy-theme .mercy-photo-game::before{background:radial-gradient(ellipse at 50% 38%,#494649 0%,#343135 42%,#1b181b 100%)}
+.mercy-theme .mercy-photo-game .uno-seat-name,.mercy-theme .mercy-photo-game [data-seat-cards]{background:#261117}
+.mercy-theme .mercy-photo-game .uno-seat-active .uno-seat-name{background:#310b15;border-color:#f16b70}
+.mercy-theme .mercy-photo-game .uno-seat-active .uno-seat-avatar{filter:drop-shadow(0 0 6px #ff5967) drop-shadow(0 0 12px #ff596799)}
+.mercy-theme .uno-avatar-fire,.mercy-theme .uno-local-flames{background:radial-gradient(ellipse at center 65%,#ff556688,transparent 68%)}
+.mercy-theme .uno-avatar-fire i,.mercy-theme .uno-local-flames i{background:radial-gradient(ellipse at 50% 90%,#ffe7d7 0%,#ff7767 27%,#ed263c88 60%,transparent 79%)}
+.mercy-theme .uno-turn-ring{filter:drop-shadow(0 0 3px #ef4050)}
+.mercy-theme .uno-turn-ring-track{stroke:#4c101a}
+.mercy-theme .uno-turn-ring-progress{stroke:#ffb5ad;filter:drop-shadow(0 0 2px #e5414f)}
+.mercy-theme .uno-turn-clock{background:#290a12;border-color:#e46874}
+.mercy-theme .mercy-photo-game .uno-hand{background:linear-gradient(transparent,#2a1018b8 26%,#210b13ea)}
+.mercy-photo-game .uno-stack .mercy-card{width:min(17vw,11dvh,76px)!important;aspect-ratio:2/3}
+.mercy-photo-game .uno-hand-scroll .mercy-card{width:var(--uno-hand-col)!important;height:calc(var(--uno-hand-col)*1.5);aspect-ratio:2/3}
+.mercy-theme .mercy-photo-game .uno-hand-single{height:min(37dvh,calc(var(--uno-hand-col)*1.5 + 116px))}
+.mercy-theme .mercy-photo-game .uno-hand-double{height:min(49dvh,calc(var(--uno-hand-col)*3 + 120px))}
+.mercy-theme .mercy-photo-game .uno-hand-fan-mode{height:min(40dvh,calc(var(--uno-hand-col)*1.8 + 119px))}
+.mercy-photo-game .uno-hand-scroll{overflow-y:hidden}
+.mercy-photo-game .uno-debt-badge{background:#750f21;border-color:#ed6970}
+.mercy-photo-game .mercy-deck-layer{pointer-events:none;opacity:.7}
+.mercy-photo-game .uno-direction-orbit{z-index:0}
+.mercy-photo-game .uno-hand-toolbar button{min-height:36px}
+.mercy-photo-game .uno-hand-grid button:not(:disabled){filter:drop-shadow(0 0 4px #f16b7088)}
+.mercy-theme .uno-hand-scroll{scrollbar-color:#ed687b99 transparent}

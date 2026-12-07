@@ -16,6 +16,7 @@ import { PlayerStatsButton } from "./PlayerStats";
 import { CardBack, UnoCard } from "./UnoCard";
 import {SandboxCardPicker} from "./SandboxCardPicker";
 import {ArenaStars, DeckVortex} from "./ArenaSpace";
+import {SeatName,arenaSeats,arenaSeatStyle,arenaSeatTop} from "./SharedArena";
 
 const RING: Record<string, string> = { r: "ring-uno-r", y: "ring-uno-y", g: "ring-uno-g", b: "ring-uno-b" };
 const DOT: Record<string, string> = { r: "bg-uno-r", y: "bg-uno-y", g: "bg-uno-g", b: "bg-uno-b" };
@@ -40,26 +41,6 @@ export type GameActions = {
 
 // Preserve the seat width. Measure actual rendered text, not nickname length:
  // narrow and wide letters, font loading, and active-seat styling all affect fit.
-function SeatName({name}:{name:string}){
-  const viewportRef=useRef<HTMLSpanElement>(null);
-  const textRef=useRef<HTMLSpanElement>(null);
-  const [overflow,setOverflow]=useState(0);
-  useEffect(()=>{
-    const viewport=viewportRef.current,text=textRef.current;
-    if(!viewport||!text)return;
-    const measure=()=>setOverflow(Math.max(0,Math.ceil(text.scrollWidth-viewport.clientWidth)));
-    measure();
-    const observer=new ResizeObserver(measure);
-    observer.observe(viewport);observer.observe(text);
-    return ()=>observer.disconnect();
-  },[name]);
-  return <p className="uno-seat-name" title={name}>
-    <span ref={viewportRef} className="uno-seat-name-window" data-overflow={overflow>0?"true":"false"}
-      style={{"--name-travel":`-${overflow}px`,"--name-duration":`${Math.max(4,2+overflow/12)}s`} as CSSProperties}>
-      <span ref={textRef} className="uno-seat-name-text">{name}</span>
-    </span>
-  </p>;
-}
 
 export function GameTable({ state, busy, actions, notices }: { state: RoomState; busy: boolean; actions: GameActions; notices?: ReactNode }) {
   const game = state.game!;
@@ -123,10 +104,7 @@ export function GameTable({ state, busy, actions, notices }: { state: RoomState;
   // Seats stay in turn-order around the ellipse; reversing changes direction, not seats.
   const seatIds=isSpectator?opponents.map(p=>p.id):[me,...opponents.map(p=>p.id)];
   const headToHead=!isSpectator&&seatIds.length===2;
-  const seats=seatIds.map((id,i)=>{
-    const angle=2*Math.PI*i/Math.max(1,seatIds.length)+(isSpectator?Math.PI:0);
-    return {id,x:50-42*Math.sin(angle),y:50+40*Math.cos(angle)};
-  });
+  const seats=arenaSeats(seatIds,isSpectator);
   const seatById=new Map(seats.map(p=>[p.id,p]));
   const dealOrder=game.turn_order;
   const totalDeal=dealOrder.length*state.room.initial_cards;
@@ -400,7 +378,7 @@ export function GameTable({ state, busy, actions, notices }: { state: RoomState;
         <div className="flex items-center gap-2">{actions.sandboxToggleBot&&<Button variant="glass" size="sm" disabled={busy} onClick={actions.sandboxToggleBot} title="Alternar bot difícil no outro jogador" aria-label="Alternar bot difícil no outro jogador"><Bot className="size-4"/> {state.members.some(p=>p.bot)?"Desativar bot":"Bot difícil"}</Button>}{actions.sandboxGrant&&<SandboxCardPicker disabled={busy} onGrant={actions.sandboxGrant}/>}</div>
       </div>}
       {roundEnding&&<p role="status" className="mx-auto mb-2 w-fit rounded-xl border border-warning/50 bg-navy/95 px-4 py-2 text-center text-xs font-bold text-warning shadow-glow sm:text-sm">{language==="en"?`Final card on the table · Match ends in ${revealRemaining}s`:`Última carta na mesa · Partida termina em ${revealRemaining}s`}</p>}
-      <div className="uno-photo-arena" data-head-to-head={headToHead?"true":"false"} style={{"--seat-size":seatIds.length<=4?"clamp(44px,13vw,64px)":seatIds.length<=8?"clamp(35px,10vw,49px)":seatIds.length<=12?"clamp(29px,8vw,40px)":"clamp(23px,6.7vw,32px)","--seat-width":seatIds.length<=4?"76px":seatIds.length<=8?"64px":seatIds.length<=12?"53px":"42px"} as CSSProperties}>
+      <div className="uno-photo-arena" data-head-to-head={headToHead?"true":"false"} style={arenaSeatStyle(seatIds.length)}>
       <ArenaStars/>
       <section aria-label="Adversários" className="uno-opponents uno-seat-grid uno-seat-ring">
         {opponents.map((p) => {
@@ -408,9 +386,7 @@ export function GameTable({ state, busy, actions, notices }: { state: RoomState;
           const pos=seatById.get(p.id);
           const blocked=activeSkips.some(e=>e.targets?.includes(p.id));
           // A continuous ellipse, not a flat ceiling. Only the active seat receives extra clearance.
-          const t=((pos?.y??10)-10)/80;
-          const idleTop=`calc(${90*t}% + ${1-t} * var(--idle-seat-top))`;
-          const seatTop=turn?`max(${idleTop}, calc(var(--safe-seat-size) * 1.1 + 56px))`:idleTop;
+          const seatTop=arenaSeatTop(pos?.y??10,turn);
           return (
             <div key={p.id} data-player-seat={p.id} style={{left:pos?.x+"%",top:seatTop}} role={state.room.sandbox?"button":undefined}
               tabIndex={state.room.sandbox?0:undefined}
