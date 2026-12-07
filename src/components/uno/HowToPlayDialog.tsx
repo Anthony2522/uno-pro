@@ -174,13 +174,13 @@ export function rulesForHand(cards:readonly string[]){
   const values=new Set(cards.map(cardValue));
   return MINI_ORDER.filter(key=>values.has(key)).map(key=>RULES.find(r=>r.key===key)!).filter(Boolean);
 }
-export function RuleRows({entries,numbered=false}:{entries:ManualEntry[];numbered?:boolean}){
+export function RuleRows({entries,numbered=false,preview}:{entries:ManualEntry[];numbered?:boolean;preview?:(card:string)=>ReactNode}{
   const {language}=useLanguage();const en=language==="en";
   return <ul className="space-y-2.5">
     {entries.map((r,i)=>{const Icon=r.icon;
       return <li key={r.key} className="flex min-h-[85px] items-center gap-3 rounded-2xl border border-glass-border/50 bg-navy/50 p-3">
         <div className="flex h-[80px] w-[60px] shrink-0 items-center justify-center overflow-hidden rounded-xl border border-cyan/20 bg-gradient-to-br from-brand/30 to-cyan/15">
-          {r.card?<StableCardPreview card={r.card} width={53}/>:
+          {r.card?(preview?preview(r.card):<StableCardPreview card={r.card} width={53}/>):
           Icon?<Icon className="size-9 text-cyan"/>:<Hand className="size-9 text-cyan"/>}
         </div>
         <div className="min-w-0 flex-1">
@@ -198,20 +198,21 @@ const GROUPS:{id:Group;pt:string;en:string}[]=[
   {id:"colored",pt:"Cartas especiais coloridas",en:"Colored special cards"},
   {id:"wild",pt:"Coringas",en:"Wild cards"}
 ];
-export function HowToPlayDialog({trigger,roomRules,roomCards}:{
+export function HowToPlayDialog({trigger,roomRules,roomCards,variant}:{
   trigger?:ReactNode;
+  variant?:{entries:ManualEntry[];preview:(card:string)=>ReactNode;title:string};
   roomRules?:RuleSettings|undefined;
   roomCards?:Partial<CardSettings>|undefined;
 }){
   const {language}=useLanguage(),en=language==="en";
-  const entries=roomRules&&roomCards?rulesForRoom(roomRules,roomCards):RULES;
+  const entries=variant?.entries??(roomRules&&roomCards?rulesForRoom(roomRules,roomCards):RULES);
   return <Dialog>
     <DialogTrigger asChild>{trigger??<Button variant="glass" size="sm" className="h-10 rounded-xl">
       <BookOpen className="size-5"/>{en?"How to play":"Como jogar"}
     </Button>}</DialogTrigger>
     <DialogContent className="glass-strong flex max-h-[88dvh] flex-col overflow-hidden rounded-3xl border-glass-border sm:max-w-xl">
       <DialogHeader className="shrink-0">
-        <DialogTitle className="font-display text-2xl">{en?"UNO Pro rulebook":"Manual de regras"}</DialogTitle>
+        <DialogTitle className="font-display text-2xl">{variant?.title??(en?"UNO Pro rulebook":"Manual de regras")}</DialogTitle>
         <DialogDescription>{roomRules&&roomCards
           ?(en?"Only the rules and cards enabled for this room.":"Somente regras e cartas habilitadas nesta sala.")
           :(en?"First learn the basic rules, then browse each special card.":"Primeiro as regras, depois cada carta especial, por categoria.")}
@@ -220,15 +221,15 @@ export function HowToPlayDialog({trigger,roomRules,roomCards}:{
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain pr-2">
         {GROUPS.filter(group=>entries.some(r=>r.group===group.id)).map(group=><section key={group.id}>
           <h3 className="sticky top-0 z-10 mb-2 rounded-xl bg-navy px-3 py-2 font-display text-base font-bold text-cyan">{en?group.en:group.pt}</h3>
-          <RuleRows entries={entries.filter(r=>r.group===group.id)} numbered={group.id==="basics"}/>
+          <RuleRows entries={entries.filter(r=>r.group===group.id)} numbered={group.id==="basics"} {...(variant?{preview:variant.preview}:{})}/>
         </section>)}
       </div>
     </DialogContent>
   </Dialog>;
 }
-export function HandCardsGuide({cards,trigger}:{cards:readonly string[];trigger:ReactNode}){
+export function HandCardsGuide({cards,trigger,variant}:{cards:readonly string[];trigger:ReactNode;variant?:{entries:ManualEntry[];preview:(card:string)=>ReactNode}}){
   const {language}=useLanguage(),en=language==="en";
-  const entries=rulesForHand(cards);
+  const entries=variant?.entries??rulesForHand(cards);
   return <Dialog>
     <DialogTrigger asChild>{trigger}</DialogTrigger>
     <DialogContent className="glass-strong flex max-h-[85dvh] flex-col overflow-hidden rounded-3xl border-glass-border sm:max-w-xl">
@@ -237,7 +238,7 @@ export function HandCardsGuide({cards,trigger}:{cards:readonly string[];trigger:
         <DialogDescription>{en?"Only the special cards currently in your hand.":"Só as cartas não comuns que estão na sua mão agora, sem repetições."}</DialogDescription>
       </DialogHeader>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pr-2">
-        {entries.length?<RuleRows entries={entries}/>:
+        {entries.length?<RuleRows entries={entries} {...(variant?{preview:variant.preview}:{})}/>:
           <p className="rounded-xl border border-glass-border bg-navy/50 p-4 text-sm text-muted-foreground">
             {en?"Your hand only has number cards.":"Sua mão tem apenas cartas numéricas por enquanto."}
           </p>}
