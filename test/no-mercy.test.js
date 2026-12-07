@@ -60,7 +60,8 @@ test("voluntary Mercy consumes token, doesn't give a halo, leaves turn intact",(
 test("7 swaps and 0 passes hands in actual direction, excluding eliminated players",()=>{
   let g=fixture(4);g.hands.a=["r7","r0","y2"];g.hands.b=["b1"];g.hands.c=["g1","g2"];g.hands.d=["y1","y3"];g.out=["d"];
   g=play(g,"a","r7",{target:"c"});assert.deepEqual(g.hands.a,["g1","g2"]);assert.deepEqual(g.hands.c,["r0","y2"]);
-  g.turn="c";g.color="r";g.direction=-1;g=play(g,"c","r0");assert.deepEqual(g.hands.b,["y2"]);assert.deepEqual(g.hands.a,["b1"]);assert.deepEqual(g.hands.c,["g1","g2"]);assert.deepEqual(g.hands.d,["y1","y3"]);
+  assert.equal(g.phase,"animation");assert.equal(g.event.until-NOW,2000);assert.throws(()=>act(g,"b",{type:"draw"},NOW+1000,rng),/NOT_ACTIVE/);g=tick(g,NOW+2000,rng);
+  g.turn="c";g.color="r";g.direction=-1;g=act(g,"c",{type:"play",card:"r0"},NOW+2000,rng);assert.deepEqual(g.hands.b,["y2"]);assert.deepEqual(g.hands.a,["b1"]);assert.deepEqual(g.hands.c,["g1","g2"]);assert.deepEqual(g.hands.d,["y1","y3"]);
 });
 test("discard-all preserves top, suppresses other effects, and wild discard selects color",()=>{
   let g=fixture();g.hands.a=["rA","rD4","rR2","b2","WA","g1"];g=play(g,"a","rA");assert.equal(g.discard.at(-1),"rA");assert.equal(g.debt,0);assert.equal(g.direction,1);assert.deepEqual(g.hands.a,["b2","WA","g1"]);
@@ -131,4 +132,23 @@ test("No Mercy rewards use the solo matrix and do not pay players who forfeit",(
     assert.deepEqual(store.guestsById.get(a.guest_id).wallet,{coins:40,diamonds:4});
     assert.equal(store.guestsById.get(b.guest_id).wallet,undefined);
   }finally{mercyRooms.clear();for(const p of [a,b])store.guestsById.delete(p.guest_id);}
+});
+
+test("No Mercy skips never skip their caster, even after wrapping in two or more players",()=>{
+  for(const card of ["rS","rR"])for(const count of [2,3,4]){
+    let g=fixture(2);g.hands.a=[...Array(count).fill(card),"y1"];
+    for(let i=0;i<count;i++){g=play(g,"a",card);assert.equal(g.turn,"a");}
+    assert.equal(g.combo,null);
+  }
+  for(const [n,count] of [[3,2],[3,4],[4,3],[4,6]]){
+    let g=fixture(n);g.hands.a=[...Array(count).fill("rS"),"y1"];
+    for(let i=0;i<count;i++)g=play(g,"a","rS");
+    assert.equal(g.turn,"a");assert.ok(g.effects.at(-1).targets.every(id=>id!=="a"));
+  }
+  let g=fixture(4);g.hands.a=["rS","rS","y1"];g=play(g,"a","rS");g=play(g,"a","rS");assert.equal(g.turn,"d");
+  g=fixture(2);g.hands.a=["rS","y1"];g=play(g,"a","rS");assert.equal(g.turn,"a");
+});
+test("power-token availability is public without revealing other hands",()=>{
+  const g=fixture();g.coins.b.noMercy=false;g.coins.c.mercy=false;
+  const v=publicView(g,"a");assert.deepEqual(v.publicCoins.b,{mercy:true,noMercy:false});assert.deepEqual(v.publicCoins.c,{mercy:false,noMercy:true});assert.equal(v.hands,undefined);
 });
