@@ -17,7 +17,7 @@ import {Button} from "@/components/ui/button";
 import {Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription} from "@/components/ui/dialog";
 import {MercyCard,cardName} from "@/components/mercy/MercyCard";
 import {MercyTable,MercyManual,MercyRulesFields,SANDBOX_CARDS,type MercyParticipant} from "@/components/mercy/MercyTable";
-import {start,act,tick,publicView,DEFAULT_RULES,type State,type Action,type MercyRules} from "../../server/noMercy.js";
+import {start,beginDeal,act,tick,publicView,DEFAULT_RULES,type State,type Action,type MercyRules} from "../../server/noMercy.js";
 import "@/components/mercy/mercy.css";
 type Room={code:string;name:string;host:string;public:boolean;max:number;count:number;status:"waiting"|"playing";players:MercyParticipant[];rules:MercyRules};
 type Online=Room&{me:string;game:ReturnType<typeof publicView>|null};
@@ -74,7 +74,7 @@ function MercyPage(){
   function back(){++request.current;setMode(null);setOnline(null);setError("");void navigate({search:{}});}
   function newLocal(kind:LocalMode,rules:MercyRules={...DEFAULT_RULES},easy=0,hard=3){
     const me=guest.guest_id,players:MercyParticipant[]=[{id:me,name:guest.nickname,...guestPortrait(guest)},...Array.from({length:kind==="sandbox"?1:easy+hard},(_,i)=>({id:"mercy-local-"+i,name:kind==="sandbox"?t("Jogador 2","Player 2"):"Bot "+(i+1),bot:kind!=="sandbox",hard:i>=easy}))];
-    save(kind,{players,game:start(players,rules),me});setMode(kind);setOnline(null);setError("");void navigate({search:{}});
+    save(kind,{players,game:kind==="sandbox"?start(players,rules):beginDeal(start(players,rules)),me});setMode(kind);setOnline(null);setError("");void navigate({search:{}});
   }
   function localAction(a:Action){if(!saved||!mode)return;try{save(mode,{...saved,game:act(saved.game,saved.me,a)});setError("");}catch(e){setError(e instanceof Error?e.message:"INVALID_ACTION");}}
   const live=roomCode&&online?.code===roomCode?online:null;
@@ -82,7 +82,7 @@ function MercyPage(){
   const players=saved?saved.players:live?.players??[];
   const me=saved?.me??guest.guest_id;
   const doAction=(a:Action)=>{if(saved)localAction(a);else if(live?.game)void call("action",{code:live.code,seq:live.game.seq,action:a});};
-  const rematch=()=>{if(saved&&mode)save(mode,{...saved,game:start(saved.players,saved.game.rules),me:saved.me});else if(live)void call("rematch",{code:live.code});};
+  const rematch=()=>{if(saved&&mode)save(mode,{...saved,game:mode==="sandbox"?start(saved.players,saved.game.rules):beginDeal(start(saved.players,saved.game.rules)),me:saved.me});else if(live)void call("rematch",{code:live.code});};
   const leave=()=>{if(live)void call("leave",{code:live.code});else back();};
   const members:RoomState["members"]=players.map(p=>({id:p.id,nickname:p.name,online:true,is_host:p.id===live?.host,card_count:game?.counts[p.id]??0,uno_called:!!game?.uno[p.id],bot:!!p.bot,spectator:!!p.spectator,...(p.avatar_index!==undefined?{avatar_index:p.avatar_index}:{}),...(p.avatar_url!==undefined?{avatar_url:p.avatar_url}:{}),...(p.online_stats?{online_stats:p.online_stats}:{}),...(p.wallet?{wallet:p.wallet}:{}),...(p.bot?{difficulty:p.hard===false?"easy":"hard"}:{})}));
   const waiting:RoomState|null=live?{me,server_now:new Date().toISOString(),room:{id:live.code,code:live.code,name:live.name,is_public:live.public,max_players:live.max,host_id:live.host,status:"waiting",rules:{...live.rules,stack:true},cards_enabled:DEFAULT_CARD_SETTINGS,initial_cards:7,winners_target:1},members,game:null}:null;
