@@ -6,7 +6,7 @@ const PORTRAITS = "uno-profile-photos-v1";
 self.addEventListener("install",event=>{
   event.waitUntil((async()=>{
     const cache=await caches.open(SHELL);
-    await cache.addAll(PRECACHE);
+    await cache.addAll(PRECACHE.map(url=>new Request(url,{cache:"reload"})));
     await self.skipWaiting();
   })());
 });
@@ -52,8 +52,9 @@ self.addEventListener("fetch",event=>{
     event.respondWith((async()=>{
       const cache=await caches.open(SHELL);
       try{
-        const response=await fetch(req,{signal:AbortSignal.timeout(3200)});
-        if(response.ok)await cache.put("/",response.clone());
+        const response=await fetch(req,{cache:"no-store",signal:AbortSignal.timeout(12000)});
+        if(!response.ok)throw new Error("App shell unavailable");
+        if(response.headers.get("content-type")?.includes("text/html"))await cache.put("/",response.clone());
         return response;
       }catch{
         const fallback=await cache.match("/");
