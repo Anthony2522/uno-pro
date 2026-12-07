@@ -46,7 +46,7 @@ export function RewardBalances({ wallet }: { wallet?: Wallet | null | undefined 
           <tr className="border-t border-white/10"><td className="py-2">{en?"3rd or last":"3º ou último"}</td><td className="text-center">5 🪙</td><td className="text-center">5 🪙</td></tr>
         </tbody>
       </table>
-      <p className="text-muted-foreground">{en?"With two participants, the loser is last, not second. Third place and below earn 5 coins. Offline games, sandbox, and quitting before placing do not award currency.":"Com dois participantes, quem perde é o último, não o segundo. Do terceiro lugar em diante são 5 moedas. Partidas offline, sandbox e abandono antes de obter colocação não geram recompensas."}</p>
+      <p className="text-muted-foreground">{en?"With two participants, the loser is last, not second. Third place and below earn 5 coins. Completed offline games award the solo rewards and sync when you reconnect. Sandbox and quitting before placing do not award currency.":"Com dois participantes, quem perde é o último, não o segundo. Do terceiro lugar em diante são 5 moedas. Partidas offline concluídas rendem a premiação contra bots e sincronizam ao reconectar. Sandbox e abandono antes de obter colocação não geram recompensas."}</p>
     </div>}
   </section>;
 }
