@@ -81,7 +81,7 @@ export function LobbyRoomList({rooms,offline,refresh,recoverable=[],tick=Date.no
         </div>
       ) : rooms.length === 0 ? (
         <div className="flex flex-col items-center gap-4 rounded-2xl border border-dashed border-glass-border px-4 py-10 text-center">
-          <div className="relative h-20 w-28" aria-hidden>
+          <div data-public-room-art className="relative h-20 w-28" aria-hidden>
             {art??<><CardBack size="sm" rotate={-14} className="absolute left-4 top-1" />
             <CardBack size="sm" rotate={0} className="absolute left-8 top-0" />
             <CardBack size="sm" rotate={14} className="absolute left-12 top-1" /></>}
