@@ -1,7 +1,7 @@
 // Authoritative No Mercy rooms. Never share the UNO Pro or DOS room maps.
 import {randomBytes} from "node:crypto";
 import {RpcError,store} from "./game.js";
-import {publicStats,publicWallet} from "./onlineStats.js";
+import {publicStats,publicWallet,unoReward} from "./onlineStats.js";
 import {start,act,tick,forfeit,publicView,rulesFor,MAX_PLAYERS} from "./noMercy.js";
 export const mercyRooms=new Map();
 export const MERCY_RPC=["mercy_list","mercy_create","mercy_join","mercy_state","mercy_bot","mercy_start","mercy_action","mercy_leave","mercy_delete","mercy_settings","mercy_rematch"];
@@ -12,12 +12,32 @@ const view=(r,id)=>{const data=row(r);return {...data,players:[...data.players,.
 export function recordMercyResult(r){
   const g=r.game;if(!g||g.phase!=="finished"||g.statsRecorded)return false;
   g.statsRecorded=true;
-  for(const p of g.players){if(p.bot)continue;const guest=store.guestsById.get(p.id);if(!guest)continue;guest.online_stats??={};const s=guest.online_stats.mercy??={played:0,wins:0};s.played++;if(g.winner===p.id)s.wins++;}
+  const humanCount=g.players.filter(p=>!p.bot).length;
+  const playerCount=new Set(g.ids).size;
+  for(const p of g.players){
+    if(p.bot)continue;
+    const guest=store.guestsById.get(p.id);if(!guest)continue;
+    guest.online_stats??={};const s=guest.online_stats.mercy??={played:0,wins:0};s.played++;if(g.winner===p.id)s.wins++;
+    const rank=g.placement.indexOf(p.id)+1;
+    // Reuse the UNO reward matrix and the same persisted profile wallet.
+    // Forfeits are not earned placements; bots and spectators never mint rewards.
+    if(g.winner&&playerCount>=2&&rank>0&&!g.rewardForfeits?.includes(p.id)){
+      const reward=unoReward(rank,playerCount,humanCount),wallet=publicWallet(guest);
+      guest.wallet={coins:wallet.coins+reward.coins,diamonds:wallet.diamonds+reward.diamonds};
+    }
+  }
   return true;
 }
 const touch=(r,now)=>{r.updated=now;};
 function remove(r,id,now){
-  if(playing(r))r.game=forfeit(r.game,id,now);
+  if(playing(r)){
+    const previous=r.game;
+    r.game=forfeit(previous,id,now);
+    if(r.game!==previous){
+      r.game.rewardForfeits??=[];
+      r.game.rewardForfeits.push(id);
+    }
+  }
   recordMercyResult(r);
   r.players=r.players.filter(p=>p.id!==id);
   if(!r.players.some(p=>!p.bot)){mercyRooms.delete(r.code);return;}

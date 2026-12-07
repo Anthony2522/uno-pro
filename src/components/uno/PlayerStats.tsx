@@ -37,7 +37,7 @@ export function RewardBalances({ wallet }: { wallet?: Wallet | null | undefined 
       </div>
     </div>
     {help && <div id={helpId} className="grid gap-2 rounded-xl border border-white/15 bg-white/5 p-3 text-xs">
-      <p>{en?"Earn coins and rarer diamonds by completing online UNO Pro matches, including solo games against bots.":"Ganhe moedas e diamantes, mais raros, ao concluir partidas online de UNO Pro, inclusive contra bots."}</p>
+      <p>{en?"Earn coins and rarer diamonds by completing matches in any UNO game, including games against bots. All UNO versions share the same wallet.":"Ganhe moedas e diamantes, mais raros, ao concluir partidas de qualquer UNO, inclusive contra bots. Todas as versões compartilham a mesma carteira."}</p>
       <table className="w-full text-left tabular-nums">
         <thead><tr className="text-muted-foreground"><th className="pb-2">{en?"Placement":"Colocação"}</th><th className="pb-2 text-center">{en?"Only bots":"Só bots"}</th><th className="pb-2 text-center">{en?"Real opponent":"Adversário real"}</th></tr></thead>
         <tbody>

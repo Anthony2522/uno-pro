@@ -94,7 +94,7 @@ test("bots use Mercy only for revival or configured comeback and use double to s
 });
 test("rooms use isolated map, hide opponent hands, authenticate host operations, support public spectator and record once",()=>{
   mercyRooms.clear();const a={guest_id:"a-mercy-test",nickname:"A"},b={guest_id:"b-mercy-test",nickname:"B"},c={guest_id:"c-mercy-test",nickname:"C"};
-  store.guestsById.set(a.guest_id,{id:a.guest_id});store.guestsById.set(b.guest_id,{id:b.guest_id});
+  store.guestsById.set(a.guest_id,{id:a.guest_id,wallet:{coins:15,diamonds:1}});store.guestsById.set(b.guest_id,{id:b.guest_id});store.guestsById.set(c.guest_id,{id:c.guest_id});
   try{
     const room=mercyRpc("mercy_create",{name:"No Mercy test",max:2,public:true},a,false,NOW);assert.match(room.code,/^M[A-F0-9]{6}$/);
     mercyRpc("mercy_join",{code:room.code},b,false,NOW);assert.throws(()=>mercyRpc("mercy_start",{code:room.code},b,false,NOW),/NOT_HOST/);
@@ -103,7 +103,32 @@ test("rooms use isolated map, hide opponent hands, authenticate host operations,
     const r=mercyRooms.get(room.code);r.game.hands[a.guest_id]=["r2"];r.game.color="r";r.game.turn=a.guest_id;
     mercyRpc("mercy_action",{code:room.code,seq:r.game.seq,action:{type:"play",card:"r2"}},a,false,NOW);
     assert.equal(r.game.winner,a.guest_id);assert.deepEqual(store.guestsById.get(a.guest_id).online_stats.mercy,{played:1,wins:1});assert.equal(recordMercyResult(r),false);
+    assert.deepEqual(store.guestsById.get(a.guest_id).wallet,{coins:40,diamonds:4});
+    assert.deepEqual(store.guestsById.get(b.guest_id).wallet,{coins:5,diamonds:0});
+    assert.equal(store.guestsById.get(c.guest_id).wallet,undefined);
+    assert.equal(recordMercyResult(JSON.parse(JSON.stringify(r))),false);
+    assert.deepEqual(store.guestsById.get(a.guest_id).wallet,{coins:40,diamonds:4});
     assert.throws(()=>mercyRpc("mercy_delete",{code:room.code},b,false,NOW),/DEV_ACCESS_DENIED/);
     mercyRpc("mercy_delete",{code:room.code},a,true,NOW);assert.equal(mercyRooms.has(room.code),false);
-  }finally{mercyRooms.clear();store.guestsById.delete(a.guest_id);store.guestsById.delete(b.guest_id)}
+  }finally{mercyRooms.clear();store.guestsById.delete(a.guest_id);store.guestsById.delete(b.guest_id);store.guestsById.delete(c.guest_id)}
+});
+
+test("No Mercy rewards use the solo matrix and do not pay players who forfeit",()=>{
+  mercyRooms.clear();
+  const a={guest_id:"reward-mercy-a",nickname:"A"},b={guest_id:"reward-mercy-b",nickname:"B"};
+  for(const p of [a,b])store.guestsById.set(p.guest_id,{id:p.guest_id});
+  try{
+    let room=mercyRpc("mercy_create",{name:"Mercy rewards",max:2,public:true},a,false,NOW);
+    mercyRpc("mercy_bot",{code:room.code},a,false,NOW);
+    mercyRpc("mercy_start",{code:room.code},a,false,NOW);
+    let r=mercyRooms.get(room.code);r.game.hands[a.guest_id]=["r2"];r.game.color="r";r.game.turn=a.guest_id;
+    mercyRpc("mercy_action",{code:room.code,seq:r.game.seq,action:{type:"play",card:"r2"}},a,false,NOW);
+    assert.deepEqual(store.guestsById.get(a.guest_id).wallet,{coins:15,diamonds:1});
+    room=mercyRpc("mercy_create",{name:"Mercy forfeit",max:2,public:true},a,false,NOW);
+    mercyRpc("mercy_join",{code:room.code},b,false,NOW);
+    mercyRpc("mercy_start",{code:room.code},a,false,NOW);
+    mercyRpc("mercy_leave",{code:room.code},b,false,NOW);
+    assert.deepEqual(store.guestsById.get(a.guest_id).wallet,{coins:40,diamonds:4});
+    assert.equal(store.guestsById.get(b.guest_id).wallet,undefined);
+  }finally{mercyRooms.clear();for(const p of [a,b])store.guestsById.delete(p.guest_id);}
 });
