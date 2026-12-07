@@ -1,6 +1,6 @@
 /* No Mercy uses the UNO Pro layout and animation system. Only palette and
    artwork differ; no overriding shared positions, dimensions or keyframes. */
-.mercy-theme {
+:root:has(.mercy-shell), .mercy-theme {
   --navy:#1b0c15; --navy-2:#351321; --background:var(--navy);
   --brand:#b72d48; --brand-soft:#db5265; --cyan:#ff9f9f; --cyan-soft:#ffc2b4;
   --glass:#3b1d2c73; --glass-strong:#321623c7; --glass-border:#eeb5b52b;
@@ -38,7 +38,8 @@
 }
 .mercy-print {display:block;width:100%;height:100%;overflow:visible}
 .mercy-card-small {width:44px}
-.mercy-size-xs{width:1rem}.mercy-size-sm{width:2.5rem}.mercy-size-md{width:3.5rem}.mercy-size-lg{width:5rem}
+.mercy-size-xs{width:1.75rem}.mercy-size-sm{width:3rem}.mercy-size-md{width:4.25rem}.mercy-size-lg{width:6rem}
+@media(min-width:640px){.mercy-size-md{width:5.25rem}.mercy-size-lg{width:8rem}}
 button.mercy-card:disabled{opacity:.55}.mercy-card-selected{outline:2px solid #ffb295;outline-offset:2px}
 .mercy-card.mercy-cursed {position:relative;filter:drop-shadow(0 0 2px #ad647b) drop-shadow(0 0 4px #050208)}
 .mercy-cursed::after {
@@ -152,4 +153,8 @@ button.mercy-card:disabled{opacity:.55}.mercy-card-selected{outline:2px solid #f
 }
 
 .mercy-power .size-7{width:22px;height:22px}
+.mercy-power-toolbar .mercy-power{max-width:calc((100% - 120px)/2)}
+.mercy-power-toolbar .mercy-power>span:first-child,.mercy-power-toolbar .mercy-power>span:last-child{min-width:0}
+.mercy-power-toolbar .mercy-power strong,.mercy-power-toolbar .mercy-power span.block{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mercy-theme .uno-deal-card>.mercy-card{width:clamp(21px,7vw,42px)!important}
 .mercy-power span.block.text-\[10px\]{font-size:9px}
