@@ -126,8 +126,12 @@ function cutOpenAt(g,id){
 // Prefer the longer legal combination, retaining the actual card identities.
 function cutContinuation(r,id,card){
   const g=r.game,rules=ready(r);
-  if(!/^[rygb][0-9]$/.test(card)||g.pending_draw)return [];
+  if(g.pending_draw)return [];
   const available=hand(r,id).cards.filter(c=>allowedDuringRestrictions(g,c,id));
+  // A skip jump-in can continue as an ordinary repeated-card combo.
+  // Do not finish and immediately jump in again for every matching skip.
+  if(value(card)==="S")return rules.repeat?available.filter(c=>value(c)==="S"):[];
+  if(!/^[rygb][0-9]$/.test(card))return [];
   const repeat=rules.repeat?available.filter(c=>value(c)===value(card)):[];
   const runs=rules.sequence?[1,-1].map(step=>{
     const result=[];
@@ -186,7 +190,7 @@ function botCutTick(r) {
       play(r,id,cuttingCard,color,target);
       if(g.status==="playing" && !g.round_ends_at && current(g)===id && !g.vortex_queue && !g.wild_pending_color && !g.detective_pending_color && g.turn_cards?.length){
         const plan=cutContinuation(r,id,cuttingCard);
-        if(plan.length&&id===w.source){
+        if(plan.length&&(id===w.source||value(cuttingCard)==="S")){
           g.bot_move={id,due:clock()+1000,played:1,plan,color,target};
         }else finish(r);
       }
