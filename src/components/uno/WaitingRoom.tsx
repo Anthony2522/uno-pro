@@ -1,3 +1,4 @@
+import type {ReactNode} from "react";
 import { Bot, Crown, Globe, Loader2, Lock, Play, Trophy, UserPlus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { RoomState,RuleSettings } from "@/lib/uno/api";
@@ -16,7 +17,7 @@ export function WaitingRoom({
   onAddBot,
   onRemoveBot,
   onUpdateSettings,
-  onUpdateWinners,
+  onUpdateWinners, variant,
 }: {
   state: RoomState;
   busy: boolean;
@@ -25,6 +26,7 @@ export function WaitingRoom({
   onRemoveBot: (id: string) => void;
   onUpdateSettings: (startingCards:number,rules:RuleSettings,cards:CardSettings)=>Promise<void>;
   onUpdateWinners: (number:number)=>Promise<void>;
+  variant?: { settings:ReactNode; invitePath:string };
 }) {
   const {language}=useLanguage();
   const en=language==="en";
@@ -66,14 +68,14 @@ export function WaitingRoom({
           {isHost&&<div className="mt-3 flex flex-wrap items-end gap-2">
             <label className="flex min-w-[12rem] flex-col gap-1 text-sm font-semibold">
               Quantidade de vencedores
-              <select value={Math.min(room.winners_target,room.max_players-1)}
+              <select disabled={!!variant} value={Math.min(room.winners_target,room.max_players-1)}
                 onChange={e=>void onUpdateWinners(Number(e.target.value))}
                 className="h-11 rounded-xl border border-glass-border bg-navy px-3 text-foreground">
                 {Array.from({length:room.max_players-1},(_,i)=>i+1).map(n=>
                   <option key={n} value={n}>{n} {n===1?"vencedor":"vencedores"}</option>)}
               </select>
             </label>
-            <EditRoomSettingsDialog room={room} onSave={onUpdateSettings}/>
+            {variant?variant.settings:<EditRoomSettingsDialog room={room} onSave={onUpdateSettings}/>}
           </div>}
           <p className="mt-2 text-xs text-muted-foreground">{room.initial_cards} {en?"starting cards":"cartas iniciais"} · {Math.min(room.winners_target,Math.max(1,playerCount-1))} {en?"winners in this match":"vencedor(es) nesta partida"} · {Object.values(room.rules).filter(Boolean).length} {en?"optional rules enabled":"regras opcionais ativadas"}</p>
 
@@ -85,7 +87,7 @@ export function WaitingRoom({
               </p>
             </div>
             <div className="flex gap-2">
-              <CopyInviteButton code={room.code} />
+              <CopyInviteButton code={room.code} {...(variant?{invitePath:variant.invitePath}:{})} />
 
             </div>
           </div>
