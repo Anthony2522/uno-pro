@@ -234,6 +234,10 @@ try{
       const geometry=await page.evaluate(()=>{const rect=s=>document.querySelector(s).getBoundingClientRect();const arena=rect(".uno-photo-arena"),hand=rect("[data-my-hand]"),pile=rect("[data-discard-pile]");return {arena:arena.top,arenaBottom:arena.bottom,hand:hand.top,handBottom:hand.bottom,pile:pile.top,viewport:innerHeight};});
       assert.ok(geometry.pile>geometry.arena&&geometry.pile<geometry.arenaBottom,"Discard must stay inside the shared arena");
       assert.ok(geometry.hand>=geometry.arenaBottom-2&&geometry.handBottom<=geometry.viewport+2,"Hand must stay below arena within viewport");
+      const pileWidths=await page.locator("[data-draw-pile]").evaluate(el=>[
+        el.getBoundingClientRect().width,el.lastElementChild.getBoundingClientRect().width,
+      ]);
+      assert.ok(Math.abs(pileWidths[0]-pileWidths[1])<2,"Back layers must occupy a single pile");
       await page.getByRole("button",{name:/^Mercy 7 cartas novas/}).click();
       await page.getByRole("heading",{name:"Tem certeza de que merece misericórdia?"}).waitFor();
       await page.getByRole("button",{name:"Não",exact:true}).click();

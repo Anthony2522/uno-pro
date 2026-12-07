@@ -62,7 +62,7 @@ function play(g,id,a,now,rng){
   g.hands[id].splice(g.hands[id].indexOf(c),1);
   g.discard.push(double?face(c)+"~"+n:c);g.color=col||a.color;resetUno(g,id);
   g.last={type:"play",id,card:top(g),at:now,lightning:n>g.minimum&&g.debt>0,double};
-  g.cardMoves??=[];g.moveId=(g.moveId||0)+1;g.cardMoves.push({id:g.moveId,by:id,name:g.players.find(p=>p.id===id)?.name??"Jogador",card:top(g),previous_top,cut,at:now});g.cardMoves=g.cardMoves.slice(-50);
+  g.cardMoves??=[];g.moveId=(g.moveId||0)+1;g.cardMoves.push({id:g.moveId,by:id,name:g.players.find(p=>p.id===id)?.name??"Jogador",card:top(g),previous_top,cut,lightning:g.last.lightning,at:now});g.cardMoves=g.cardMoves.slice(-50);
   const debtBefore=g.debt;
   if(n){g.debt+=n;g.minimum=n;}
   if(s==="R"||s==="R2"||s==="WR4")g.direction*=-1;
