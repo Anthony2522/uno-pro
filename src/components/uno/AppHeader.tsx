@@ -46,8 +46,7 @@ export function AppHeader({ children, manualRules, manualCards, game="uno", manu
         </Button>
         <Button variant="glass" className="h-11 max-w-[11rem] shrink-0 rounded-xl pl-1.5 pr-1.5 sm:pr-3" onClick={() => setOpen(true)} aria-label="Meu perfil">
           <PlayerAvatar id={guest.guest_id} name={guest.nickname} size="sm" portrait={guestPortrait(guest)} />
-          <span className="hidden truncate font-semibold sm:inline">{guest.nickname}</span>
-          {isDev&&<ShieldCheck className="size-4 text-cyan"/>}
+          <span className="min-w-0 text-left"><span className="hidden truncate font-semibold sm:block">{guest.nickname}</span>{isDev&&<span className="flex items-center gap-1 text-[10px] font-semibold leading-tight text-cyan"><ShieldCheck className="size-3 shrink-0"/><span>{language==="en"?"Developer":"Acesso dev"}</span></span>}</span>
           <Pencil className="hidden size-4 text-muted-foreground sm:inline" />
         </Button>
       </div>
