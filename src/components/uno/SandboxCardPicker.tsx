@@ -1,4 +1,4 @@
-import {useState} from "react";
+import {useState,type ReactNode} from "react";
 import {FlaskConical,Plus} from "lucide-react";
 import {Button} from "@/components/ui/button";
 import {Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle} from "@/components/ui/dialog";
@@ -15,15 +15,16 @@ const WILDS=[
   ["B","Bomba"],["N","Negação"],["P","Sem Poderes"],["M","Metralhadora"],["Q","Espelho"],
 ] as const;
 
-export function SandboxCardPicker({disabled,onGrant}:{disabled:boolean;onGrant:(kind:string)=>void}){
+export function SandboxCardPicker({disabled,onGrant,variant}:{disabled:boolean;onGrant:(kind:string)=>void;variant?:{colored:ReadonlyArray<readonly [string,string]>;wilds:ReadonlyArray<readonly [string,string]>;preview:(kind:string)=>ReactNode}}){
   const [open,setOpen]=useState(false);
   const {tr}=useLanguage();
+  const colored=variant?.colored??COLORED,wilds=variant?.wilds??WILDS;
   const choose=(kind:string)=><Button key={kind} type="button" variant="glass"
     className="h-auto min-h-14 justify-start gap-2 rounded-xl px-2 py-2 text-left"
     disabled={disabled} onClick={()=>onGrant(kind)}>
-    <StableCardPreview card={kind==="A"?"bA@00000000-0000-4000-8000-000000000001":
-      ["W","W4","W5","WD","X","B","N","P","M","Q"].includes(kind)?kind:"b"+kind} width={32}/>
-    <span className="min-w-0 flex-1 text-xs font-bold">{tr([...COLORED,...WILDS].find(([k])=>k===kind)?.[1]??kind)}</span>
+    {variant?variant.preview(kind):<StableCardPreview card={kind==="A"?"bA@00000000-0000-4000-8000-000000000001":
+      ["W","W4","W5","WD","X","B","N","P","M","Q"].includes(kind)?kind:"b"+kind} width={32}/>}
+    <span className="min-w-0 flex-1 text-xs font-bold">{tr([...colored,...wilds].find(([k])=>k===kind)?.[1]??kind)}</span>
     <Plus className="size-3.5 shrink-0"/>
   </Button>;
   return <>
@@ -45,11 +46,11 @@ export function SandboxCardPicker({disabled,onGrant}:{disabled:boolean;onGrant:(
           </section>
           <section className="space-y-2">
             <h3 className="text-sm font-bold text-cyan">Cartas especiais coloridas</h3>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{COLORED.map(([kind])=>choose(kind))}</div>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{colored.map(([kind])=>choose(kind))}</div>
           </section>
           <section className="space-y-2">
             <h3 className="text-sm font-bold text-cyan">Coringas e coringas especiais</h3>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{WILDS.map(([kind])=>choose(kind))}</div>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{wilds.map(([kind])=>choose(kind))}</div>
           </section>
         </div>
       </DialogContent>
