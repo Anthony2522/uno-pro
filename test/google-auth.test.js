@@ -32,7 +32,7 @@ test("Google links safely, verifies nonces and claims, and restores the same pro
 
   try {
     const visitor = proRpc("register_guest", { p_nickname: "Tony", p_avatar_index: 7 });
-    const room = proRpc("create_room", { p_token: visitor.token, p_name: "Private test", p_max_players: 3 });
+    const room = proRpc("create_room", { p_token: visitor.token, p_name: "Private test", p_max_players: 3, p_is_public: false });
     const legacy = store.guestsById.get(visitor.guest_id);
     legacy.is_dev = true; legacy.dev_token_hash = legacy.tokenHash;
     assert.equal(proRpc("dev_status", { p_token: visitor.token }).is_dev, false);
