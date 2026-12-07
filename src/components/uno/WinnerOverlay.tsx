@@ -1,22 +1,23 @@
+import type {ReactNode} from "react";
 import { Loader2, Play, Trophy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { UnoCard } from "./UnoCard";
 
 export function WinnerOverlay({
-  open, winnerName, secondWinnerName, secondIsMe, isMe, isHost, busy, canRematch, onRematch, onClose, placements, viewerId,
+  open, winnerName, secondWinnerName, secondIsMe, isMe, isHost, busy, canRematch, onRematch, onClose, placements, viewerId, art, themeClass,
 }: {
   open: boolean; winnerName: string; secondWinnerName: string; secondIsMe: boolean; isMe: boolean; isHost: boolean; busy: boolean; canRematch: boolean;
   onRematch: () => void; onClose: () => void;
-  placements?: Array<{id:string;name:string;rank:number}>;viewerId?:string;
+  placements?: Array<{id:string;name:string;rank:number}>;viewerId?:string; art?:ReactNode; themeClass?:string;
 }) {
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="glass-strong overflow-hidden rounded-3xl border-glass-border text-center sm:max-w-md">
+      <DialogContent className={"glass-strong overflow-hidden rounded-3xl border-glass-border text-center sm:max-w-md "+(themeClass??"")}>
         <div className="pointer-events-none absolute inset-x-0 -top-6 flex justify-center gap-2 opacity-70" aria-hidden>
-          <UnoCard card="W4" size="sm" rotate={-20} className="animate-float [--rot:-20deg]" />
+          {art??<><UnoCard card="W4" size="sm" rotate={-20} className="animate-float [--rot:-20deg]" />
           <UnoCard card="y7" size="sm" rotate={8} className="animate-float [--rot:8deg] [animation-delay:0.5s]" />
-          <UnoCard card="gS" size="sm" rotate={22} className="animate-float [--rot:22deg] [animation-delay:1s]" />
+          <UnoCard card="gS" size="sm" rotate={22} className="animate-float [--rot:22deg] [animation-delay:1s]" /></>}
         </div>
         <div className="mx-auto mt-14 flex size-20 items-center justify-center rounded-full bg-gradient-brand shadow-glow animate-pop">
           <Trophy className="size-10 text-primary-foreground" />
