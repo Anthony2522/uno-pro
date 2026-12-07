@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { RpcError, store } from "./server/game.js";
-import { publicStats, publicWallet, startTracking, recordFinished } from "./server/onlineStats.js";
+import { publicStats, publicWallet, startTracking, recordFinished, claimOfflineRewards } from "./server/onlineStats.js";
 import { DOS_RPC, dosRpc, sweepDos, dosRooms } from "./server/dosRooms.js";
 import { MERCY_RPC, mercyRpc, sweepMercy } from "./server/noMercyRooms.js";
 import { proRpc as rpc, RPC_NAMES, onBumpPro as onBump, proSweep as sweep } from "./server/pro.js";
@@ -198,7 +198,7 @@ async function handleRpc(req, res, url) {
   // Accept POST /api/rpc/<fn> {args} or POST /api/rpc {fn, args}
   const fn = fromPath || (body && typeof body.fn === "string" ? body.fn : "");
   const args = (fromPath ? body : body?.args) ?? {};
-  if (!RPC_NAMES.includes(fn) && !DOS_RPC.includes(fn) && !MERCY_RPC.includes(fn) && fromPath !== "update_profile") return json(res, 404, { error: { code: "UNKNOWN_FUNCTION", message: "UNKNOWN_FUNCTION" } });
+  if (!RPC_NAMES.includes(fn) && !DOS_RPC.includes(fn) && !MERCY_RPC.includes(fn) && fromPath !== "update_profile" && fn !== "claim_offline_rewards") return json(res, 404, { error: { code: "UNKNOWN_FUNCTION", message: "UNKNOWN_FUNCTION" } });
   if (fn === "register_guest" && !registerLimiter.take(ip)) {
     return json(res, 429, { error: { code: "RATE_LIMITED", message: "Muitos apelidos criados. Tente de novo em alguns minutos." } });
   }
@@ -209,6 +209,13 @@ async function handleRpc(req, res, url) {
     return json(res, 429, { error: { code: "RATE_LIMITED", message: "Muitas salas criadas. Aguarde um minuto." } });
   }
   try {
+    if(fn==="claim_offline_rewards"){
+      const profile=await rpc("whoami",{p_token:args.p_token});
+      const result=claimOfflineRewards(store.guestsById.get(profile.guest_id),args.receipts);
+      if(!result)throw new RpcError("INVALID_ACTION",400);
+      scheduleSave();await flushState();
+      return json(res,200,{data:result});
+    }
     // DOS remains in development; enforce the same authenticated developer permission as the hub.
     if (DOS_RPC.includes(fn)) {
       const { is_dev } = await rpc("dev_status", { p_token: args.p_token });
