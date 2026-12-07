@@ -1,5 +1,5 @@
-// @ts-ignore shared bot names are plain JavaScript
 import {queueOfflineReward} from "@/lib/uno/offlineRewards";
+// @ts-ignore shared bot names are plain JavaScript
 import {pickBotName} from "../../server/botNames.js";
 import {createFileRoute,Link} from "@tanstack/react-router";
 import {useCallback,useEffect,useRef,useState} from "react";
