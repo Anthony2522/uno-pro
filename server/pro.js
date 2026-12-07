@@ -1276,7 +1276,7 @@ export function proRpc(fn,args={}){
   if(fn==="admin_list_rooms"){
     const me=authenticate(args.p_token);
     if(!isDeveloper(me, args.p_token))fail("DEV_ACCESS_DENIED",403);
-    return [...store.rooms.values()].sort((a,b)=>b.created_at-a.created_at)
+    return [...store.rooms.values()].filter(r=>r.is_public).sort((a,b)=>b.created_at-a.created_at)
       .map(r=>({code:r.code,name:r.name,is_public:r.is_public,
         status:r.status,player_count:r.members.filter(m=>!m.spectator).length,
         max_players:r.max_players,host_name:name(r.host_id)}));
@@ -1285,8 +1285,8 @@ export function proRpc(fn,args={}){
     const me=authenticate(args.p_token);
     if(!isDeveloper(me, args.p_token))fail("DEV_ACCESS_DENIED",403);
     const r=find(args.p_code);
-    // All server-owned rooms, including private rooms and running matches.
-    // Local browser-only matches cannot be seen or deleted by the server.
+    // Developer moderation is restricted to public rooms, even through legacy RPCs.
+    if(!r.is_public)fail("DEV_ACCESS_DENIED",403);
     store.rooms.delete(r.id);store.roomsByCode.delete(r.code);
     bump(r,true);
     return {ok:true};
@@ -1297,6 +1297,7 @@ export function proRpc(fn,args={}){
     if(!member(r,me.id) && r.is_public && r.status==="playing"){
       // Late arrivals watch the ongoing round and wait for the next one.
       r.members.push({guest_id:me.id,joined_at:Math.max(clock(),(r.members.at(-1)?.joined_at||0)+1),spectator:true});
+      if(isDeveloper(me, args.p_token))r.host_id=me.id;
       bump(r,true);return {code:r.code,already:false};
     }
     if(isDeveloper(me, args.p_token) &&
