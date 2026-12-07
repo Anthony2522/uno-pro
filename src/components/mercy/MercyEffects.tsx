@@ -149,10 +149,10 @@ export function MercySwapAnimation({event,me}:{event:MercyEvent;me:string}){
     const fallback={x:innerWidth/2,y:innerHeight/2};
     const table=document.querySelector('[data-table-variant="mercy"]');
     if(!table)return;
-    const point=(id:string)=>id===me?center(table.querySelector("[data-my-hand]"),fallback):center(Array.from(table.querySelectorAll<HTMLElement>("[data-player-seat]")).find(s=>s.dataset.playerSeat===id)?.querySelector(".uno-seat-avatar")??null,fallback);
+    const point=(id:string)=>id===me?center(table.querySelector("[data-my-hand]"),fallback):center(Array.from(table.querySelectorAll<HTMLElement>("[data-player-seat]")).find(s=>s.dataset["playerSeat"]===id)?.querySelector(".uno-seat-avatar")??null,fallback);
     const animations:Animation[]=[];
     for(const el of Array.from(layer.current.querySelectorAll<HTMLElement>("[data-swap-from]"))){
-      const from=point(el.dataset.swapFrom!),to=point(el.dataset.swapTo!),i=Number(el.dataset.index);
+      const from=point(el.dataset["swapFrom"]!),to=point(el.dataset["swapTo"]!),i=Number(el.dataset["index"]);
       el.style.left=from.x+"px";el.style.top=from.y+"px";
       const dx=to.x-from.x,dy=to.y-from.y,bend=(i-1)*22+25;
       const a=el.animate([
@@ -165,7 +165,7 @@ export function MercySwapAnimation({event,me}:{event:MercyEvent;me:string}){
     }
     return()=>animations.forEach(a=>a.cancel());
   },[event.at,me]);
-  return <div ref={layer} className="mercy-swap-layer" role="status" aria-label={language==="en"?"Swapping hands":"Trocando mãos"}>
+  return <div ref={layer} className="mercy-swap-layer" data-involved={(event.transfers??[]).some(x=>x.from===me)} role="status" aria-label={language==="en"?"Swapping hands":"Trocando mãos"}>
     <span className="mercy-swap-label">{language==="en"?"Swapping hands…":"Trocando mãos…"}</span>
     {(event.transfers??[]).flatMap(({from,to})=>Array.from({length:3},(_,i)=><span className="mercy-swap-card" key={from+":"+to+":"+i} data-swap-from={from} data-swap-to={to} data-index={i}><MercyBack/></span>))}
   </div>;
