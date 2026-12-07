@@ -1,0 +1,71 @@
+// Authoritative No Mercy rooms. Never share the UNO Pro or DOS room maps.
+import {randomBytes} from "node:crypto";
+import {RpcError,store} from "./game.js";
+import {publicStats,publicWallet} from "./onlineStats.js";
+import {start,act,tick,forfeit,publicView,rulesFor,MAX_PLAYERS} from "./noMercy.js";
+export const mercyRooms=new Map();
+export const MERCY_RPC=["mercy_list","mercy_create","mercy_join","mercy_state","mercy_bot","mercy_start","mercy_action","mercy_leave","mercy_delete","mercy_settings","mercy_rematch"];
+const fail=(code,status=400)=>{throw new RpcError(code,status);};
+const playing=r=>r.game&&r.game.phase!=="finished";
+const row=r=>({code:r.code,name:r.name,host:r.host,public:r.public,max:r.max,status:playing(r)?"playing":"waiting",players:r.players.map(p=>({...p,...(!p.bot?{online_stats:publicStats(store.guestsById.get(p.id)),wallet:publicWallet(store.guestsById.get(p.id))}:{})})),count:r.players.length,rules:r.rules});
+const view=(r,id)=>({...row(r),me:id,game:r.game?publicView(r.game,id):null});
+const touch=(r,now)=>{r.updated=now;};
+function remove(r,id,now){
+  if(playing(r))r.game=forfeit(r.game,id,now);
+  r.players=r.players.filter(p=>p.id!==id);
+  if(!r.players.some(p=>!p.bot)){mercyRooms.delete(r.code);return;}
+  if(r.host===id)r.host=r.players.find(p=>!p.bot).id;
+  touch(r,now);
+}
+export function sweepMercy(now=Date.now()){
+  let changed=false;
+  for(const [code,r] of mercyRooms){
+    if(now-r.updated>24*60*60*1000){mercyRooms.delete(code);changed=true;continue;}
+    if(!playing(r))continue;
+    try{const g=tick(r.game,now);if(g!==r.game){r.game=g;changed=true;}}
+    catch(e){console.error("[mercy tick]",code,e.message);}
+  }
+  return changed;
+}
+export function mercyRpc(fn,args,profile,isDev=false,now=Date.now()){
+  const id=profile.guest_id,person={id,name:profile.nickname,avatar_index:profile.avatar_index,avatar_url:profile.avatar_url,bot:false};
+  if(fn==="mercy_list")return {rooms:[...mercyRooms.values()].filter(r=>r.public&&!playing(r)).map(row),mine:[...mercyRooms.values()].filter(r=>r.players.some(p=>p.id===id)).map(row)};
+  if(fn==="mercy_create"){
+    if(mercyRooms.size>=500||[...mercyRooms.values()].filter(r=>r.players.some(p=>p.id===id)).length>=5)fail("ROOM_LIMIT",429);
+    const max=Number(args.max);if(!Number.isInteger(max)||max<2||max>MAX_PLAYERS)fail("INVALID_CAPACITY");
+    const name=String(args.name??"").trim().replace(/\s+/g," ");if(name.length<2||name.length>32)fail("INVALID_NAME");
+    let code;do{code="M"+randomBytes(3).toString("hex").toUpperCase();}while(mercyRooms.has(code));
+    const r={code,name,host:id,public:args.public===true,max,players:[person],game:null,rules:rulesFor(args.rules),updated:now};mercyRooms.set(code,r);return view(r,id);
+  }
+  const r=mercyRooms.get(String(args.code??"").trim().toUpperCase());if(!r)fail("ROOM_NOT_FOUND",404);
+  if(fn==="mercy_delete"){if(!isDev||!r.public)fail("DEV_ACCESS_DENIED",403);mercyRooms.delete(r.code);return null;}
+  let member=r.players.find(p=>p.id===id);
+  if(fn==="mercy_join"){
+    if(!member){
+      if(playing(r))fail("GAME_STARTED",409);
+      if(r.players.length>=r.max)fail("ROOM_FULL",409);
+      r.players.push(person);member=person;
+      if(r.game?.phase==="finished")r.game=null;
+    }
+    if(isDev)r.host=id;
+    touch(r,now);return view(r,id);
+  }
+  if(!member)fail("NOT_MEMBER",403);
+  if(fn==="mercy_state"){Object.assign(member,person);touch(r,now);return view(r,id);}
+  if(fn==="mercy_leave"){remove(r,id,now);return null;}
+  if(fn==="mercy_bot"){
+    if(r.host!==id||playing(r))fail("NOT_HOST",403);
+    if(typeof args.remove==="string")r.players=r.players.filter(p=>!(p.bot&&p.id===args.remove));
+    else{if(r.players.length>=r.max)fail("ROOM_FULL",409);const used=new Set(r.players.map(p=>p.name));let n=1;while(used.has("Bot "+n))n++;r.players.push({id:"mercy-bot-"+randomBytes(8).toString("hex"),name:"Bot "+n,bot:true,hard:args.hard!==false});}
+    r.game=null;
+  }else if(fn==="mercy_settings"){
+    if(r.host!==id||playing(r))fail("NOT_HOST",403);r.rules=rulesFor(args.rules);r.game=null;
+  }else if(fn==="mercy_start"||fn==="mercy_rematch"){
+    if(r.host!==id||playing(r))fail("NOT_HOST",403);if(r.players.length<2)fail("NOT_ENOUGH_PLAYERS");r.game=start(r.players,r.rules,now);
+  }else if(fn==="mercy_action"){
+    if(!playing(r))fail("GAME_NOT_STARTED");
+    if(args.seq!==r.game.seq)fail("STALE_STATE",409);
+    try{r.game=act(r.game,id,args.action,now);}catch(e){fail(e.message);}
+  }else fail("UNKNOWN_FUNCTION",404);
+  touch(r,now);return view(r,id);
+}
