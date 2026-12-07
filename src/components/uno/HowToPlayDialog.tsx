@@ -174,7 +174,7 @@ export function rulesForHand(cards:readonly string[]){
   const values=new Set(cards.map(cardValue));
   return MINI_ORDER.filter(key=>values.has(key)).map(key=>RULES.find(r=>r.key===key)!).filter(Boolean);
 }
-export function RuleRows({entries,numbered=false,preview}:{entries:ManualEntry[];numbered?:boolean;preview?:(card:string)=>ReactNode}{
+export function RuleRows({entries,numbered=false,preview}:{entries:ManualEntry[];numbered?:boolean;preview?:(card:string)=>ReactNode}){
   const {language}=useLanguage();const en=language==="en";
   return <ul className="space-y-2.5">
     {entries.map((r,i)=>{const Icon=r.icon;
