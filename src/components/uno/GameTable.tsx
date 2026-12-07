@@ -244,6 +244,16 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
   const normalDeadline=new Date(game.turn_started_at).getTime()+clockDeadlineMs;
   const deadline=game.offline_deadline_at ? Math.min(normalDeadline,new Date(game.offline_deadline_at).getTime()) : normalDeadline;
   const serverClock=clock-serverOffset;
+  const placementNotice=game.placement_notice;
+  const placementKey=placementNotice?`${placementNotice.id}:${placementNotice.rank}:${placementNotice.at}`:null;
+  const [dismissedPlacement,setDismissedPlacement]=useState<string|null>(null);
+  const placementExpires=placementNotice?Date.parse(placementNotice.at)+3000:0;
+  const showPlacement=!!placementNotice&&!roundEnding&&game.status==="playing"&&placementKey!==dismissedPlacement&&serverClock<placementExpires;
+  useEffect(()=>{
+    if(!showPlacement)return;
+    const timer=setTimeout(()=>setClock(Date.now()),Math.max(0,placementExpires-(Date.now()-serverOffset))+5);
+    return ()=>clearTimeout(timer);
+  },[showPlacement,placementExpires,serverOffset]);
   const remaining=Math.min(20,Math.max(0,Math.ceil((deadline-serverClock)/1000)));
   const hasNoDrawResponse=pending>0&&(game.can_answer_draw===false||
     (game.can_answer_draw===undefined&&!!game.pending_draw_deadline&&
@@ -397,8 +407,12 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
           const turn=game.current_player===p.id&&!dealing;
           const pos=seatById.get(p.id);
           const blocked=activeSkips.some(e=>e.targets?.includes(p.id));
+          // A continuous ellipse, not a flat ceiling. Only the active seat receives extra clearance.
+          const t=((pos?.y??10)-10)/80;
+          const idleTop=`calc(${90*t}% + ${1-t} * var(--idle-seat-top))`;
+          const seatTop=turn?`max(${idleTop}, calc(var(--safe-seat-size) * 1.1 + 56px))`:idleTop;
           return (
-            <div key={p.id} data-player-seat={p.id} style={{left:pos?.x+"%",top:`max(${pos?.y??10}%, calc(var(--safe-seat-size) * 1.1 + 48px))`}} role={state.room.sandbox?"button":undefined}
+            <div key={p.id} data-player-seat={p.id} style={{left:pos?.x+"%",top:seatTop}} role={state.room.sandbox?"button":undefined}
               tabIndex={state.room.sandbox?0:undefined}
               aria-label={state.room.sandbox?`Controlar ${p.nickname} no Sandbox`:`${p.nickname}, ${p.card_count} cartas`}
               onClick={()=>{if(state.room.sandbox)actions.sandboxSwitch?.(p.id)}}
@@ -450,13 +464,6 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
       <section aria-label="Mesa" className="uno-table relative flex min-h-0 flex-1 flex-col items-center justify-center gap-2 py-2">
 
 
-        {forcedByBeer && <div role="status" aria-live="polite" className="relative z-20 max-w-md rounded-xl border border-cyan/50 bg-navy/95 px-4 py-3 text-center font-display text-sm font-bold text-cyan shadow-glow-cyan">
-          Você está embriagado e joga uma carta aleatória.
-          {game.beer_due_at && <span className="ml-2 whitespace-nowrap text-foreground">· {Math.max(0,Math.ceil((new Date(game.beer_due_at).getTime()-clock)/1000))}s</span>}
-        </div>}
-        {game.vortex_pending && <div role="status" aria-live="polite" className="relative z-20 rounded-xl border border-cyan/40 bg-navy/90 px-3 py-1.5 text-xs font-bold text-cyan">
-          Vórtice: {game.vortex_pending.total-game.vortex_pending.remaining}/{game.vortex_pending.total} cartas puxadas
-        </div>}
         {nine&&typeof document!=="undefined"&&createPortal(
           <div className="uno-nine-overlay">
           <div className="uno-nine-panel w-[min(92vw,22rem)] rounded-3xl border-2 border-red-400/80 bg-red-950/95 p-3 text-center shadow-[0_0_50px_#ff383870]" role="alert">
@@ -468,58 +475,6 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
             <p className="mt-2 text-xs font-bold text-red-100">{language==="en"?"Last player draws cards":"ÚLTIMO A APERTAR COME CARTAS"}</p>
           </div>
           </div>,document.body
-        )}
-        {myTurn && !forcedByBeer && !!pending && played.length===0 && !nine && (
-          <div role="alert" className="uno-debt-panel relative z-20 max-w-md rounded-2xl border border-warning/40 bg-navy/95 p-4 text-center shadow-glow">
-            <p className="font-display font-bold">{hasNoDrawResponse?tr("Você não tem como revidar"):(language==="en"?`Draw ${pending} cards or counter?`:`Você quer comprar ${pending} cartas ou rebater?`)}</p>
-            <p className="mt-1 text-sm text-warning">{language==="en"
-              ?`Automatic draw in ${debtRemaining}s if you do not counter.`
-              :`Compra automática em ${debtRemaining}s se você não revidar.`}</p>
-            {lockedDebtColor&&<p className="mt-2 flex items-center justify-center gap-1.5 rounded-lg border border-warning/35 bg-warning/10 px-2 py-2 text-xs font-bold text-warning">
-              <LockKeyhole className="size-4 shrink-0"/>
-              {game.pending_uncounterable
-                ?(language==="en"
-                  ?`Lock (${lockReplyColor}): +5 requires another +5, but all wilds are blocked. Use Negation if available.`
-                  :`Cadeado (${lockReplyColor}): +5 exige outro +5, mas coringas estão proibidos. Use Negação, se tiver.`)
-                :(language==="en"
-                  ?`Lock: counter only with ${lockReplyColor} +2 / +2 Reverse. No draw wilds.`
-                  :`Cadeado: só pode revidar com +2 ou +2 Volta ${lockReplyColor}, sem coringas de compra.`)}
-            </p>}
-            {hand.some(counterCard)&&<p className="mt-1 text-sm text-cyan">{language==="en"?"Counter":"Revidar"} → <strong>{byId.get(game.turn_order[(game.turn_order.indexOf(me)+game.direction+game.turn_order.length)%game.turn_order.length] ?? "")?.nickname??"Jogador"}</strong>
-              {!game.pending_uncounterable && hand.some(c=>counterCard(c)&&cardValue(c)==="T") && game.turn_order.length>2 && <> · +2 Volta → <strong>{byId.get(game.turn_order[(game.turn_order.indexOf(me)-game.direction+game.turn_order.length)%game.turn_order.length] ?? "")?.nickname??"Jogador"}</strong></>}
-            </p>}
-            <div className="mt-3 flex flex-wrap justify-center gap-2">
-              <Button variant="glass" className="rounded-xl" onClick={actions.accept} disabled={busy}>{language==="en"?`Draw ${pending}`:`Comprar ${pending}`}</Button>
-              {hasNegation&&<Button variant="hero" className="rounded-xl" disabled={busy} onClick={()=>setPendingNegation(true)}>Usar Negação</Button>}
-            </div>
-          </div>
-        )}
-        {reactingToSkip&&(
-          <div role="alert" className="relative z-20 max-w-md rounded-2xl border border-warning/50 bg-navy/95 p-3 text-center shadow-glow">
-            <p className="font-display font-bold">Você foi bloqueado!</p>
-            <p className="mt-1 text-xs text-muted-foreground">Aceite o bloqueio, use sua Negação ou corte se tiver exatamente a carta do descarte.</p>
-            <div className="mt-2 flex flex-wrap justify-center gap-2">
-              <Button variant="glass" onClick={actions.acceptSkip} disabled={busy}>Aceitar bloqueio</Button>
-              {hasNegation&&<Button variant="hero" onClick={()=>setPendingNegation(true)} disabled={busy}>Usar Negação</Button>}
-            </div>
-          </div>
-        )}
-        {game.skip_reaction && !reactingToSkip&&(
-          <p className="relative z-10 rounded-xl border border-warning/30 bg-navy/80 px-3 py-2 text-xs text-warning">
-            Aguardando a decisão de bloqueio…
-          </p>
-        )}
-        {myTurn&&!forcedByBeer&&lockedColor&&pending===0&&(
-          <div role="status" className="relative z-20 max-w-md rounded-xl border border-warning/40 bg-navy/95 px-3 py-2 text-center text-xs font-bold text-warning">
-            <span className="inline-flex items-center justify-center gap-1.5"><LockKeyhole className="size-4"/> {language==="en"?`Lock: only ${({r:"red",y:"yellow",g:"green",b:"blue"} as Record<string,string>)[lockedColor]} cards, no wilds.`:`Cadeado: só ${COLOR_NAMES[lockedColor]}, sem coringas.`}</span>
-            {hasNegation&&<Button variant="glass" className="ml-2 h-8 rounded-lg" disabled={busy} onClick={()=>setPendingNegation(true)}>Usar Negação</Button>}
-          </div>
-        )}
-        {myTurn&&!forcedByBeer&&game.powerless_target===me&&(
-          <div role="status" className="relative z-20 rounded-xl border border-warning/30 bg-navy/95 px-3 py-2 text-center text-xs text-warning">
-            Sem poderes nesta vez: só números podem ser jogados.
-            {hasNegation&&<Button variant="glass" className="ml-2 h-9 rounded-lg" disabled={busy} onClick={()=>setPendingNegation(true)}>Negar efeito</Button>}
-          </div>
         )}
         {activeSkips.length>0&&<div className="uno-central-skip pointer-events-none absolute inset-0 z-30 flex items-center justify-center" aria-hidden>
           <Ban className="uno-central-skip-icon size-24 animate-pop"/>
@@ -580,17 +535,85 @@ export function GameTable({ state, busy, actions }: { state: RoomState; busy: bo
       </div>}
       </div>
 
+      {(forcedByBeer||game.vortex_pending||(myTurn&&!forcedByBeer&&!!pending&&played.length===0&&!nine)||reactingToSkip||game.skip_reaction||(myTurn&&!forcedByBeer&&lockedColor&&pending===0)||(myTurn&&!forcedByBeer&&game.powerless_target===me))&&
+      <div className="uno-notice-dock" data-arena-notice-dock>
+        {forcedByBeer && <div role="status" aria-live="polite" className="relative z-20 max-w-md rounded-xl border border-cyan/50 bg-navy/95 px-4 py-3 text-center font-display text-sm font-bold text-cyan shadow-glow-cyan">
+          Você está embriagado e joga uma carta aleatória.
+          {game.beer_due_at && <span className="ml-2 whitespace-nowrap text-foreground">· {Math.max(0,Math.ceil((new Date(game.beer_due_at).getTime()-clock)/1000))}s</span>}
+        </div>}
+        {game.vortex_pending && <div role="status" aria-live="polite" className="relative z-20 rounded-xl border border-cyan/40 bg-navy/90 px-3 py-1.5 text-xs font-bold text-cyan">
+          Vórtice: {game.vortex_pending.total-game.vortex_pending.remaining}/{game.vortex_pending.total} cartas puxadas
+        </div>}
+        {myTurn && !forcedByBeer && !!pending && played.length===0 && !nine && (
+          <div role="alert" className="uno-debt-panel relative z-20 max-w-md rounded-2xl border border-warning/40 bg-navy/95 p-4 text-center shadow-glow">
+            <p className="font-display font-bold">{hasNoDrawResponse?tr("Você não tem como revidar"):(language==="en"?`Draw ${pending} cards or counter?`:`Você quer comprar ${pending} cartas ou rebater?`)}</p>
+            <p className="mt-1 text-sm text-warning">{language==="en"
+              ?`Automatic draw in ${debtRemaining}s if you do not counter.`
+              :`Compra automática em ${debtRemaining}s se você não revidar.`}</p>
+            {lockedDebtColor&&<p className="mt-2 flex items-center justify-center gap-1.5 rounded-lg border border-warning/35 bg-warning/10 px-2 py-2 text-xs font-bold text-warning">
+              <LockKeyhole className="size-4 shrink-0"/>
+              {game.pending_uncounterable
+                ?(language==="en"
+                  ?`Lock (${lockReplyColor}): +5 requires another +5, but all wilds are blocked. Use Negation if available.`
+                  :`Cadeado (${lockReplyColor}): +5 exige outro +5, mas coringas estão proibidos. Use Negação, se tiver.`)
+                :(language==="en"
+                  ?`Lock: counter only with ${lockReplyColor} +2 / +2 Reverse. No draw wilds.`
+                  :`Cadeado: só pode revidar com +2 ou +2 Volta ${lockReplyColor}, sem coringas de compra.`)}
+            </p>}
+            {hand.some(counterCard)&&<p className="mt-1 text-sm text-cyan">{language==="en"?"Counter":"Revidar"} → <strong>{byId.get(game.turn_order[(game.turn_order.indexOf(me)+game.direction+game.turn_order.length)%game.turn_order.length] ?? "")?.nickname??"Jogador"}</strong>
+              {!game.pending_uncounterable && hand.some(c=>counterCard(c)&&cardValue(c)==="T") && game.turn_order.length>2 && <> · +2 Volta → <strong>{byId.get(game.turn_order[(game.turn_order.indexOf(me)-game.direction+game.turn_order.length)%game.turn_order.length] ?? "")?.nickname??"Jogador"}</strong></>}
+            </p>}
+            <div className="mt-3 flex flex-wrap justify-center gap-2">
+              <Button variant="glass" className="rounded-xl" onClick={actions.accept} disabled={busy}>{language==="en"?`Draw ${pending}`:`Comprar ${pending}`}</Button>
+              {hasNegation&&<Button variant="hero" className="rounded-xl" disabled={busy} onClick={()=>setPendingNegation(true)}>Usar Negação</Button>}
+            </div>
+          </div>
+        )}
+        {reactingToSkip&&(
+          <div role="alert" className="relative z-20 max-w-md rounded-2xl border border-warning/50 bg-navy/95 p-3 text-center shadow-glow">
+            <p className="font-display font-bold">Você foi bloqueado!</p>
+            <p className="mt-1 text-xs text-muted-foreground">Aceite o bloqueio, use sua Negação ou corte se tiver exatamente a carta do descarte.</p>
+            <div className="mt-2 flex flex-wrap justify-center gap-2">
+              <Button variant="glass" onClick={actions.acceptSkip} disabled={busy}>Aceitar bloqueio</Button>
+              {hasNegation&&<Button variant="hero" onClick={()=>setPendingNegation(true)} disabled={busy}>Usar Negação</Button>}
+            </div>
+          </div>
+        )}
+        {game.skip_reaction && !reactingToSkip&&(
+          <p className="relative z-10 rounded-xl border border-warning/30 bg-navy/80 px-3 py-2 text-xs text-warning">
+            Aguardando a decisão de bloqueio…
+          </p>
+        )}
+        {myTurn&&!forcedByBeer&&lockedColor&&pending===0&&(
+          <div role="status" className="relative z-20 max-w-md rounded-xl border border-warning/40 bg-navy/95 px-3 py-2 text-center text-xs font-bold text-warning">
+            <span className="inline-flex items-center justify-center gap-1.5"><LockKeyhole className="size-4"/> {language==="en"?`Lock: only ${({r:"red",y:"yellow",g:"green",b:"blue"} as Record<string,string>)[lockedColor]} cards, no wilds.`:`Cadeado: só ${COLOR_NAMES[lockedColor]}, sem coringas.`}</span>
+            {hasNegation&&<Button variant="glass" className="ml-2 h-8 rounded-lg" disabled={busy} onClick={()=>setPendingNegation(true)}>Usar Negação</Button>}
+          </div>
+        )}
+        {myTurn&&!forcedByBeer&&game.powerless_target===me&&(
+          <div role="status" className="relative z-20 rounded-xl border border-warning/30 bg-navy/95 px-3 py-2 text-center text-xs text-warning">
+            Sem poderes nesta vez: só números podem ser jogados.
+            {hasNegation&&<Button variant="glass" className="ml-2 h-9 rounded-lg" disabled={busy} onClick={()=>setPendingNegation(true)}>Negar efeito</Button>}
+          </div>
+        )}
+      </div>}
       {myPlacement&&game.status==="playing"&&(
         <div className="mx-auto mb-2 w-fit rounded-xl border border-warning/50 bg-warning/10 px-4 py-2 text-center text-sm font-bold text-warning">
           🏆 {myPlacement.rank}º colocado! Aguardando os demais vencedores…
         </div>
       )}
       {/* Reserved space outside the hand: no clock or countdown for opponents. */}
-      {!isSpectator&&!myPlacement&&<div className="uno-turn-clock-slot">
+      <div className="uno-turn-clock-slot">
+        {showPlacement&&placementNotice&&<button type="button" data-placement-notice
+          className="uno-placement-notice" onClick={()=>setDismissedPlacement(placementKey)}
+          aria-label={language==="en"?"Dismiss victory announcement":"Fechar anúncio de vitória"}>
+          <span aria-hidden="true">🏆</span><span role="status" className="truncate">{language==="en"?`${placementNotice.name} won! · #${placementNotice.rank}`:`${placementNotice.name} venceu! · ${placementNotice.rank}º lugar`}</span>
+          <span aria-hidden="true" className="opacity-70">×</span>
+        </button>}
         {myTurn&&!nine&&!game.solo_paused&&<div className="uno-turn-clock" role="timer" aria-live="off"
           aria-label={language==="en"?`Your turn: ${ownTurnSeconds} seconds remaining`:`Sua vez: ${ownTurnSeconds} segundos restantes`}
           data-urgent={ownTurnSeconds<=5?"true":"false"}>{ownTurnSeconds}<span>s</span></div>}
-      </div>}
+      </div>
       {/* Spectators watch the table without a hand or playable controls. */}
       {isSpectator ? <div className="mx-auto w-full rounded-xl border border-glass-border bg-navy/80 px-4 py-4 text-center text-sm text-muted-foreground">{language==="en"?"You are watching this match. You can join the next round if a seat opens up.":"Você está assistindo à partida. Sua vez de jogar será na próxima rodada, quando houver vaga."}</div> : <section data-my-hand aria-label="Sua mão" className={cn("uno-hand shrink-0 z-20 -mx-2 border-t border-glass-border bg-navy/90 px-2 pb-[max(0.3rem,env(safe-area-inset-bottom))] pt-1 backdrop-blur-xl sm:mx-0 sm:rounded-t-3xl sm:border-x",handRows===1?"uno-hand-single":"uno-hand-double",handFan&&"uno-hand-fan-mode")}>
         {myTurn&&<div className="uno-local-flames" aria-hidden="true">{Array.from({length:12},(_,i)=><i key={i} style={{"--flame-i":i,"--flame-delay":`${-(i%5)*.29}s`,"--flame-height":`${34+(i*17)%45}px`} as CSSProperties}/>)}</div>}

@@ -749,11 +749,15 @@ test("a primeira colocação continua a partida até o segundo chegar",()=>{
   assert.equal(room.status,"playing");
   assert.equal(g.placements[0].id,a.guest_id);
   assert.equal(g.turn_order.includes(a.guest_id),false);
+  const notice=call("get_room_state",{p_token:d.token,p_code:code}).game.placement_notice;
+  assert.equal(notice.id,a.guest_id);assert.equal(notice.rank,1);assert.equal(notice.name,"Primeiro A");assert.ok(Number.isFinite(Date.parse(notice.at)));
+  assert.deepEqual(call("get_room_state",{p_token:b.token,p_code:code}).game.placement_notice,notice);
   room.hands.get(b.guest_id).cards=["b4"];
   call("play_card",{p_token:b.token,p_code:code,p_card:"b4"});
   assert.equal(g.status,"playing");
   assert.ok(g.round_ends_at>Date.now());
   assert.equal(room.status,"playing");
+  assert.equal(call("get_room_state",{p_token:d.token,p_code:code}).game.placement_notice,null);
   assert.throws(()=>call("end_turn",{p_token:d.token,p_code:code}),/ROUND_ENDING/);
   expireRound(g);
   assert.equal(g.status,"finished");

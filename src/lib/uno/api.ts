@@ -56,6 +56,7 @@ export type GameState = {
   winner_id: string | null;
   second_winner_id?: string | null;
   placements?: Array<{id:string;rank:number;name:string}>;
+  placement_notice?: {id:string;rank:number;name:string;at:string}|null;
   winners_target?: number;
   private_notice?: {nonce:number;kind:string;message:string;at:string}|null;
   powerless_target?: string|null;

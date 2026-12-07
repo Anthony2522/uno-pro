@@ -12,6 +12,7 @@ export function ArenaStars(){
       </pattern></defs>
       <g><rect x="-80" y="0" width="960" height="800" fill={`url(#${id})`}/></g>
     </svg>
+    <div className="uno-meteor-field">{[0,1,2,3].map(i=><span key={i} className="uno-meteor" style={{top:`${[19,43,67,82][i]}%`,left:`${[9,27,3,38][i]}%`,animationDelay:`${[-1,-5,-9,-3][i]}s`,animationDuration:`${[11,17,13,19][i]}s`}}/>)}</div>
   </div></div>;
 }
 const spiral=Array.from({length:5},(_,i)=>{
