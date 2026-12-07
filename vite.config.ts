@@ -41,8 +41,9 @@ export default defineConfig({
             revision.update(fs.readFileSync(file));
           }
         }
-        const stamp=revision.digest("hex").slice(0,12);
         const template=fs.readFileSync(path.join(root,"scripts/offline-sw-template.js"),"utf8");
+        revision.update(template);
+        const stamp=revision.digest("hex").slice(0,12);
         this.emitFile({type:"asset",fileName:"sw.js",source:template.replace("__UNO_CACHE_VERSION__","uno-offline-"+stamp).replace("__UNO_PRECACHE__",JSON.stringify(unique))});
       }
     },

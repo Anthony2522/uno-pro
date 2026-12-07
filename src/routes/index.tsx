@@ -30,7 +30,7 @@ function GamePicker(){
         </Link>
         <Link to="/no-mercy" search={{}} aria-label="UNO No Mercy" className="relative overflow-hidden rounded-[2rem] border border-red-800/70 bg-gradient-to-br from-[#0c0708] via-[#30080b] to-[#760b15] p-6 shadow-2xl sm:p-8 group transition hover:-translate-y-1 hover:border-red-400/70 focus-visible:outline-2 focus-visible:outline-white">
           <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_65%_35%,#bc192033,transparent_65%)]" aria-hidden/>
-          <div className="relative flex h-44 items-center justify-center sm:h-52"><img src="/logo-uno-no-mercy.webp" alt="UNO No Mercy" className="h-full w-full object-contain drop-shadow-2xl rounded-2xl"/></div>
+          <div className="relative flex h-44 flex-col items-center justify-center gap-2 sm:h-52"><img src="/logo-uno-no-mercy.webp" alt="" className="min-h-0 w-full flex-1 object-contain drop-shadow-2xl rounded-2xl"/><span className="shrink-0 text-center font-black uppercase tracking-wide text-white">UNO No Mercy</span></div>
         </Link>
         {isDev ? (
           <Link to="/dos" aria-label="DOS Pro" className="relative overflow-hidden rounded-[2rem] border border-white/15 bg-gradient-to-br from-[#281111] via-[#581a14] to-[#872d12] p-6 shadow-2xl sm:p-8 group transition hover:-translate-y-1 hover:border-orange-300/60 focus-visible:outline-2 focus-visible:outline-white">

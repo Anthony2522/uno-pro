@@ -207,7 +207,13 @@ try{
     const page=await pageFor(guest,{width:390,height:844});
     try{
       await page.goto(origin+"/",{waitUntil:"domcontentloaded"});
-      await page.getByRole("link",{name:"UNO No Mercy",exact:true}).click();
+      const mercyLink=page.getByRole("link",{name:"UNO No Mercy",exact:true});
+      await mercyLink.waitFor({state:"visible"});
+      await mercyLink.getByText("UNO No Mercy",{exact:true}).waitFor({state:"visible"});
+      assert.equal(await mercyLink.getAttribute("href"),"/no-mercy");
+      assert.equal(await mercyLink.locator("img").evaluate(async img=>{await img.decode();return img.naturalWidth>0;}),true,"No Mercy logo must decode");
+      await page.screenshot({path:"layout-screenshots/universe-three-games.png",fullPage:true});
+      await mercyLink.click();
       await page.getByRole("button",{name:"Criar sala",exact:true}).first().click();
       const setup=page.getByRole("dialog");
       await setup.getByText("7 cartas iniciais · 1 vencedor · eliminação com 25 cartas",{exact:true}).waitFor();
