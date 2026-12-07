@@ -2897,3 +2897,51 @@ test("Detetive sem escolha manual não paralisa a partida: seleção expira e pe
   call("resolve_detective",{p_token:a.token,p_code:s.code,p_color:"y"});
   assert.equal(g.current_color,"y");assert.equal(g.detective_pending_color,null);
 });
+
+
+test("bloqueios na própria vez, inclusive após voltar naturalmente, nunca são cortes",()=>{
+  const s=setup(),{room,g,a,b,bot}=s;
+  s.setTurn(a.guest_id);g.discard_pile=["b3"];g.current_color="b";
+  room.hands.get(a.guest_id).cards=["bS","rS","rS","g1"];
+  room.hands.get(b.guest_id).cards=["g2","y6"];
+  room.hands.get(bot).cards=["g3","y7"];
+  s.play(a,"bS");s.play(a,"rS");
+  assert.deepEqual(g.card_moves.map(m=>m.cut),[false,false]);
+  s.end(a);
+  assert.equal(g.turn_order[g.turn_idx],a.guest_id,"dois bloqueios devolvem a vez naturalmente");
+  s.play(a,"rS");
+  assert.deepEqual(g.card_moves.map(m=>m.cut),[false,false,false]);
+  assert.equal(g.effects.filter(e=>e.type==="cut").length,0);
+});
+
+test("combo de bloqueios do bot na própria vez não dispara a espada de corte",()=>{
+  const s=setup(),{room,g,a,b,bot}=s;
+  s.setTurn(bot);g.discard_pile=["b3"];g.current_color="b";
+  room.hands.get(bot).cards=["bS","bS","rS","g7"];
+  room.hands.get(a.guest_id).cards=["g2","y6"];
+  room.hands.get(b.guest_id).cards=["g3","y7"];
+  g.bot_move={id:bot,due:Date.now()-1,played:0,plan:["bS","bS","rS"],color:"r"};
+  for(let i=0;i<3;i++){
+    g.bot_move.due=Date.now()-1;proSweep();
+    assert.equal(g.card_moves.at(-1).cut,false);
+  }
+  assert.deepEqual(g.card_moves.map(m=>[m.card,m.cut]),[["bS",false],["bS",false],["rS",false]]);
+  assert.equal(g.effects.filter(e=>e.type==="cut").length,0);
+});
+
+test("bot que corta com bloqueio continua as repetidas sem novos cortes",()=>{
+  const s=setup(),{room,g,a,b,bot}=s;
+  s.setTurn(a.guest_id);g.discard_pile=["b3"];g.current_color="b";
+  room.hands.get(a.guest_id).cards=["bS","g2","y6"];
+  room.hands.get(b.guest_id).cards=["g3","y7"];
+  room.hands.get(bot).cards=["bS","bS","rS","g7"];
+  s.play(a,"bS");
+  g.bot_cut.due={[bot]:Date.now()-1};g.cut_open_at=Date.now()-1;
+  proSweep();
+  assert.equal(g.turn_order[g.turn_idx],bot);
+  assert.deepEqual(g.turn_cards,["bS"]);
+  assert.deepEqual(g.bot_move.plan,["bS","rS"]);
+  for(let i=0;i<2;i++){g.bot_move.due=Date.now()-1;proSweep();}
+  assert.deepEqual(g.card_moves.filter(m=>m.by===bot).map(m=>[m.card,m.cut]),[["bS",true],["bS",false],["rS",false]]);
+  assert.equal(g.effects.filter(e=>e.type==="cut"&&e.by===bot).length,1);
+});
