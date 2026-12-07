@@ -4,10 +4,10 @@ import { cn } from "@/lib/utils";
 
 const BG: Record<CardColor, string> = { r: "bg-uno-r", y: "bg-uno-y", g: "bg-uno-g", b: "bg-uno-b" };
 
-export function ColorPicker({ open, onPick, onClose }: { open: boolean; onPick: (c: CardColor) => void; onClose: () => void }) {
+export function ColorPicker({ open, onPick, onClose, themeClass }: { open: boolean; onPick: (c: CardColor) => void; onClose: () => void; themeClass?:string }) {
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="glass-strong rounded-3xl border-glass-border sm:max-w-sm">
+      <DialogContent className={"glass-strong rounded-3xl border-glass-border sm:max-w-sm "+(themeClass??"")}>
         <DialogHeader>
           <DialogTitle className="font-display text-xl">Escolha a nova cor</DialogTitle>
           <DialogDescription>O próximo jogador terá que seguir essa cor.</DialogDescription>
