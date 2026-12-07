@@ -32,6 +32,12 @@ test("draw stacking uses equal or higher attack across colors, never lowers the 
   assert.equal(legal(g,"c","gD2"),false);g=play(g,"c","W6",{color:"g"});assert.equal(g.debt,12);assert.equal(g.minimum,6);
   g=take(g,"a");assert.equal(g.hands.a.length,13);assert.equal(g.debt,0);assert.equal(g.turn,"b");
 });
+test("public move history preserves the impact only for a higher draw counter",()=>{
+  let g=fixture();g.hands.a=["rD2","y1"];g.hands.b=["bD2","y1"];g.hands.c=["W6","y1"];
+  g=play(g,"a","rD2");g=play(g,"b","bD2");g=play(g,"c","W6",{color:"b"});
+  const moves=publicView(g,"spectator").cardMoves;
+  assert.deepEqual(moves.map(m=>[m.card,m.lightning]),[["rD2",false],["bD2",false],["W6",true]]);
+});
 test("No Mercy doubles only the new attack and enables a +8 to counter +10",()=>{
   let g=fixture();g.debt=10;g.minimum=10;g.hands.a=["W8","b3"];
   assert.equal(legal(g,"a","W8"),false);assert.equal(legal(g,"a","W8",true),true);

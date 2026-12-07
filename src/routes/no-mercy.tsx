@@ -81,7 +81,7 @@ function MercyPage(){
   const doAction=(a:Action)=>{if(saved)localAction(a);else if(live?.game)void call("action",{code:live.code,seq:live.game.seq,action:a});};
   const rematch=()=>{if(saved&&mode)save(mode,{...saved,game:start(saved.players,saved.game.rules),me:saved.me});else if(live)void call("rematch",{code:live.code});};
   const leave=()=>{if(live&&window.confirm(t("Sair desta sala?","Leave this room?")))void call("leave",{code:live.code});};
-  const art=<>{["rD4","W10","b7"].map((card,i)=><div key={card} className="absolute top-6" style={{left:i*67,transform:"rotate("+(-16+i*17)+"deg)"}}><MercyCard card={card}/></div>)}</>;
+  const art=<div className="mercy-hero-art"><div className="mercy-hero-cards">{["gD2","rD4","W10"].map(card=><MercyCard key={card} card={card}/>)}</div><img src="/logo-uno-no-mercy.webp" alt="" draggable={false}/></div>;
   const shortError:Record<string,string>={ROOM_NOT_FOUND:t("Sala não encontrada.","Room not found."),ROOM_FULL:t("Sala cheia.","Room full."),GAME_STARTED:t("A partida já começou.","Match already started."),INVALID_CARD:t("Essa carta não pode ser jogada.","That card cannot be played."),NOT_YOUR_TURN:t("Não é sua vez.","Not your turn."),NETWORK:t("Sem conexão com o servidor.","Server connection unavailable.")};
   return <div className={game?"mercy-theme mercy-shell flex h-dvh min-h-0 flex-col overflow-hidden":"mercy-theme mercy-shell"}>
     <AppHeader game="mercy" manual={<MercyManual/>} onHome={back}>{game&&<button className="glass hidden rounded-lg px-2 py-1 text-xs md:block" onClick={back}>{t("Voltar ao lobby","Back to lobby")}</button>}{game&&live&&<button className="glass rounded-lg px-2 py-1 text-xs" onClick={leave}>{t("Sair","Leave")}</button>}</AppHeader>
