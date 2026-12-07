@@ -116,7 +116,7 @@ function MercyEventOverlay({game,players,me,act,busy,now}:{game:View;players:Mer
       {e.type==="mercy"||e.type==="revived"?<div className="mercy-event-coin"><MercyToken/></div>:null}
       {e.type==="eliminated"||e.type==="revived"?<div className={"mercy-event-avatar "+(choice?"mercy-ghost":"")}><img className="mercy-event-portrait" src={pic.avatar_url||galleryAvatar(pic.avatar_index)} alt="" onError={ev=>{ev.currentTarget.src=galleryAvatar(pic.avatar_index)}}/>
         {e.type==="eliminated"&&!choice&&<svg viewBox="0 0 160 160" className="mercy-cracks" aria-hidden="true"><g fill="none" stroke="#10070a" strokeWidth="4" strokeLinecap="round"><path d="M80 0 68 46 80 78 44 109 32 160M80 78 115 51 160 45M80 78 105 98 95 159M80 78 45 58 0 68M115 51 124 22"/></g><g stroke="#ff5959" strokeWidth="1" fill="none"><path d="M80 0 68 46 80 78 44 109 32 160M80 78 115 51 160 45M80 78 105 98 95 159"/></g></svg>}</div>:null}
-      {e.type==="sudden"&&<div className="mercy-sudden-cards">{Array.from({length:24},(_,i)=><span key={i} style={{animationDelay:i*.1+"s"}}><MercyBack/></span>)}</div>}
+      {e.type==="sudden"&&<div className="mercy-sudden-cards">{Array.from({length:24},(_,i)=><span key={i} className="mercy-sudden-slot" style={{animationDelay:i*.1+"s"}}><MercyBack/></span>)}</div>}
       <h2 className="text-3xl font-black uppercase tracking-tight text-white sm:text-4xl">{title}</h2>
       {e.type==="eliminated"&&<p className="text-white/60">{t("Com","With")} {e.count??25} {t("cartas na mão","cards in hand")}</p>}
       {e.type==="sudden"&&<p className="text-red-200">{t("Todos recebem cartas até possuir 24.","Everyone draws up to 24 cards.")}</p>}

@@ -9,6 +9,7 @@ import { DosLogo } from "@/components/dos/DosLogo";
 const games = [
   { key: "uno", logo: () => <Logo size="sm" className="!h-12 !w-full" /> },
   { key: "dos", logo: () => <DosLogo className="h-12 w-full" /> },
+  { key: "mercy", logo: () => <img src="/logo-uno-no-mercy.webp" alt="UNO No Mercy" className="h-12 w-full rounded object-contain"/> },
 ];
 
 export function RewardBalances({ wallet }: { wallet?: Wallet | null | undefined }) {

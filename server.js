@@ -218,7 +218,7 @@ async function handleRpc(req, res, url) {
       const profile = await rpc("whoami",{p_token:args.p_token});
       const {is_dev} = await rpc("dev_status",{p_token:args.p_token});
       const data = mercyRpc(fn,args,profile,is_dev);
-      if(fn!=="mercy_list")scheduleSave();
+      if(!["mercy_list","mercy_state"].includes(fn))scheduleSave();
       return json(res,200,{data});
     }
     const data = DOS_RPC.includes(fn) ? trackedRpc(fn,args,await rpc("whoami",{p_token:args.p_token})) : await (fn === "update_profile" ? saveProfile(args) : trackedRpc(fn, args));

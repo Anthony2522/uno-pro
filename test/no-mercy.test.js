@@ -1,0 +1,103 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {deck,COLORS,CARD_COUNTS,WILD_COUNTS,DEFAULT_RULES,start,act,tick,legal,publicView,botAction} from "../server/noMercy.js";
+import {mercyRooms,mercyRpc,recordMercyResult} from "../server/noMercyRooms.js";
+import {store} from "../server/game.js";
+const NOW=100000,rng=()=>.42;
+const players=(n=3)=>Array.from({length:n},(_,i)=>({id:String.fromCharCode(97+i),name:"Player "+i}));
+function fixture(n=3,rules={}){
+  const g=start(players(n),rules,NOW,rng);
+  g.turn="a";g.color="r";g.discard=["r3"];g.draw=Array(600).fill("g5");
+  for(const id of g.ids)g.hands[id]=["y1","g2","b3"];
+  return g;
+}
+const play=(g,id,card,more={})=>act(g,id,{type:"play",card,...more},NOW,rng);
+const take=(g,id)=>act(g,id,{type:"draw"},NOW,rng);
+test("No Mercy custom deck has exactly 223 cards and fixed seven-card deal for 20",()=>{
+  const d=deck();assert.equal(d.length,223);
+  for(const c of COLORS)for(const [s,n] of Object.entries(CARD_COUNTS))assert.equal(d.filter(x=>x===c+s).length,n);
+  for(const [s,n] of Object.entries(WILD_COUNTS))assert.equal(d.filter(x=>x===s).length,n);
+  const g=start(players(20),{},NOW,rng);assert.ok(g.ids.every(id=>g.hands[id].length===7));assert.equal(g.draw.length,82);assert.deepEqual(g.rules,DEFAULT_RULES);assert.equal(g.rules.nine,false);assert.equal(g.rules.cut,false);
+});
+test("draw until play, match symbol across colors; cannot pass without playing",()=>{
+  let g=fixture();g.hands.a=["b5"];g.draw=["b2","r7"];
+  assert.throws(()=>act(g,"a",{type:"end"},NOW),/PLAY_REQUIRED/);
+  g=take(g,"a");assert.equal(g.turn,"a");g=take(g,"a");assert.equal(g.turn,"a");assert.ok(legal(g,"a","r7"));
+  g.hands.a=["b3","b5"];g=play(g,"a","b3");assert.equal(g.turn,"b");assert.equal(g.color,"b");
+});
+test("draw stacking uses equal or higher attack across colors, never lowers the threshold",()=>{
+  let g=fixture();g.hands.a=["rD2","y1"];g.hands.b=["bD4","y1"];g.hands.c=["gD2","W6","y1"];
+  g=play(g,"a","rD2");assert.equal(g.debt,2);assert.equal(g.turn,"b");
+  g=play(g,"b","bD4");assert.equal(g.debt,6);assert.equal(g.minimum,4);assert.equal(g.last.lightning,true);
+  assert.equal(legal(g,"c","gD2"),false);g=play(g,"c","W6",{color:"g"});assert.equal(g.debt,12);assert.equal(g.minimum,6);
+  g=take(g,"a");assert.equal(g.hands.a.length,13);assert.equal(g.debt,0);assert.equal(g.turn,"b");
+});
+test("No Mercy doubles only the new attack and enables a +8 to counter +10",()=>{
+  let g=fixture();g.debt=10;g.minimum=10;g.hands.a=["W8","b3"];
+  assert.equal(legal(g,"a","W8"),false);assert.equal(legal(g,"a","W8",true),true);
+  g=play(g,"a","W8",{color:"y",double:true});assert.equal(g.debt,26);assert.equal(g.minimum,16);assert.equal(g.discard.at(-1),"W8~16");assert.equal(g.coins.a.noMercy,false);assert.equal(g.last.lightning,true);
+});
+test("25-card elimination pauses eight seconds, Mercy revives with seven and halo for five seconds",()=>{
+  let g=fixture(2);g.hands.a=Array(24).fill("b3");g=take(g,"a");
+  assert.equal(g.phase,"animation");assert.equal(g.event.type,"eliminated");assert.equal(g.event.count,25);assert.equal(g.event.until,NOW+8000);
+  assert.equal(tick(g,NOW+7999,rng),g);
+  g=tick(g,NOW+8000,rng);assert.equal(g.phase,"mercy-choice");assert.throws(()=>act(g,"b",{type:"revive"},NOW+8000),/NOT_ELIMINATED/);
+  g=act(g,"a",{type:"revive"},NOW+8000,rng);assert.equal(g.hands.a.length,7);assert.deepEqual(g.revived,["a"]);assert.equal(g.coins.a.mercy,false);
+  assert.equal(g.event.until,NOW+13000);g=tick(g,NOW+13000,rng);assert.equal(g.phase,"turn");assert.equal(g.out.includes("a"),false);
+  g.hands.a=Array(24).fill("b3");g.turn="a";g=act(g,"a",{type:"draw"},NOW+14000,rng);g=tick(g,NOW+22000,rng);assert.equal(g.phase,"finished");assert.equal(g.winner,"b");
+});
+test("voluntary Mercy consumes token, doesn't give a halo, leaves turn intact",()=>{
+  let g=fixture();g.hands.a=Array(20).fill("b3");g=act(g,"a",{type:"mercy"},NOW,rng);
+  assert.equal(g.hands.a.length,7);assert.equal(g.event.type,"mercy");assert.equal(g.event.until,NOW+5000);assert.deepEqual(g.revived,[]);assert.equal(g.coins.a.mercy,false);
+  g=tick(g,NOW+5000,rng);assert.equal(g.turn,"a");assert.throws(()=>act(g,"a",{type:"mercy"},NOW+5000,rng),/MERCY_USED/);
+});
+test("7 swaps and 0 passes hands in actual direction, excluding eliminated players",()=>{
+  let g=fixture(4);g.hands.a=["r7","r0","y2"];g.hands.b=["b1"];g.hands.c=["g1","g2"];g.hands.d=["y1","y3"];g.out=["d"];
+  g=play(g,"a","r7",{target:"c"});assert.deepEqual(g.hands.a,["g1","g2"]);assert.deepEqual(g.hands.c,["r0","y2"]);
+  g.turn="c";g.color="r";g.direction=-1;g=play(g,"c","r0");assert.deepEqual(g.hands.b,["y2"]);assert.deepEqual(g.hands.a,["b1"]);assert.deepEqual(g.hands.c,["g1","g2"]);assert.deepEqual(g.hands.d,["y1","y3"]);
+});
+test("discard-all preserves top, suppresses other effects, and wild discard selects color",()=>{
+  let g=fixture();g.hands.a=["rA","rD4","rR2","b2","WA","g1"];g=play(g,"a","rA");assert.equal(g.discard.at(-1),"rA");assert.equal(g.debt,0);assert.equal(g.direction,1);assert.deepEqual(g.hands.a,["b2","WA","g1"]);
+  g.turn="a";g=play(g,"a","WA",{color:"b"});assert.equal(g.discard.at(-1),"WA");assert.equal(g.color,"b");assert.deepEqual(g.hands.a,["g1"]);
+});
+test("sudden death fills all 20 hands to exactly 24, reusing discard or replenishing deck",()=>{
+  let g=start(players(20),{},NOW,rng);g.turn="a";g.hands.a=["WS","g1"];g=play(g,"a","WS",{color:"b"});
+  assert.equal(g.phase,"animation");assert.equal(g.event.type,"sudden");assert.ok(g.ids.every(id=>g.hands[id].length===24));assert.equal(g.discard.at(-1),"WS");
+});
+test("skip all, reverse in two-player game, reverse draw and ordinary skip",()=>{
+  let g=fixture(2);g.hands.a=["rR","b1"];g=play(g,"a","rR");assert.equal(g.turn,"a");assert.equal(g.direction,-1);
+  g=fixture();g.hands.a=["rX","b1"];g=play(g,"a","rX");assert.equal(g.turn,"a");
+  g=fixture();g.hands.a=["rR2","b1"];g=play(g,"a","rR2");assert.equal(g.turn,"c");assert.equal(g.debt,2);
+  g=fixture();g.hands.a=["rS","b1"];g=play(g,"a","rS");assert.equal(g.turn,"c");
+});
+test("optional repeated cards, numeric runs, nine and cut obey room settings",()=>{
+  let g=fixture();g.hands.a=["r2","g2","r3","b4"];g=play(g,"a","r2");assert.ok(g.combo);assert.ok(legal(g,"a","g2"));assert.ok(legal(g,"a","r3"));g=play(g,"a","g2");assert.equal(g.turn,"b");
+  g=fixture(3,{repeat:false,sequence:false});g.hands.a=["r2","g2","r3","b4"];g=play(g,"a","r2");assert.equal(g.turn,"b");
+  g=fixture(3,{nine:true});g.hands.a=["r9","b1"];g=play(g,"a","r9");assert.equal(g.phase,"nine");g=act(g,"b",{type:"nine"},NOW+100,rng);assert.equal(g.phase,"turn");assert.equal(g.hands.c.length,4);
+  g=fixture(3,{cut:true});g.hands.c=["r3","y1"];assert.equal(legal(g,"c","r3"),true);g=play(g,"c","r3");assert.equal(g.turn,"a");
+});
+test("UNO announcement and catch penalty are validated server-side",()=>{
+  let g=fixture();g.hands.a=["r2"];g.unoSince.a=NOW-4000;g=act(g,"b",{type:"catch",target:"a"},NOW,rng);assert.equal(g.hands.a.length,3);
+  g=fixture();g.hands.a=["r2"];g.unoSince.a=NOW-4000;g=act(g,"a",{type:"uno"},NOW,rng);assert.throws(()=>act(g,"b",{type:"catch",target:"a"},NOW,rng),/NO_UNO_VIOLATION/);
+});
+test("bots use Mercy only for revival or configured comeback and use double to survive",()=>{
+  let g=fixture();g.players[0].bot=true;g.hands.a=Array(20).fill("b3");g.hands.b=["y1"];assert.equal(botAction(g,"a",()=>.1).type,"mercy");assert.notEqual(botAction(g,"a",()=>.9).type,"mercy");
+  g=fixture();g.players[0].bot=true;g.hands.a=["W8",...Array(17).fill("b3")];g.debt=10;g.minimum=10;
+  const action=botAction(g,"a",rng);assert.equal(action.type,"play");assert.equal(action.double,true);
+  g=fixture(2);g.players[0].bot=true;g.hands.a=Array(24).fill("b3");g=take(g,"a");g=tick(g,NOW+8000,rng);assert.equal(g.event.type,"revived");assert.equal(g.hands.a.length,7);
+});
+test("rooms use isolated map, hide opponent hands, authenticate host operations, support public spectator and record once",()=>{
+  mercyRooms.clear();const a={guest_id:"a-mercy-test",nickname:"A"},b={guest_id:"b-mercy-test",nickname:"B"},c={guest_id:"c-mercy-test",nickname:"C"};
+  store.guestsById.set(a.guest_id,{id:a.guest_id});store.guestsById.set(b.guest_id,{id:b.guest_id});
+  try{
+    const room=mercyRpc("mercy_create",{name:"No Mercy test",max:2,public:true},a,false,NOW);assert.match(room.code,/^M[A-F0-9]{6}$/);
+    mercyRpc("mercy_join",{code:room.code},b,false,NOW);assert.throws(()=>mercyRpc("mercy_start",{code:room.code},b,false,NOW),/NOT_HOST/);
+    const game=mercyRpc("mercy_start",{code:room.code},a,false,NOW);assert.equal(game.game.hand.length,7);assert.equal("hands" in game.game,false);
+    const spectator=mercyRpc("mercy_join",{code:room.code},c,false,NOW);assert.equal(spectator.game.hand.length,0);assert.equal(spectator.count,2);
+    const r=mercyRooms.get(room.code);r.game.hands[a.guest_id]=["r2"];r.game.color="r";r.game.turn=a.guest_id;
+    mercyRpc("mercy_action",{code:room.code,seq:r.game.seq,action:{type:"play",card:"r2"}},a,false,NOW);
+    assert.equal(r.game.winner,a.guest_id);assert.deepEqual(store.guestsById.get(a.guest_id).online_stats.mercy,{played:1,wins:1});assert.equal(recordMercyResult(r),false);
+    assert.throws(()=>mercyRpc("mercy_delete",{code:room.code},b,false,NOW),/DEV_ACCESS_DENIED/);
+    mercyRpc("mercy_delete",{code:room.code},a,true,NOW);assert.equal(mercyRooms.has(room.code),false);
+  }finally{mercyRooms.clear();store.guestsById.delete(a.guest_id);store.guestsById.delete(b.guest_id)}
+});

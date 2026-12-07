@@ -39,6 +39,6 @@ button.mercy-card:disabled{opacity:.55;cursor:not-allowed}
 .mercy-lightning{position:absolute;inset:-35px;pointer-events:none;animation:mercy-lightning 1.7s ease-out both;filter:drop-shadow(0 0 6px #fff) drop-shadow(0 0 10px #fb3255)}
 @keyframes mercy-lightning{0%,15%{opacity:1;transform:scale(.7)}35%{opacity:.85;transform:scale(1.12)}100%{opacity:0;transform:scale(1.4)}}
 .mercy-sudden-cards{display:flex;gap:2px;justify-content:center;flex-wrap:wrap}
-.mercy-sudden-cards .mercy-card{width:27px;animation:mercy-deal .65s both}
+.mercy-sudden-cards .mercy-card{width:27px}.mercy-sudden-slot{animation:mercy-deal .65s both}
 @keyframes mercy-deal{from{opacity:0;transform:translateY(-55px) scale(.4) rotate(-24deg)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.mercy-theme *{animation-duration:.001ms!important;transition-duration:.001ms!important}}

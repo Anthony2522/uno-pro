@@ -34,9 +34,10 @@ function closeNine(g,now,rng){const n=g.nine;if(!n)return;for(const id of n.elig
 function end(g,now,rng){const combo=g.combo,id=g.turn;if(!combo)fail("PLAY_REQUIRED");const nines=combo.nines||0;const target=combo.replay?id:next(g,id,1+(combo.skips||0));resetTurn(g,target,now);if(g.rules.nine&&nines&&active(g).length>=3&&!g.debt){g.phase="nine";g.nine={source:id,count:nines,eligible:active(g).filter(x=>x!==id),pressed:[],deadline:now+9200,botAt:now+1500};}else scheduleElimination(g,now);}
 export function start(players,options={},now=Date.now(),rng=Math.random){
   if(!Array.isArray(players)||players.length<2||players.length>MAX_PLAYERS||new Set(players.map(p=>p.id)).size!==players.length)fail("INVALID_PLAYERS");
-  const ids=players.map(p=>p.id),rules=rulesFor(options),g={ids,players:players.map(p=>({id:p.id,bot:!!p.bot,hard:p.hard!==false})),rules,hands:Object.fromEntries(ids.map(id=>[id,[]])),draw:shuffle(deck(),rng),discard:[],out:[],eliminatedOrder:[],revived:[],coins:Object.fromEntries(ids.map(id=>[id,{mercy:rules.coins,noMercy:rules.coins}])),uno:{},unoSince:{},turn:ids[0],direction:1,color:"r",debt:0,minimum:0,combo:null,phase:"turn",event:null,nine:null,winner:null,placement:[],seq:0,deadline:now+20000,botAt:now+1200,now,last:null};
+  const ids=players.map(p=>p.id),rules=rulesFor(options),g={ids,players:players.map(p=>({id:p.id,name:p.name,avatar_index:p.avatar_index,avatar_url:p.avatar_url,bot:!!p.bot,hard:p.hard!==false})),rules,hands:Object.fromEntries(ids.map(id=>[id,[]])),draw:shuffle(deck(),rng),discard:[],out:[],eliminatedOrder:[],revived:[],coins:Object.fromEntries(ids.map(id=>[id,{mercy:rules.coins,noMercy:rules.coins}])),uno:{},unoSince:{},turn:ids[0],direction:1,color:"r",debt:0,minimum:0,combo:null,phase:"turn",event:null,nine:null,winner:null,placement:[],seq:0,deadline:now+20000,botAt:now+1200,now,last:null};
+  const i=g.draw.findIndex(c=>numeric(c)&&!["0","7"].includes(symbol(c)));g.discard=[g.draw.splice(i,1)[0]];g.color=colorOf(top(g));
   for(const id of ids)draw(g,id,INITIAL_CARDS,rng);
-  const i=g.draw.findIndex(c=>numeric(c)&&!["0","7"].includes(symbol(c)));g.discard=[g.draw.splice(i,1)[0]];g.color=colorOf(top(g));return g;
+  return g;
 }
 function compatible(g,c){return !colorOf(c)||colorOf(c)===g.color||symbol(c)===symbol(top(g));}
 function comboMode(g,c){const b=g.combo;if(!b)return null;const s=symbol(c),prev=symbol(b.last);if(s===symbol(b.first)&&g.rules.repeat&&b.mode!=="sequence")return "repeat";const d=Number(s)-Number(prev);if(g.rules.sequence&&numeric(c)&&numeric(b.last)&&colorOf(c)===colorOf(b.last)&&Math.abs(d)===1&&b.mode!=="repeat"&&(!b.step||Math.sign(d)===b.step))return "sequence";return null;}
@@ -117,9 +118,14 @@ export function botAction(g,id,rng=Math.random,hard=true,allowCoins=true){
   if(allowCoins&&g.coins[id].mercy&&!g.combo&&others.length<=2&&count>18&&others.some(x=>g.hands[x].length<=3)&&rng()<.2)return {type:"mercy"};
   const available=g.hands[id].filter(c=>legal(g,id,c));
   const target=next(g,id),doubles=allowCoins?g.hands[id].filter(c=>legal(g,id,c,true)):[];let double=false,card=null;
-  if(doubles.length&&(!available.length||available.every(c=>c===doubles[0]))){
-    const dangerous=g.debt+count>23;
-    card=doubles.sort((a,b)=>attack(b)-attack(a)).find(c=>dangerous||g.hands[target].length+g.debt+attack(c)*2>=25);
+  if(doubles.length){
+    const dangerous=g.debt>0&&g.debt+count>23;
+    card=doubles.sort((a,b)=>attack(b)-attack(a)).find(c=>{
+      if(available.some(other=>other!==c))return false;
+      const reversed=["R2","WR4"].includes(symbol(c));
+      const victim=reversed?next({...g,direction:-g.direction},id):target;
+      return dangerous||g.hands[victim].length+g.debt+attack(c)*2>=25;
+    });
     double=!!card;
   }
   if(!card&&available.length){card=hard?available.slice().sort((a,b)=>(attack(b)*2+(symbol(b)==="A"?g.hands[id].filter(x=>colorOf(x)===colorOf(b)).length:0))-(attack(a)*2+(symbol(a)==="A"?g.hands[id].filter(x=>colorOf(x)===colorOf(a)).length:0)))[0]:available[Math.floor(rng()*available.length)];}
@@ -141,6 +147,9 @@ export function tick(state,now=Date.now(),rng=Math.random){
     else if(now>=g.nine.botAt){const p=g.players.find(p=>p.bot&&g.nine.eligible.includes(p.id)&&!g.nine.pressed.includes(p.id));if(!p)return state;return act(state,p.id,{type:"nine"},now,rng);}
     else return state;
   }else if(g.phase==="turn"){
+    const catcher=g.players.find(p=>p.bot&&alive(g,p.id));
+    const offender=catcher&&active(g).find(id=>id!==catcher.id&&g.hands[id].length===1&&!g.uno[id]&&now-(g.unoSince[id]??now)>=4000);
+    if(offender)return act(state,catcher.id,{type:"catch",target:offender},now,rng);
     const p=g.players.find(p=>p.id===g.turn);
     if(p?.bot&&now>=g.botAt){const a=botAction(g,p.id,rng,p.hard);if(a)return act(state,p.id,a,now,rng);}
     else if(now>=g.deadline){const a=botAction(g,g.turn,rng,true,false);if(a)return act(state,g.turn,a,now,rng);}
