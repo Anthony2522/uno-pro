@@ -31,10 +31,10 @@ export function PublicRooms({ onCreate }: { onCreate: () => void }) {
     catch(e){toast.error(String((e as Error).message))}
   };
 
-  return <LobbyRoomList rooms={rooms} offline={offline} refresh={refresh} recoverable={recoverable} tick={tick} onCreate={onCreate} onDelete={isDev?deletePublic:undefined}/>;
+  return <LobbyRoomList rooms={rooms} offline={offline} refresh={refresh} recoverable={recoverable} tick={tick} onCreate={onCreate} onDelete={isDev?deletePublic:undefined} allowFullJoin={isDev}/>;
 }
 
-export function LobbyRoomList({rooms,offline,refresh,recoverable=[],tick=Date.now(),onCreate,onDelete,onJoin,onlineDisabled=false,art}:{rooms:PublicRoom[]|null;offline:boolean;refresh:()=>void|Promise<void>;recoverable?:RejoinableRoom[];tick?:number;onCreate:()=>void;onDelete?:((code:string,name:string)=>void|Promise<void>)|undefined;onJoin?:(code:string)=>void;onlineDisabled?:boolean;art?:React.ReactNode}){
+export function LobbyRoomList({rooms,offline,refresh,recoverable=[],tick=Date.now(),onCreate,onDelete,onJoin,onlineDisabled=false,allowFullJoin=false,art}:{rooms:PublicRoom[]|null;offline:boolean;refresh:()=>void|Promise<void>;recoverable?:RejoinableRoom[];tick?:number;onCreate:()=>void;onDelete?:((code:string,name:string)=>void|Promise<void>)|undefined;onJoin?:(code:string)=>void;onlineDisabled?:boolean;allowFullJoin?:boolean;art?:React.ReactNode}){
   const {language}=useLanguage();
   return (
     <section aria-labelledby="public-rooms-title" className="glass rounded-3xl p-4 sm:p-6">
@@ -123,7 +123,7 @@ export function LobbyRoomList({rooms,offline,refresh,recoverable=[],tick=Date.no
                 {onDelete&&<Button variant="glass" size="icon" aria-label={`Excluir sala ${r.name}`}
                   title="Excluir sala" onClick={()=>void onDelete(r.code,r.name)}
                   className="shrink-0 text-destructive hover:bg-destructive/15"><Trash2 className="size-4"/></Button>}
-                {!playing && full ? (
+                {!playing && full && !allowFullJoin ? (
                   <Button variant="soft" disabled className="h-11 rounded-xl">Cheia</Button>
                 ) : onJoin ? (
                   <Button variant="cyan" className="h-11 rounded-xl px-5" disabled={onlineDisabled} onClick={()=>onJoin(r.code)}>{language==="en"?"Join":"Entrar"}</Button>
