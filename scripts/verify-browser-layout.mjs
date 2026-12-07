@@ -19,7 +19,7 @@ function makeFixture(n){
   const game=store.roomsByCode.get(code).game,order=game.turn_order;
   game.turn_idx=(order.indexOf(host.guest_id)+Math.floor(n/2))%n;
   game.deal_ends_at=0;game.turn_started_at=Date.now();game.round_ends_at=null;
-  return {host,code,active:order[game.turn_idx]};
+  return {host,code,active:order[game.turn_idx],game,players};
 }
 async function pageFor(guest,viewport){
   const page=await browser.newPage({viewport,deviceScaleFactor:1});
@@ -49,17 +49,65 @@ try{
           const discard=document.querySelector("[data-discard-pile]").getBoundingClientRect();
           return {avatarTop:avatar.top,ringTop:ring.top,arenaTop:arena.top,headerBottom:header.bottom,
             portalX:(portal.left+portal.right)/2,pilesX:(draw.left+discard.right)/2,portalWidth:portal.width,
-            avatarScale:getComputedStyle(el.querySelector(".uno-seat-avatar")).scale};
+            avatarScale:getComputedStyle(el.querySelector(".uno-seat-avatar")).scale,
+            meteor:!!document.querySelector(".uno-meteor"),portalHeight:portal.height};
         });
         const id=n+"players-"+viewport.width+"x"+viewport.height;
         if([2,4,8,20].includes(n))await page.screenshot({path:"layout-screenshots/"+id+".png"});
         assert.ok(rect.avatarTop>=Math.max(rect.headerBottom,rect.arenaTop)-1,id+" avatar overlaps header "+JSON.stringify(rect));
         assert.ok(rect.ringTop>=Math.max(rect.headerBottom,rect.arenaTop)-2,id+" ring overlaps header "+JSON.stringify(rect));
         assert.ok(parseFloat(rect.avatarScale)>1.4,id+" active avatar must grow");
-        assert.ok(rect.portalWidth>100&&Math.abs(rect.portalX-rect.pilesX)<12,id+" portal must sit under both piles");
+        assert.ok(rect.portalWidth>=230&&rect.portalHeight/rect.portalWidth>.7&&Math.abs(rect.portalX-rect.pilesX)<12,id+" portal must sit under both piles");
+        assert.ok(rect.meteor,id+" meteor layer missing");
         console.log("Layout verified",id,JSON.stringify(rect));
       }finally{await page.close();}
     }
+  }
+  // Live turn changes: idle seats remain on the ellipse; only active top seat shifts.
+  {
+    const {host,code,game,active}=makeFixture(8);
+    const page=await pageFor(host,{width:390,height:844});
+    try{
+      await page.goto(origin+"/sala/"+code,{waitUntil:"domcontentloaded"});
+      const seat=page.locator('[data-player-seat="'+active+'"]');
+      await seat.locator(".uno-turn-ring").waitFor({state:"visible"});
+      await page.waitForTimeout(380);
+      const activeTop=await seat.evaluate(el=>el.getBoundingClientRect().top);
+      game.turn_idx=game.turn_order.indexOf(host.guest_id);
+      game.turn_started_at=Date.now();
+      game.seq++;
+      await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
+      await seat.locator(".uno-turn-ring").waitFor({state:"detached",timeout:15000});
+      await page.waitForTimeout(380);
+      const idleTop=await seat.evaluate(el=>el.getBoundingClientRect().top);
+      assert.ok(idleTop<activeTop-4,"only the active top seat shifts down");
+      const resting=await page.locator(".uno-seat-ring .uno-seat:not(.uno-local-seat)").evaluateAll(els=>els.map(e=>parseFloat(getComputedStyle(e).top)));
+      assert.ok(new Set(resting.map(y=>Math.round(y))).size>=4,"idle seats must form a continuous oval");
+      game.pending_draw=6;game.pending_draw_deadline=Date.now()+20000;game.seq++;
+      await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
+      const dock=page.locator("[data-arena-notice-dock]");
+      await dock.locator(".uno-debt-panel").waitFor({state:"visible",timeout:15000});
+      const overlap=await dock.evaluate(el=>{
+        const a=el.getBoundingClientRect();
+        return [...document.querySelectorAll(".uno-seat-ring .uno-seat:not(.uno-local-seat) .uno-seat-avatar")].some(b=>{
+          const r=b.getBoundingClientRect();return a.left<r.right&&a.right>r.left&&a.top<r.bottom&&a.bottom>r.top;
+        });
+      });
+      assert.equal(overlap,false,"debt panel must not cover opponents");
+      assert.equal(await page.locator(".uno-turn-clock-slot [data-draw-total]").textContent(),"+6");
+      await page.screenshot({path:"layout-screenshots/debt-dock.png"});
+      game.pending_draw=0;game.pending_draw_deadline=null;
+      game.placement_notice={id:active,name:"Jogador vencedor",rank:1,at:Date.now()};game.seq++;
+      await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
+      const notice=page.locator("[data-placement-notice]");
+      await notice.waitFor({state:"visible",timeout:12000});
+      await notice.click();await notice.waitFor({state:"detached"});
+      game.placement_notice={id:active,name:"Outro vencedor",rank:2,at:Date.now()};game.seq++;
+      await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
+      await notice.waitFor({state:"visible",timeout:12000});
+      await notice.waitFor({state:"detached",timeout:4500});
+      console.log("Oval, debt dock and victory dismissal/expiry verified");
+    }finally{await page.close();}
   }
   const guest=rpc("register_guest",{p_nickname:"Comparar lobby"});
   for(const route of ["/uno","/dos"]){

@@ -868,6 +868,7 @@ function finishEmptyHand(r,id){
   g.turn_order=g.turn_order.filter(p=>p!==id);
   g.turn_idx=Math.max(0,g.turn_order.indexOf(target));
   g.last_action={type:"placement",by:id,name:name(id),rank:g.placements.at(-1)?.rank??1};
+  g.placement_notice={id,name:name(id),rank:g.placements.at(-1)?.rank??1,at:clock()};
   if(g.nine)g.nine.eligible=g.nine.eligible.filter(p=>p!==id);
   resolveDebt(r);bump(r);return {ok:true,won:true,continued:true};
 }
@@ -1384,7 +1385,7 @@ export function proRpc(fn,args={}){
     }
     const result=originalRpc(fn,args),g=r.game;
     r.winners_target=Math.min(r.winners_target??2,g.turn_order.length-1);
-    Object.assign(g,{turn_cards:[],turn_mode:null,turn_step:0,pending_draw:0,pending_draw_deadline:null,pending_uncounterable:false,pending_source:null,nine:null,effects:[],event_seq:0,last_draw_by_id:{},draw_nonce:0,bot_cut:null,bot_move:null,visual_until:0,offline_since:null,card_moves:[],card_move_seq:0,draw_moves:[],draw_move_seq:0,public_history:{},turn_start_color:g.current_color,winners_target:r.winners_target,round_ends_at:null,timeout_counts:{},private_notices:{},private_notice_seq:0,powerless_target:null,powerless_remaining:[],last_wild:null,mirror_played_as:null,roach_chains:{},lock_target:null,lock_color:null,lock_remaining:[],shields:{},swords:{},turn_sword_bonus:0,pending_sword_bonus:0,pending_sword_source:null,solo_paused_at:null,solo_recovery_until:null,solo_force_pause:false,beer_remaining:[],beer_resolving:false,beer_due:null,vortex_queue:null,wild_pending_color:null,wild_pending_since:null,detective_pending_color:null,detective_pending_target:null,detective_target_since:null,machine_gun_hits:[],machine_gun_new_by_id:{},machine_gun_seq:0,skip_reaction:null,skip_carry:0});
+    Object.assign(g,{turn_cards:[],turn_mode:null,turn_step:0,pending_draw:0,pending_draw_deadline:null,pending_uncounterable:false,pending_source:null,nine:null,effects:[],event_seq:0,last_draw_by_id:{},draw_nonce:0,bot_cut:null,bot_move:null,visual_until:0,offline_since:null,card_moves:[],card_move_seq:0,draw_moves:[],draw_move_seq:0,public_history:{},turn_start_color:g.current_color,winners_target:r.winners_target,placement_notice:null,round_ends_at:null,timeout_counts:{},private_notices:{},private_notice_seq:0,powerless_target:null,powerless_remaining:[],last_wild:null,mirror_played_as:null,roach_chains:{},lock_target:null,lock_color:null,lock_remaining:[],shields:{},swords:{},turn_sword_bonus:0,pending_sword_bonus:0,pending_sword_source:null,solo_paused_at:null,solo_recovery_until:null,solo_force_pause:false,beer_remaining:[],beer_resolving:false,beer_due:null,vortex_queue:null,wild_pending_color:null,wild_pending_since:null,detective_pending_color:null,detective_pending_target:null,detective_target_since:null,machine_gun_hits:[],machine_gun_new_by_id:{},machine_gun_seq:0,skip_reaction:null,skip_carry:0});
     // New game clients opt into a synchronized eight-second opening. Legacy engine
     // callers retain immediate starts for backwards compatibility.
     if(args.p_deal_animation===true){
@@ -1402,6 +1403,7 @@ export function proRpc(fn,args={}){
     if(g&&result.game){result.game.deal_ends_at=g.deal_ends_at?stamp(g.deal_ends_at):null;result.game.turn_cards=[...(g.turn_cards||[])];result.game.pending_draw=g.pending_draw||0;
        result.game.pending_draw_deadline=g.pending_draw&&g.pending_draw_deadline!=null?stamp(g.pending_draw_deadline):null;
        result.game.round_ends_at=g.round_ends_at?stamp(g.round_ends_at):null;
+       result.game.placement_notice=g.placement_notice&&!g.round_ends_at&&g.status==="playing"?{...g.placement_notice,at:stamp(g.placement_notice.at)}:null;
       result.game.nine=g.nine?{source:g.nine.source,count:g.nine.count,eligible:[...g.nine.eligible],pressed:[...g.nine.pressed],deadline:stamp(g.nine.deadline)}:null;
       result.game.effects=[...(g.effects||[])];
       result.game.action_locked_until=activeNotification(g) && actionLocked(g)

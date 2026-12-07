@@ -306,8 +306,38 @@ function RoomPage() {
       </div>}
       {penaltyEffects.map(e=><PenaltyFlight key={effectId(g?.round??0,e.id)} target={e.target!} amount={e.n!} at={e.show_at}/>)}
       {negationEffects.map(e=><div key={effectId(g?.round??0,e.id)} className="uno-negation-symbol" role="status" aria-label={language==="en"?"Effect negated":"Efeito anulado"}><ShieldOff/></div>)}
-      {visibleEffects.length>0&&(
-        <div className="pointer-events-none fixed inset-x-0 top-[11rem] sm:top-[12rem] z-[54] mx-auto flex w-full max-w-lg flex-col gap-2 px-3" role="status" aria-live="polite">
+      {playing && (g?.effects||[]).some(e=>e.type==="sword_strike"&&
+        !dismissedEffects.has(effectId(g?.round??0,e.id))&&
+        effectsClock>=e.show_at&&effectsClock<e.show_at+2400) && (
+        <div className="uno-sword-attack pointer-events-none fixed inset-0 z-[77] flex items-center justify-center overflow-hidden" role="status" aria-live="polite">
+          <div className="uno-sword-burst" aria-hidden />
+          <Sword className="uno-sword-blade h-[min(42vw,220px)] w-[min(42vw,220px)] text-amber-200 drop-shadow-[0_0_25px_rgba(255,195,50,0.95)]" strokeWidth={2.4} aria-hidden />
+          <div className="uno-sword-impact absolute bottom-[28%] rounded-xl bg-navy/90 px-4 py-2 text-center font-display text-sm font-black text-amber-200 shadow-glow">
+            {language==="en"?"SWORD STRIKE!":"GOLPE DE ESPADA!"}
+          </div>
+        </div>
+      )}
+      {shieldDefenses.length>0 && (
+        <div className="pointer-events-none fixed inset-0 z-[76] flex flex-col items-center justify-center gap-3 px-3">
+          {shieldDefenses.map(e=>(
+            <div key={e.id} role="status" className="uno-shield-defense flex w-full max-w-lg flex-col items-center gap-2 rounded-3xl border-2 border-cyan/80 bg-navy/95 px-6 py-5 text-center shadow-glow-cyan">
+              <div className="uno-shield-shatter relative h-28 w-28" aria-hidden="true">
+                <Shield className="uno-shield-left absolute inset-0 h-full w-full text-cyan" strokeWidth={2.8}/>
+                <Shield className="uno-shield-right absolute inset-0 h-full w-full text-cyan" strokeWidth={2.8}/>
+                <svg className="uno-shield-fracture absolute inset-0 h-full w-full" viewBox="0 0 100 100" fill="none" aria-hidden="true">
+                  <path d="M48 6L57 32L43 50L58 67L49 95" stroke="white" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/>
+                </svg>
+              </div>
+              <p className="uno-shield-text font-display text-lg font-black text-white sm:text-2xl">
+                {language==="en"?`${e.target_name??e.name} was protected by the Shield`:`${e.target_name??e.name} foi defendido(a) pelo Escudo`}
+              </p>
+            </div>
+          ))}
+        </div>
+      )}
+      {state.members.find(m=>m.id===state.me)?.spectator && <div role="status" className="mx-auto mb-3 w-full max-w-5xl rounded-xl border border-cyan/40 bg-cyan/10 px-4 py-3 text-sm font-semibold text-cyan">{language==="en"?"Match in progress: you are in the waiting queue. Please wait for the next round.":"Partida em andamento, você está na fila de espera. Aguarde a próxima partida."}</div>}
+      {playing ? <GameTable state={state} busy={busy} actions={actions} notices={visibleEffects.length>0?(
+        <div className="uno-effect-dock w-full" role="status" aria-live="polite">
           {visibleEffects.map(e=>(
             <div key={e.id}
               className={"glass-strong flex min-h-12 flex-wrap items-center gap-3 rounded-2xl border border-cyan/40 bg-navy/95 px-3 py-2 text-sm shadow-glow animate-pop uno-notice-"+e.type}>
@@ -363,38 +393,7 @@ function RoomPage() {
             </div>
           ))}
         </div>
-      )}
-      {playing && (g?.effects||[]).some(e=>e.type==="sword_strike"&&
-        !dismissedEffects.has(effectId(g?.round??0,e.id))&&
-        effectsClock>=e.show_at&&effectsClock<e.show_at+2400) && (
-        <div className="uno-sword-attack pointer-events-none fixed inset-0 z-[77] flex items-center justify-center overflow-hidden" role="status" aria-live="polite">
-          <div className="uno-sword-burst" aria-hidden />
-          <Sword className="uno-sword-blade h-[min(42vw,220px)] w-[min(42vw,220px)] text-amber-200 drop-shadow-[0_0_25px_rgba(255,195,50,0.95)]" strokeWidth={2.4} aria-hidden />
-          <div className="uno-sword-impact absolute bottom-[28%] rounded-xl bg-navy/90 px-4 py-2 text-center font-display text-sm font-black text-amber-200 shadow-glow">
-            {language==="en"?"SWORD STRIKE!":"GOLPE DE ESPADA!"}
-          </div>
-        </div>
-      )}
-      {shieldDefenses.length>0 && (
-        <div className="pointer-events-none fixed inset-0 z-[76] flex flex-col items-center justify-center gap-3 px-3">
-          {shieldDefenses.map(e=>(
-            <div key={e.id} role="status" className="uno-shield-defense flex w-full max-w-lg flex-col items-center gap-2 rounded-3xl border-2 border-cyan/80 bg-navy/95 px-6 py-5 text-center shadow-glow-cyan">
-              <div className="uno-shield-shatter relative h-28 w-28" aria-hidden="true">
-                <Shield className="uno-shield-left absolute inset-0 h-full w-full text-cyan" strokeWidth={2.8}/>
-                <Shield className="uno-shield-right absolute inset-0 h-full w-full text-cyan" strokeWidth={2.8}/>
-                <svg className="uno-shield-fracture absolute inset-0 h-full w-full" viewBox="0 0 100 100" fill="none" aria-hidden="true">
-                  <path d="M48 6L57 32L43 50L58 67L49 95" stroke="white" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/>
-                </svg>
-              </div>
-              <p className="uno-shield-text font-display text-lg font-black text-white sm:text-2xl">
-                {language==="en"?`${e.target_name??e.name} was protected by the Shield`:`${e.target_name??e.name} foi defendido(a) pelo Escudo`}
-              </p>
-            </div>
-          ))}
-        </div>
-      )}
-      {state.members.find(m=>m.id===state.me)?.spectator && <div role="status" className="mx-auto mb-3 w-full max-w-5xl rounded-xl border border-cyan/40 bg-cyan/10 px-4 py-3 text-sm font-semibold text-cyan">{language==="en"?"Match in progress: you are in the waiting queue. Please wait for the next round.":"Partida em andamento, você está na fila de espera. Aguarde a próxima partida."}</div>}
-      {playing ? <GameTable state={state} busy={busy} actions={actions} /> : <WaitingRoom state={state} busy={busy} onStart={start} onAddBot={(difficulty)=>act(()=>api.addBot(token,code,difficulty))} onRemoveBot={(id)=>act(()=>api.removeBot(token,code,id))}
+      ):null} /> : <WaitingRoom state={state} busy={busy} onStart={start} onAddBot={(difficulty)=>act(()=>api.addBot(token,code,difficulty))} onRemoveBot={(id)=>act(()=>api.removeBot(token,code,id))}
         onUpdateWinners={updateWinners}
         onUpdateSettings={async (startingCards:number,rules:RuleSettings,cards:CardSettings)=>{
           await api.updateRoomSettings(token,code,startingCards,rules,cards);

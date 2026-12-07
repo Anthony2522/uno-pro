@@ -93,7 +93,8 @@ test("direção animada no descarte e avisos de cor/volta ocultos",()=>{
   assert.doesNotMatch(describe,/sentido invertido/);
   assert.match(server,/effect\(r,"reverse"/);
   assert.match(server,/effect\(r,"color_wave"/);
-  assert.match(route,/top-\[11rem\] sm:top-\[12rem\]/);
+  assert.match(route,/className="uno-effect-dock w-full"/);
+  assert.match(route,/<GameTable[^\n]*notices=/);
 });
 test("mensagem de impossibilidade de revide e congelamento final têm versões em inglês",()=>{
   const board=read("src/components/uno/GameTable.tsx");
@@ -276,7 +277,8 @@ test("opponent turn flame is light blue; local turn hides profile and restores b
   assert.match(css,/uno-avatar-fire\{[^}]*z-index:-1/);
   assert.match(css,/uno-seat-active \.uno-seat-avatar\{scale:1\.6/);
   assert.match(css,/\.uno-avatar-fire i, \.uno-local-flames i\{[^}]*animation:uno-hand-fire/);
-  assert.match(css,/uno-avatar-fire\{[^}]*clip-path:inset/);
+  assert.match(css,/uno-avatar-fire\{[^}]*mask-image:radial-gradient/);
+  assert.doesNotMatch(css,/uno-avatar-fire\{[^}]*clip-path:/);
   assert.match(css,/uno-seat-name,\.uno-photo-game \.uno-seat-ring \[data-seat-cards\]\{position:relative;z-index:3;background:#0a1439/);
   assert.match(css,/uno-seat-active \.uno-seat-name\{[^}]*background:#08112f;color:white/);
   assert.match(flame,/linearGradient/);
@@ -298,7 +300,9 @@ test("duel top avatar keeps its enlarged portrait inside the arena; only local p
   const board=read("src/components/uno/GameTable.tsx");
   const css=read("src/styles.css");
   assert.match(board,/headToHead=!isSpectator&&seatIds\.length===2/);
-  assert.ok(board.includes("top:`max(${pos?.y??10}%, calc(var(--safe-seat-size) * 1.1 + 48px))`"));
+  assert.match(board,/const seatTop=turn\?`max\(\$\{idleTop\}, calc\(var\(--safe-seat-size\) \* 1\.1 \+ 56px\)\)`\:idleTop/);
+  assert.match(board,/top:seatTop/);
+  assert.match(css,/--idle-seat-top:max\(10%,calc/);
   assert.match(css,/--safe-seat-size:var\(--seat-size\)/);
   assert.match(css,/--safe-seat-size:min\(var\(--seat-size\),29px\)/);
   assert.match(css,/uno-seat-active \.uno-seat-avatar\{scale:1\.6/);
@@ -400,4 +404,15 @@ test("detective dialog follows committed server state and ranks public card coun
   assert.match(board,/a\.card_count-b\.card_count/);
   assert.match(board,/actions\.chooseDetectiveTarget\(player\.id\)/);
   assert.doesNotMatch(board,/setPendingDetective/);
+});
+
+test("arena notices occupy a separate lane and victory has a dismissible three-second lifetime",()=>{
+  const board=read("src/components/uno/GameTable.tsx"),css=read("src/styles.css"),space=read("src/components/uno/ArenaSpace.tsx");
+  assert.ok(board.indexOf("data-arena-notice-dock")>board.indexOf("</section>\n      {dealing"));
+  assert.match(css,/\.uno-debt-panel \{ position:relative/);
+  assert.match(board,/Date\.parse\(placementNotice\.at\)\+3000/);
+  assert.match(board,/onClick=\{\(\)=>setDismissedPlacement\(placementKey\)\}/);
+  assert.match(space,/uno-meteor-field/);
+  assert.match(css,/uno-meteor-flight/);
+  assert.match(css,/uno-deck-vortex\{[^}]*scaleY\(\.76\)/);
 });
