@@ -4,9 +4,10 @@ import { MercyDischarge, MercyEventOverlay, MercySwapAnimation } from "./MercyEf
 import {GameTable,type GameActions,type TableVariant} from "@/components/uno/GameTable";
 import type {RoomState} from "@/lib/uno/api";
 import {DEFAULT_CARD_SETTINGS} from "@/lib/uno/cardSettings";
-import {Skull,HelpCircle} from "lucide-react";
+import {Skull} from "lucide-react";
 import {Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription,DialogTrigger} from "@/components/ui/dialog";
-import {Button} from "@/components/ui/button";
+import {MercyHandGuide} from "./MercyManual";
+export {MercyManual} from "./MercyManual";
 import {ColorPicker} from "@/components/uno/ColorPicker";
 import {PlayerAvatar} from "@/components/uno/PlayerAvatar";
 import {useLanguage} from "@/lib/uno/i18n";
@@ -23,22 +24,6 @@ export function MercyRulesFields({rules,onChange}:{rules:MercyRules;onChange:(r:
   const {language}=useLanguage(),en=language==="en";
   const labels:[keyof MercyRules,string,string][]=[["repeat","Cartas repetidas","Repeated cards"],["sequence","Sequência numérica","Number sequences"],["nine","Regra do 9","Nine rule"],["cut","Corte","Jump-in"],["coins","Fichas Mercy / No Mercy","Mercy / No Mercy tokens"]];
   return <div className="grid gap-2">{labels.map(([key,pt,eng])=><label key={key} className="flex items-center justify-between gap-3 rounded-lg bg-white/5 p-3 text-sm"><span>{en?eng:pt}</span><input type="checkbox" checked={rules[key]} onChange={e=>onChange({...rules,[key]:e.target.checked})} className="size-5 accent-red-500"/></label>)}</div>;
-}
-export function MercyManual(){
-  const {language}=useLanguage(),en=language==="en";
-  return <Dialog><DialogTrigger asChild><Button variant="glass" size="iconLg" aria-label={en?"How to play":"Como jogar"}><HelpCircle/></Button></DialogTrigger>
-    <DialogContent className="mercy-theme glass-strong max-h-[90dvh] max-w-lg overflow-y-auto rounded-3xl">
-      <DialogHeader><DialogTitle>UNO No Mercy</DialogTitle><DialogDescription>{en?"Custom rules · 223 cards":"Regras personalizadas · 223 cartas"}</DialogDescription></DialogHeader>
-      <div className="space-y-4 text-sm">
-        <p>{en?"2–20 players, seven cards each. Match color, number or symbol. Draw as many as needed; play a card to finish your turn. Say UNO with one card. Win by emptying your hand or being the last survivor.":"2 a 20 jogadores, 7 cartas iniciais. Combine cor, número ou símbolo. Compre quantas cartas quiser, mas precisa jogar para passar a vez. Anuncie UNO com uma carta. Vence quem ficar sem cartas ou for o último sobrevivente."}</p>
-        <p className="rounded-xl border border-red-500/40 bg-red-950/50 p-3 font-semibold">{en?"25 or more cards = elimination. Stack draw cards of equal or greater power, regardless of color.":"25 ou mais cartas = eliminação. Rebata cartas de compra com valor igual ou maior, independentemente da cor."}</p>
-        <div className="grid grid-cols-2 gap-2">{[["gD2","Some 2 à penalidade.","Add 2 to the penalty."],["rD4","Some 4 à penalidade da cor da carta.","Add 4 with a colored card."],["r7","Troque sua mão com quem escolher.","Swap hands with a chosen player."],["b0","Todos passam a mão no sentido da partida.","Rotate hands in play direction."],["gA","Descarte todas as cartas da cor, sem efeitos.","Discard all cards of that color, without effects."],["rX","Pule todos e jogue novamente.","Skip everyone and play again."],["rR2","Inverte e soma 2 à compra.","Reverse and add 2."],["WR4","Inverte e soma 4 à compra.","Reverse and add 4."],["W6","Some 6 à penalidade.","Add 6 to the penalty."],["W8","Some 8 à penalidade.","Add 8 to the penalty."],["W10","Some 10 à penalidade.","Add 10 to the penalty."],["WA","Escolha a cor para descartar tudo.","Choose a color to discard."],["WS","Todos ficam com 24 cartas.","Everyone draws up to 24 cards."],["W","Escolha a cor.","Choose the color."]].map(([card,pt,eng])=><div key={card} className="flex items-center gap-2 rounded-xl border border-white/10 bg-black/30 p-2"><MercyCard card={card!} small/><p>{en?eng:pt}</p></div>)}</div>
-        <div className="rounded-xl border border-red-800/60 p-3"><div className="flex items-center gap-2"><span className="size-12"><MercyToken/></span><strong>Mercy</strong></div><p>{en?"Once per game: replace your hand with seven cards, on your turn or to return after elimination.":"Uma vez por partida: troque sua mão por 7 cartas, no seu turno ou para ressuscitar após a eliminação."}</p></div>
-        <div className="rounded-xl border border-red-800/60 p-3"><div className="flex items-center gap-2"><span className="size-12"><MercyToken dark/></span><strong>No Mercy</strong></div><p>{en?"Once per game: double one draw card, not the accumulated debt. Its new value can counter a larger attack.":"Uma vez por partida: dobre o valor de uma carta de compra, não a dívida acumulada. O novo valor pode rebater um ataque maior."}</p></div>
-        <p className="text-white/65">{en?"Repeated cards and sequences are enabled by default. Nine and jump-in are optional. Tokens can also be disabled in room settings.":"Repetidas e sequências vêm ativadas. Regra do 9 e corte são opcionais. O anfitrião também pode desativar as fichas."}</p>
-      </div>
-    </DialogContent>
-  </Dialog>;
 }
 type Pick={card:string;double:boolean};
 export function MercyTable({game,players,me,act,busy,online=false,sandbox=false,sandboxSwitch,sandboxControls}:{game:View;players:MercyParticipant[];me:string;act:(a:Action)=>void;busy:boolean;online?:boolean;sandbox?:boolean;sandboxSwitch?:((id:string)=>void)|undefined;sandboxControls?:ReactNode}){
@@ -70,7 +55,8 @@ export function MercyTable({game,players,me,act,busy,online=false,sandbox=false,
   const variant:TableVariant={
     Card:MercyFace,Back:MercyBack,label:cardName,rank:c=>/^\d$/.test(symbol(c))?Number(symbol(c)):20+attack(c),
     handFace:c=>double&&legalCards.has(c)?c+"~"+attack(c)*2:c,canPlay:c=>legalCards.has(c),canDraw:mine&&!game.combo&&!game.debt,canEnd:mine&&game.combo,canUno:alive&&game.phase==="turn"&&count===1&&!game.uno[me],counter:c=>legalCards.has(c)&&attack(c)>0,
-    handGuide:trigger=><Dialog><DialogTrigger asChild>{trigger}</DialogTrigger><DialogContent className="mercy-theme glass-strong max-h-[85dvh] max-w-sm overflow-y-auto rounded-3xl"><DialogHeader><DialogTitle>{t("Minhas cartas","My cards")}</DialogTitle><DialogDescription>{t("Cartas da sua mão","Cards in your hand")}</DialogDescription></DialogHeader><div className="grid gap-2">{[...new Set(game.hand)].map(c=><div key={c} className="flex items-center gap-2"><MercyCard card={c} small/><span>{cardName(c)}</span></div>)}</div></DialogContent></Dialog>,
+    handGuide:trigger=><MercyHandGuide cards={game.hand} trigger={trigger}/>,
+
     portraitClass:id=>game.out.includes(id)?"mercy-ghost":game.revived.includes(id)?"mercy-halo":"",
     portrait:id=>portrait(players.find(p=>p.id===id),id),
     seatTokens:id=>game.rules.coins?<><span data-mercy-token="mercy" className="mercy-seat-token mercy-seat-token-left" data-available={!!game.publicCoins?.[id]?.mercy} title={game.publicCoins?.[id]?.mercy?t("Mercy disponível","Mercy available"):t("Mercy usada","Mercy used")}><MercyToken/></span><span data-mercy-token="no-mercy" className="mercy-seat-token mercy-seat-token-right" data-available={!!game.publicCoins?.[id]?.noMercy} title={game.publicCoins?.[id]?.noMercy?t("No Mercy disponível","No Mercy available"):t("No Mercy usada","No Mercy used")}><MercyToken dark/></span></>:null,
