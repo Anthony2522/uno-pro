@@ -2,7 +2,7 @@
 import {randomBytes} from "node:crypto";
 import {RpcError,store} from "./game.js";
 import {publicStats,publicWallet,unoReward} from "./onlineStats.js";
-import {start,act,tick,forfeit,publicView,rulesFor,MAX_PLAYERS} from "./noMercy.js";
+import {start,beginDeal,act,tick,forfeit,publicView,rulesFor,MAX_PLAYERS} from "./noMercy.js";
 export const mercyRooms=new Map();
 export const MERCY_RPC=["mercy_list","mercy_create","mercy_join","mercy_state","mercy_bot","mercy_start","mercy_action","mercy_leave","mercy_delete","mercy_settings","mercy_rematch"];
 const fail=(code,status=400)=>{throw new RpcError(code,status);};
@@ -97,7 +97,7 @@ export function mercyRpc(fn,args,profile,isDev=false,now=Date.now()){
     recordMercyResult(r);
     let seats=r.max-r.players.filter(p=>!p.spectator).length;
     for(const p of r.players.filter(p=>p.spectator)){if(seats<=0)break;p.spectator=false;seats--;}
-    const contestants=r.players.filter(p=>!p.spectator);if(contestants.length<2)fail("NOT_ENOUGH_PLAYERS");r.game=start(contestants,r.rules,now);
+    const contestants=r.players.filter(p=>!p.spectator);if(contestants.length<2)fail("NOT_ENOUGH_PLAYERS");r.game=beginDeal(start(contestants,r.rules,now),now);
   }else if(fn==="mercy_action"){
     if(!playing(r))fail("GAME_NOT_STARTED");
     if(args.seq!==r.game.seq)fail("STALE_STATE",409);

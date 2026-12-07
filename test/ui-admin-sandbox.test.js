@@ -395,7 +395,7 @@ test("a cut animation is consumed once per public card-move ID",()=>{
 
 test("procedural arena keeps vortex with both piles and avoids pointer interception",()=>{
   const board=read("src/components/uno/GameTable.tsx"),css=read("src/styles.css");
-  assert.match(board,/<ArenaStars\/>/);assert.match(board,/uno-stack[^\n]*\n\s*\{!variant&&<DeckVortex\/>\}/);
+  assert.match(board,/<ArenaStars\/>/);assert.match(board,/uno-stack[^\n]*\n\s*<DeckVortex\/>/);
   assert.doesNotMatch(css,/url\('\/game-table(?:-hd)?\.webp'\)/);
   assert.match(css,/uno-deck-vortex\{[^}]*pointer-events:none/);
   assert.match(css,/uno-star-heading 150s linear infinite/);

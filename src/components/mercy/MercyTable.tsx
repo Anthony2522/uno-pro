@@ -1,23 +1,24 @@
 import {useEffect,useState,type ReactNode} from "react";
+import {MercyCommonEffects} from "./MercyCommonEffects";
 import { MercyDischarge, MercyEventOverlay } from "./MercyEffects";
 import {GameTable,type GameActions,type TableVariant} from "@/components/uno/GameTable";
 import type {RoomState} from "@/lib/uno/api";
 import {DEFAULT_CARD_SETTINGS} from "@/lib/uno/cardSettings";
-import {Crown,Skull,HelpCircle} from "lucide-react";
+import {Skull,HelpCircle} from "lucide-react";
 import {Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription,DialogTrigger} from "@/components/ui/dialog";
 import {Button} from "@/components/ui/button";
+import {ColorPicker} from "@/components/uno/ColorPicker";
 import {PlayerAvatar} from "@/components/uno/PlayerAvatar";
 import {useLanguage} from "@/lib/uno/i18n";
 import type {OnlineStats,Wallet} from "@/lib/uno/api";
 import {preferredAvatar} from "../../../server/avatars.js";
-import {COLORS,colorOf,symbol,attack,deck,type Action,type Color,type MercyPlayer,type View,type MercyRules} from "../../../server/noMercy.js";
-import {MercyCard,MercyBack,MercyToken,MERCY_COLORS,cardName} from "./MercyCard";
+import {colorOf,symbol,attack,deck,type Action,type Color,type MercyPlayer,type View,type MercyRules} from "../../../server/noMercy.js";
+import {MercyCard,MercyBack,MercyToken,cardName} from "./MercyCard";
 export type MercyParticipant=MercyPlayer&{online_stats?:OnlineStats;wallet?:Wallet;spectator?:boolean};
 const secondary="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-white/15 bg-black/30 px-3 py-2 text-sm font-semibold text-white transition hover:bg-white/10 disabled:opacity-35 disabled:cursor-not-allowed";
 const primary=secondary+" mercy-primary !border-red-400/30";
 const portrait=(p:MercyParticipant|undefined,id:string)=>({avatar_index:p?.avatar_index??preferredAvatar(id),avatar_url:p?.avatar_url??null});
 const nameOf=(players:MercyParticipant[],id:string|null)=>players.find(p=>p.id===id)?.name??"Jogador";
-const colorLabels:Record<Color,[string,string]>={r:["Vermelho","Red"],y:["Amarelo","Yellow"],g:["Verde","Green"],b:["Azul","Blue"]};
 export function MercyRulesFields({rules,onChange}:{rules:MercyRules;onChange:(r:MercyRules)=>void}){
   const {language}=useLanguage(),en=language==="en";
   const labels:[keyof MercyRules,string,string][]=[["repeat","Cartas repetidas","Repeated cards"],["sequence","Sequência numérica","Number sequences"],["nine","Regra do 9","Nine rule"],["cut","Corte","Jump-in"],["coins","Fichas Mercy / No Mercy","Mercy / No Mercy tokens"]];
@@ -40,11 +41,11 @@ export function MercyManual(){
   </Dialog>;
 }
 type Pick={card:string;double:boolean};
-export function MercyTable({game,players,me,act,busy,canRematch,onRematch,onBack,online=false,sandbox=false,sandboxSwitch,sandboxControls}:{game:View;players:MercyParticipant[];me:string;act:(a:Action)=>void;busy:boolean;canRematch:boolean;onRematch:()=>void;onBack:()=>void;online?:boolean;sandbox?:boolean;sandboxSwitch?:((id:string)=>void)|undefined;sandboxControls?:ReactNode}){
+export function MercyTable({game,players,me,act,busy,online=false,sandbox=false,sandboxSwitch,sandboxControls}:{game:View;players:MercyParticipant[];me:string;act:(a:Action)=>void;busy:boolean;online?:boolean;sandbox?:boolean;sandboxSwitch?:((id:string)=>void)|undefined;sandboxControls?:ReactNode}){
   const {language}=useLanguage(),en=language==="en",t=(pt:string,eng:string)=>en?eng:pt;
   const [now,setNow]=useState(Date.now()),[double,setDouble]=useState(false),[pick,setPick]=useState<Pick|null>(null),[confirm,setConfirm]=useState(false);
   useEffect(()=>{const id=window.setInterval(()=>setNow(Date.now()),250);return()=>clearInterval(id)},[]);
-  const mine=game.turn===me&&game.phase==="turn"&&!game.out.includes(me),alive=game.ids.includes(me)&&!game.out.includes(me);
+  const mine=game.turn===me&&game.phase==="turn"&&now>=(game.dealEndsAt??0)&&!game.out.includes(me),alive=game.ids.includes(me)&&!game.out.includes(me);
   const canDouble=mine&&game.coins.noMercy&&game.doubleLegal.some(Boolean)&&!game.combo;
   useEffect(()=>{if(!canDouble)setDouble(false);if(game.phase!=="turn"){setPick(null);setConfirm(false);}},[canDouble,game.phase]);
   const go=(card:string,boost:boolean,color?:Color,target?:string)=>{
@@ -58,7 +59,7 @@ export function MercyTable({game,players,me,act,busy,canRematch,onRematch,onBack
   // Adapt the authoritative No Mercy view to the original UNO Pro presentation.
   // Never run UNO Pro rule validation or send UNO Pro RPCs for this mode.
   const state:RoomState={me,server_now:new Date(now).toISOString(),room:{id:"mercy",code:"mercy",name:"UNO No Mercy",is_public:false,max_players:game.ids.length,host_id:me,status:"playing",rules:{...game.rules,stack:true},cards_enabled:DEFAULT_CARD_SETTINGS,initial_cards:7,winners_target:1,local_only:!online,sandbox},members:players.map(p=>({id:p.id,nickname:p.name,online:true,is_host:false,card_count:game.counts[p.id]??0,uno_called:!!game.uno[p.id],bot:!!p.bot,spectator:!game.ids.includes(p.id),...(p.online_stats?{online_stats:p.online_stats}:{}),...(p.wallet?{wallet:p.wallet}:{})})),game:{
-    status:game.phase==="finished"?"finished":"playing",top_card:game.top,current_color:game.color,direction:game.direction===-1?-1:1,current_player:game.phase==="turn"?game.turn:null,turn_order:game.ids,draw_count:game.deckCount,discard_count:1,has_drawn:false,drawn_card:null,winner_id:game.winner,last_action:null,round:1,seq:game.seq,turn_started_at:new Date(game.deadline-20000).toISOString(),my_hand:game.hand,pending_uncounterable:false,effects:[],last_draw:null,turn_cards:game.combo?[game.top]:[],pending_draw:game.debt,can_catch_uno:!!catchTarget,nine:game.nine?{...game.nine,deadline:new Date(game.nine.deadline).toISOString()}:null,
+    status:game.phase==="finished"?"finished":"playing",top_card:game.top,current_color:game.color,direction:game.direction===-1?-1:1,current_player:game.phase==="turn"?game.turn:null,turn_order:game.ids,draw_count:game.deckCount,discard_count:1,has_drawn:false,drawn_card:null,winner_id:game.winner,last_action:null,round:1,seq:game.seq,turn_started_at:new Date(game.deadline-20000).toISOString(),deal_ends_at:game.dealEndsAt?new Date(game.dealEndsAt).toISOString():null,my_hand:game.hand,pending_uncounterable:false,effects:game.effects??[],last_draw:null,turn_cards:game.combo?[game.top]:[],pending_draw:game.debt,pending_draw_deadline:game.debt?new Date(game.deadline).toISOString():null,can_catch_uno:!!catchTarget,nine:game.nine?{...game.nine,deadline:new Date(game.nine.deadline).toISOString()}:null,
     card_moves:game.cardMoves??[],draw_moves:game.drawMoves??[],
     can_answer_draw:game.debt>0?game.hand.some((_,i)=>game.legal[i]||game.doubleLegal[i]):true
   }};
@@ -78,10 +79,11 @@ export function MercyTable({game,players,me,act,busy,canRematch,onRematch,onBack
       {double&&<p role="status" className="mercy-arm-prompt">{t("Quer dobrar o poder de ataque de qual carta?","Which attack card do you want to double?")}</p>}</>,
     sandboxControls,minimum:game.minimum,frozen:game.phase!=="turn"||!alive,sandbox,
     discardEffect:card=><MercyDischarge card={card}/>,
-    overlay:<>{game.phase==="finished"&&<div className="mercy-event overflow-y-auto"><div className="rounded-2xl border border-yellow-400/25 bg-black/50 p-5 text-center"><Crown className="mx-auto mb-2 size-10 text-yellow-300"/><h2 className="text-2xl font-black">{game.winner===me?t("Você venceu!","You won!"):game.winner?nameOf(players,game.winner)+" "+t("venceu!","won!"):t("Partida encerrada","Match finished")}</h2><p className="mt-2 text-sm text-white/70">{t("Classificação final","Final standings")}</p><ol className="mx-auto mt-3 max-w-xs space-y-1 text-left text-sm">{game.placement.map((id,i)=><li key={id} className="flex justify-between rounded-lg bg-white/5 px-3 py-1.5"><span>{i+1}º · {id===me?t("Você","You"):nameOf(players,id)}</span>{game.out.includes(id)&&<Skull className="size-4 text-white/40"/>}</li>)}</ol>{canRematch&&<button className={primary+" mt-4"} onClick={onRematch} disabled={busy}>{t("Jogar novamente","Play again")}</button>}<button className={secondary+" mt-4"} onClick={onBack}>{t("Voltar ao lobby","Back to lobby")}</button></div></div>}<Dialog open={confirm} onOpenChange={setConfirm}><DialogContent className="mercy-theme glass-strong max-w-sm rounded-3xl"><DialogHeader><DialogTitle>{t("Tem certeza de que merece misericórdia?","Are you sure you deserve mercy?")}</DialogTitle><DialogDescription>{t("Sua mão será descartada e você receberá 7 cartas novas. Uso único.","Discard your hand and draw seven new cards. Single use.")}</DialogDescription></DialogHeader><span className="mx-auto size-24"><MercyToken/></span><div className="grid grid-cols-2 gap-3"><button className={secondary+" opacity-60"} disabled={busy||!mine} onClick={()=>{setConfirm(false);act({type:"mercy"});}}>{t("Sim","Yes")}</button><button className={primary} onClick={()=>setConfirm(false)}>{t("Não","No")}</button></div></DialogContent></Dialog>
-    <Dialog open={!!pick} onOpenChange={v=>{if(!v)setPick(null)}}><DialogContent className="mercy-theme glass-strong max-w-sm rounded-3xl"><DialogHeader><DialogTitle>{pick&&symbol(pick.card)==="7"?t("Com quem trocar sua mão?","Whose hand do you want to swap with?"):t("Escolha a cor","Choose the color")}</DialogTitle><DialogDescription>{pick?cardName(pick.card):""}</DialogDescription></DialogHeader>
+    overlay:<><MercyCommonEffects effects={state.game?.effects??[]} members={state.members} clock={now}/><Dialog open={confirm} onOpenChange={setConfirm}><DialogContent className="mercy-theme glass-strong max-w-sm rounded-3xl"><DialogHeader><DialogTitle>{t("Tem certeza de que merece misericórdia?","Are you sure you deserve mercy?")}</DialogTitle><DialogDescription>{t("Sua mão será descartada e você receberá 7 cartas novas. Uso único.","Discard your hand and draw seven new cards. Single use.")}</DialogDescription></DialogHeader><span className="mx-auto size-24"><MercyToken/></span><div className="grid grid-cols-2 gap-3"><button className={secondary+" opacity-60"} disabled={busy||!mine} onClick={()=>{setConfirm(false);act({type:"mercy"});}}>{t("Sim","Yes")}</button><button className={primary} onClick={()=>setConfirm(false)}>{t("Não","No")}</button></div></DialogContent></Dialog>
+    <ColorPicker open={!!pick&&symbol(pick.card)!=="7"} onPick={c=>{if(pick)go(pick.card,pick.double,c)}} onClose={()=>setPick(null)} themeClass="mercy-theme"/>
+    <Dialog open={!!pick&&symbol(pick.card)==="7"} onOpenChange={v=>{if(!v)setPick(null)}}><DialogContent className="mercy-theme glass-strong max-w-sm rounded-3xl"><DialogHeader><DialogTitle>{pick&&symbol(pick.card)==="7"?t("Com quem trocar sua mão?","Whose hand do you want to swap with?"):t("Escolha a cor","Choose the color")}</DialogTitle><DialogDescription>{pick?cardName(pick.card):""}</DialogDescription></DialogHeader>
       {pick&&<div className="flex justify-center"><MercyCard card={pick.card} doubled={pick.double}/></div>}
-      {pick&&(symbol(pick.card)==="7"?<div className="grid max-h-[45dvh] gap-2 overflow-y-auto">{game.ids.filter(id=>id!==me&&!game.out.includes(id)).map(id=><button key={id} className={secondary+" justify-start"} onClick={()=>go(pick.card,pick.double,undefined,id)}><PlayerAvatar id={id} name={nameOf(players,id)} portrait={portrait(players.find(p=>p.id===id),id)} size="sm"/>{nameOf(players,id)} · {game.counts[id]} {t("cartas","cards")}</button>)}</div>:<div className="grid grid-cols-2 gap-2">{COLORS.map(c=><button key={c} className="rounded-xl border-2 border-black p-3 text-sm font-black text-white shadow-lg" style={{background:MERCY_COLORS[c]}} onClick={()=>go(pick.card,pick.double,c)}>{colorLabels[c][en?1:0]}{symbol(pick.card)==="WA"&&<span className="block text-xs">{t("Descarta","Discard")} {game.hand.filter(x=>colorOf(x)===c).length}</span>}</button>)}</div>)}
+      {pick&&<div className="grid max-h-[45dvh] gap-2 overflow-y-auto">{game.ids.filter(id=>id!==me&&!game.out.includes(id)).map(id=><button key={id} className={secondary+" justify-start"} onClick={()=>go(pick.card,pick.double,undefined,id)}><PlayerAvatar id={id} name={nameOf(players,id)} portrait={portrait(players.find(p=>p.id===id),id)} size="sm"/>{nameOf(players,id)} · {game.counts[id]} {t("cartas","cards")}</button>)}</div>}
     </DialogContent></Dialog>
     {game.event&&<MercyEventOverlay key={game.event.at+":"+game.phase} event={game.event} choice={game.phase==="mercy-choice"} name={nameOf(players,game.event.id)} portrait={portrait(players.find(p=>p.id===game.event?.id),game.event.id)} me={me} out={game.out} act={act} busy={busy} now={now}/>}
   </>

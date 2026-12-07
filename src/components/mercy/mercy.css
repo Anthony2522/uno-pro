@@ -1,56 +1,49 @@
-/* Printed stock, black ink and oxidized metal are shared across the No Mercy surfaces. */
-.mercy-theme {
-  --background:#121013; --navy:#221b20; --cyan:#f8a49b; --felt:#3e1720;
-  --brand:#a43445; --muted-foreground:#c5b4b8; --shadow-glow:0 2px 9px #2a111a77;
-  --shadow-glow-cyan:0 0 0 1px #d7958080,0 3px 8px #28192160; --glass-border:#5c4047; --sandbox-accent:#cd6976; --sandbox-bg:#74273530; --sandbox-text:#ffbec5;
-  color:#fff6ee; background-color:var(--background);
+/* No Mercy uses the UNO Pro layout and animation system. Only palette and
+   artwork differ; no overriding shared positions, dimensions or keyframes. */
+:root:has(.mercy-shell), .mercy-theme {
+  --navy:#1b0c15; --navy-2:#351321; --background:var(--navy);
+  --brand:#b72d48; --brand-soft:#db5265; --cyan:#ff9f9f; --cyan-soft:#ffc2b4;
+  --glass:#3b1d2c73; --glass-strong:#321623c7; --glass-border:#eeb5b52b;
+  --popover:#321623; --secondary:#4c2331; --muted:#42212e; --accent:#642736;
+  --muted-foreground:#cdb4be; --border:#eeb5b52b; --input:#eeb5b533;
+  --gradient-app:radial-gradient(60rem 40rem at 10% -10%,#b72d4859,transparent 60%),
+    radial-gradient(50rem 35rem at 110% 10%,#ff9f9f2e,transparent 60%),
+    radial-gradient(40rem 30rem at 50% 120%,#b72d4838,transparent 60%),
+    linear-gradient(180deg,var(--navy),var(--navy-2));
+  --gradient-felt:radial-gradient(ellipse at center,#5d263bd9 0%,#35132199 55%,transparent 75%);
+  --shadow-glow:0 0 0 1px #db526566,0 10px 40px -8px #b72d48a6;
+  --shadow-glow-cyan:0 0 0 2px #ff9f9fcc,0 0 28px #ff9f9f8c;
 }
-.mercy-shell {
-  min-height:100dvh;
-  background:radial-gradient(ellipse at 50% 0,#52212b 0,transparent 55%),
-    repeating-linear-gradient(114deg,#ffffff02 0 1px,transparent 1px 7px),#151216;
-}
-.mercy-theme .glass,.mercy-theme .glass-strong,.mercy-theme.glass-strong {
-  background:linear-gradient(150deg,#37292e,#221a20);border-color:#665057;
-}
-.mercy-theme .bg-felt {
-  isolation:isolate;
-  background:radial-gradient(ellipse at 85% 58%,#842638 0,transparent 44%),
-    repeating-linear-gradient(119deg,#ffffff03 0 1px,transparent 1px 9px),linear-gradient(125deg,#251d23 10%,#441d28 67%,#25151e);
-  box-shadow:inset 0 1px #ffffff12,0 16px 50px #0003;
-}
-.mercy-theme .text-gradient {background:linear-gradient(110deg,#fff1da,#ff9b8c);background-clip:text;color:transparent}
-.mercy-primary,.mercy-theme .bg-gradient-brand {
-  background:linear-gradient(150deg,#b53345,#872137);color:#fff7ed;
-  box-shadow:inset 0 1px #ffc5a94d,0 3px 9px #1b081455;
-}
-.mercy-hero-art {position:absolute;inset:-22% 17% -15% -23%;display:grid;place-items:center}
-.mercy-hero-art::before {
-  content:"";position:absolute;width:96%;aspect-ratio:1;border-radius:50%;border:1px solid #fda08942;
-  box-shadow:0 0 0 8px #2e101f44,0 0 0 9px #ffad8e19,inset 0 0 40px #ab382a44;
-}
-.mercy-hero-art>img {position:absolute;bottom:0;width:90%;filter:drop-shadow(0 7px 6px #18070baf)}
-.mercy-hero-cards {display:flex;align-items:center;justify-content:center;transform:translateY(-18%)}
-.mercy-hero-cards .mercy-card {width:clamp(62px,7vw,90px);transform:rotate(-18deg) translate(13%,3%);}
-.mercy-hero-cards .mercy-card:nth-child(2){transform:translateY(-9%) rotate(-2deg);z-index:1}
-.mercy-hero-cards .mercy-card:nth-child(3){transform:rotate(17deg) translate(-13%,2%)}
-@media(min-width:768px) and (max-width:1023px){.mercy-theme .bg-felt>.pointer-events-none{display:none}}
-
+.mercy-shell{background:var(--gradient-app)}
+.mercy-theme .uno-photo-game{background:#351321}
+.mercy-theme .uno-photo-game::before{background:radial-gradient(ellipse at 50% 35%,#48212e 0%,#2e1421 36%,#1c0c17 76%,#120910 100%)}
+.mercy-theme .uno-photo-game .uno-seat-ring .uno-seat-name,.mercy-theme .uno-photo-game .uno-seat-ring [data-seat-cards]{background:#2b1420}
+.mercy-theme .uno-photo-game .uno-seat-ring .uno-seat-active .uno-seat-name{background:#30121e;border-color:#ff9f9f80}
+.mercy-theme .uno-photo-game .uno-seat-active .uno-seat-avatar{filter:drop-shadow(0 0 6px #ff9f9f) drop-shadow(0 0 12px #ed576999)}
+.mercy-theme .uno-photo-game .uno-hand{background:linear-gradient(transparent,#301326b8 26%,#301326ea)}
+.mercy-theme .uno-avatar-fire{background:radial-gradient(ellipse at center 65%,#ff9f9f88,transparent 68%)}
+.mercy-theme .uno-local-flames{background:radial-gradient(ellipse at center top,#ff9f9f99,transparent 68%)}
+.mercy-theme .uno-avatar-fire i,.mercy-theme .uno-local-flames i{background:radial-gradient(ellipse at 50% 90%,#ffe6df 0%,#ff9f9f 27%,#e74d6688 60%,transparent 79%)}
+.mercy-theme .uno-deck-vortex{filter:hue-rotate(77deg)}
+.mercy-theme .uno-turn-ring{filter:drop-shadow(0 0 3px #db5265)}
+.mercy-primary{background:var(--gradient-brand);color:white}
 .mercy-card {
   display:inline-flex;flex:0 0 auto;vertical-align:middle;aspect-ratio:2/3;
   width:clamp(55px,13vw,88px);border-radius:9% / 6%;filter:drop-shadow(0 2px 2px #08060a80);
 }
 .mercy-print {display:block;width:100%;height:100%;overflow:visible}
 .mercy-card-small {width:44px}
-.mercy-size-xs{width:1rem}.mercy-size-sm{width:2.5rem}.mercy-size-md{width:3.5rem}.mercy-size-lg{width:5rem}
+.mercy-size-xs{width:1.75rem}.mercy-size-sm{width:3rem}.mercy-size-md{width:4.25rem}.mercy-size-lg{width:6rem}
+@media(min-width:640px){.mercy-size-md{width:5.25rem}.mercy-size-lg{width:8rem}}
 button.mercy-card:disabled{opacity:.55}.mercy-card-selected{outline:2px solid #ffb295;outline-offset:2px}
-.mercy-card.mercy-cursed {position:relative;filter:drop-shadow(0 0 2px #ad647b) drop-shadow(0 0 4px #050208)}
+.mercy-card.mercy-cursed:not(.absolute) {position:relative;filter:drop-shadow(0 0 2px #ad647b) drop-shadow(0 0 4px #050208)}
 .mercy-cursed::after {
   content:"";pointer-events:none;position:absolute;inset:-5%;z-index:-1;border-radius:22%;opacity:.65;
   background:radial-gradient(ellipse,#0d0119 55%,#371427c9 68%,transparent 74%);animation:mercy-curse-breathe 2s ease-in-out infinite alternate;
 }
 @keyframes mercy-curse-breathe {to{opacity:.95;transform:rotate(-3deg) scale(1.07)}}
 .mercy-back {
+  display:block;
   border:1px solid #686064;background:#19161a;padding:clamp(2px,.45vw,4px);
   box-shadow:inset 0 0 0 1px #120f12;
 }
@@ -62,65 +55,6 @@ button.mercy-card:disabled{opacity:.55}.mercy-card-selected{outline:2px solid #f
 }
 .mercy-back-art::before {content:"";position:absolute;inset:4%;border:1px solid #ffbaa44d;border-radius:inherit}
 .mercy-back-art img {width:96%;filter:drop-shadow(0 1px 1px #210710)}
-/* Shared table geometry, with a graphite playing surface and a separate inset for the piles. */
-.mercy-theme .mercy-photo-game {
-  background:#252327;box-shadow:0 0 0 1px #98828c2e,0 10px 70px #0007;
-}
-.mercy-theme .mercy-photo-game::before {
-  background:repeating-linear-gradient(122deg,#efe5d803 0 1px,transparent 1px 5px),
-    radial-gradient(ellipse at 48% 36%,#484348 0%,#363338 37%,#201e23 70%,#171419 100%);
-}
-.mercy-photo-game .uno-photo-arena::before,.mercy-photo-game .uno-photo-arena::after {
-  content:"";position:absolute;pointer-events:none;z-index:-1;inset:5% 5%;border-radius:48%;
-  border:1px solid #e6d6c522;box-shadow:0 0 0 6px #19181b33,0 0 0 7px #dfc8bd0e;
-}
-.mercy-photo-game .uno-photo-arena::after {
-  inset:9% 9%;border:1px dashed #ddc4b418;box-shadow:none;
-}
-.mercy-photo-game .uno-stack::before {
-  content:"";position:absolute;z-index:-1;inset:-17px -22px;pointer-events:none;border:1px solid #8d83836b;border-radius:19px;
-  background:repeating-linear-gradient(148deg,#ede7d804 0 1px,transparent 1px 5px),linear-gradient(150deg,#474447,#323034 62%,#2c292e);
-  box-shadow:inset 0 0 0 3px #262327,inset 0 0 0 4px #dbc59c14,0 8px 16px #110f1438;
-}
-.mercy-photo-game .uno-discard-frame {background:#3a373b;--discard-padding:4px}
-.mercy-photo-game .uno-discard-outline {outline-color:#eadcc8a8;outline-offset:3px}
-.mercy-photo-game .uno-direction-orbit {z-index:0}
-.mercy-theme .mercy-photo-game .uno-seat-name,.mercy-theme .mercy-photo-game [data-seat-cards]{background:#251e24}
-.mercy-theme .mercy-photo-game .uno-seat-active .uno-seat-name{background:#341622;border-color:#e77e89}
-.mercy-theme .mercy-photo-game .uno-seat-active .uno-seat-avatar{filter:drop-shadow(0 0 5px #d95563)}
-.mercy-photo-game .uno-seat-avatar>div{display:flex}
-.mercy-photo-game .uno-seat-avatar>div>span>span:first-child{width:var(--safe-seat-size,var(--seat-size));height:var(--safe-seat-size,var(--seat-size));border-radius:22%}
-.mercy-photo-game .uno-seat-avatar>div img{border-radius:20%}
-.mercy-theme .uno-avatar-fire,.mercy-theme .uno-local-flames{background:radial-gradient(ellipse at center 65%,#f64a5b60,transparent 68%)}
-.mercy-theme .uno-avatar-fire i,.mercy-theme .uno-local-flames i{background:radial-gradient(ellipse at 50% 90%,#ffe7d7 0%,#ef846a 27%,#c62a4370 60%,transparent 79%)}
-.mercy-theme .uno-local-flames {
-  inset:-4px 2% auto;height:24px;border-top:1px solid #f8af8a77;
-  background:radial-gradient(ellipse at 50% 0%,#e47d5b40,transparent 72%);
-}
-.mercy-theme .uno-local-flames i {
-  width:2px;height:4px;border-radius:50%;background:#f8b389;filter:none;
-  box-shadow:0 0 4px #e98165;animation:mercy-cinder 2.6s ease-out var(--flame-delay) infinite;
-}
-@keyframes mercy-cinder{0%{opacity:0;transform:translateY(0)}20%{opacity:.85}100%{opacity:0;transform:translate(6px,-20px) scale(.45)}}
-.mercy-theme .mercy-photo-game>.border-violet-400\/45 {background:#33282e;border-color:#69535e;color:#ebdce0}
-.mercy-theme .mercy-photo-game>.border-violet-400\/45 p {color:#f0dae0}
-.mercy-theme .mercy-photo-game .uno-seat-ring .uno-seat-name,.mercy-theme .mercy-photo-game .uno-seat-ring [data-seat-cards]{background:#2a2129}
-.mercy-theme .uno-turn-ring{filter:drop-shadow(0 0 2px #c64d57)}
-.mercy-theme .uno-turn-ring-track{stroke:#501b29}
-.mercy-theme .uno-turn-ring-progress{stroke:#ffb99f;filter:none}
-.mercy-theme .uno-turn-clock{background:#311a23;border-color:#de8493}
-.mercy-photo-game .uno-notice-dock .uno-debt-panel{border-color:#ba735b;background:#33252b}
-.mercy-theme .mercy-photo-game .uno-hand {
-  background:linear-gradient(165deg,#30262c,#1f191f 68%);border:1px solid #8362716b;
-  box-shadow:0 -3px 24px #13101440;
-}
-.mercy-theme .mercy-photo-game .uno-hand-single{height:min(39dvh,calc(var(--uno-hand-col)*1.5 + 122px))}
-.mercy-theme .mercy-photo-game .uno-hand-double{height:min(53dvh,calc(var(--uno-hand-col)*3 + 126px))}
-.mercy-theme .mercy-photo-game .uno-hand-fan-mode{height:min(43dvh,calc(var(--uno-hand-col)*1.8 + 130px))}
-.mercy-photo-game .uno-hand-scroll{scrollbar-color:#b27787 transparent}
-.mercy-photo-game .uno-hand-card{height:calc(var(--uno-hand-col)*1.5)}
-.mercy-photo-game .uno-hand-toolbar button{min-height:36px}
-.mercy-photo-game[data-my-turn=true] [data-hand-card][aria-disabled=false] {box-shadow:0 0 0 1px #e5b99490,0 2px 5px #110c11;filter:none}
 .mercy-ghost {position:relative;filter:grayscale(1);opacity:.71;animation:mercy-hover 2.3s ease-in-out infinite}
 .mercy-ghost::after,.mercy-spirit-tail {
   content:"";position:absolute;bottom:-14%;left:29%;width:45%;height:27%;z-index:-1;background:linear-gradient(#dbd5d3,#aca2ab);
@@ -129,14 +63,14 @@ button.mercy-card:disabled{opacity:.55}.mercy-card-selected{outline:2px solid #f
 @keyframes mercy-hover{50%{transform:translateY(-3px) rotate(2deg)}}
 .mercy-halo{position:relative}
 .mercy-halo::before,.mercy-return-halo {content:"";position:absolute;z-index:12;top:-12%;left:23%;width:54%;height:15%;border:2px solid #ffe1a0;border-radius:50%;box-shadow:0 0 6px #f3ba6c;transform:rotate(-9deg)}
-.mercy-power-toolbar{display:flex;justify-content:space-between;gap:8px;flex:none;margin:3px 3px 0}
+.mercy-power-toolbar{display:flex;justify-content:space-between;gap:4px;position:absolute;inset:0 6px;align-items:center;pointer-events:none}
 .mercy-power {
-  display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:35px;min-width:104px;
-  padding:2px 10px 2px 5px;border:1px solid #8c7261;border-radius:9px;
+  display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:28px;min-width:0;pointer-events:auto;
+  padding:1px 5px;border:1px solid #8c7261;border-radius:9px;
   background:linear-gradient(115deg,#47392f,#322a29 60%);box-shadow:inset 0 1px #ffe5c21f;
   color:#ffe6bb;font-size:12px;line-height:1.1;cursor:pointer;
 }
-.mercy-power-attack{padding:2px 5px 2px 10px;background:linear-gradient(115deg,#40212c,#56232d);border-color:#a05863;color:#ffd6ce}
+.mercy-power-attack{padding:1px 5px;background:linear-gradient(115deg,#40212c,#56232d);border-color:#a05863;color:#ffd6ce}
 .mercy-power:hover:enabled,.mercy-power:focus-visible,.mercy-power[aria-pressed=true]{outline:2px solid currentColor;outline-offset:1px}
 .mercy-power:disabled{opacity:.55;cursor:default}
 .mercy-arm-prompt{position:absolute!important;left:50%;bottom:100%;width:max-content;max-width:98%;transform:translateX(-50%);padding:5px 10px;border-radius:7px;background:#32121eef;color:#ffdee0;font-size:12px;text-align:center;pointer-events:none}
@@ -213,3 +147,10 @@ button.mercy-card:disabled{opacity:.55}.mercy-card-selected{outline:2px solid #f
   .mercy-scene *,.mercy-theme .mercy-card,.mercy-theme .mercy-cursed::after,.mercy-theme .mercy-ghost{animation:none!important;transition:none!important}
   .mercy-scene[data-scene=eliminated] .mercy-id-photo{filter:grayscale(1)}
 }
+
+.mercy-power .size-7{width:22px;height:22px}
+.mercy-power-toolbar .mercy-power{max-width:calc((100% - 120px)/2)}
+.mercy-power-toolbar .mercy-power>span:first-child,.mercy-power-toolbar .mercy-power>span:last-child{min-width:0}
+.mercy-power-toolbar .mercy-power strong,.mercy-power-toolbar .mercy-power span.block{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mercy-theme .uno-deal-card>.mercy-card{width:clamp(21px,7vw,42px)!important}
+.mercy-power span.block.text-\[10px\]{font-size:9px}

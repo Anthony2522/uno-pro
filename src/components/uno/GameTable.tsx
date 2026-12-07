@@ -410,7 +410,7 @@ export function GameTable({ state, busy, actions, notices, variant }: { state: R
       </div>}
       {roundEnding&&<p role="status" className="mx-auto mb-2 w-fit rounded-xl border border-warning/50 bg-navy/95 px-4 py-2 text-center text-xs font-bold text-warning shadow-glow sm:text-sm">{language==="en"?`Final card on the table · Match ends in ${revealRemaining}s`:`Última carta na mesa · Partida termina em ${revealRemaining}s`}</p>}
       <div className="uno-photo-arena" data-head-to-head={headToHead?"true":"false"} style={arenaSeatStyle(seatIds.length)}>
-      {!variant&&<ArenaStars/>}
+      <ArenaStars/>
       <section aria-label="Adversários" className="uno-opponents uno-seat-grid uno-seat-ring">
         {opponents.map((p) => {
           const turn=game.current_player===p.id&&!dealing;
@@ -432,7 +432,7 @@ export function GameTable({ state, busy, actions, notices, variant }: { state: R
               <div className="uno-seat-portrait relative">
               <div className="uno-seat-avatar relative">
                 {turn&&<div className="uno-avatar-fire" aria-hidden="true">{Array.from({length:12},(_,i)=><i key={i} style={{"--flame-i":i,"--flame-delay":`${-(i%5)*.29}s`,"--flame-height":`${70+(i*17)%45}%`} as CSSProperties}/>)}</div>}
-                {variant?<div className={variant.portraitClass(p.id)}><PlayerAvatar id={p.id} name={p.nickname} portrait={variant.portrait(p.id)} size="sm" className="relative z-10"/></div>:<PlayerAvatar id={p.id} name={p.nickname} size="sm" className="relative z-10"/>}
+                {variant?<PlayerAvatar id={p.id} name={p.nickname} portrait={variant.portrait(p.id)} size="sm" className={cn("relative z-10",variant.portraitClass(p.id))}/>:<PlayerAvatar id={p.id} name={p.nickname} size="sm" className="relative z-10"/>}
                 {turn&&!roundEnding&&<svg className="uno-turn-ring" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
                   <path className="uno-turn-ring-track" d="M50 7 H75 Q93 7 93 25 V75 Q93 93 75 93 H25 Q7 93 7 75 V25 Q7 7 25 7 Z"/>
                   <path className="uno-turn-ring-progress" d="M50 7 H75 Q93 7 93 25 V75 Q93 93 75 93 H25 Q7 93 7 75 V25 Q7 7 25 7 Z"
@@ -460,7 +460,7 @@ export function GameTable({ state, busy, actions, notices, variant }: { state: R
         {!isSpectator&&<div data-player-seat={me} style={{left:"50%",top:"90%"}} aria-current={myTurn?"true":undefined}
           className={cn("uno-seat uno-local-seat",myTurn&&"uno-local-seat-hidden",cutFlights.some(f=>f.by===me)&&"uno-seat-cutting")} aria-hidden={myTurn?true:undefined}>
           <div className="uno-seat-avatar relative">
-            {variant?<div className={variant.portraitClass(me)}><PlayerAvatar id={me} name={byId.get(me)?.nickname??"Você"} portrait={variant.portrait(me)} size="sm" className="relative z-10"/></div>:<PlayerAvatar id={me} name={byId.get(me)?.nickname??"Você"} size="sm" className="relative z-10"/>}
+            {variant?<PlayerAvatar id={me} name={byId.get(me)?.nickname??"Você"} portrait={variant.portrait(me)} size="sm" className={cn("relative z-10",variant.portraitClass(me))}/>:<PlayerAvatar id={me} name={byId.get(me)?.nickname??"Você"} size="sm" className="relative z-10"/>}
           </div>
           <SeatName name={byId.get(me)?.nickname??"Você"}/>
           <span data-seat-cards className="text-xs font-bold">{visibleCount(me,myCount)}</span>
@@ -487,7 +487,7 @@ export function GameTable({ state, busy, actions, notices, variant }: { state: R
           <Ban className="uno-central-skip-icon size-24 animate-pop"/>
         </div>}
         <div className="uno-stack relative z-10 flex items-center gap-4 sm:gap-8">
-          {!variant&&<DeckVortex/>}
+          <DeckVortex/>
           <div className="uno-purchase-pile relative">
           {showNormalDraw&&<Button variant="hero" className="uno-buy-shortcut h-8 rounded-xl px-3 text-xs" onClick={actions.draw} disabled={busy}>{language==="en"?"Draw":"Comprar"}</Button>}
           <button
@@ -613,6 +613,7 @@ export function GameTable({ state, busy, actions, notices, variant }: { state: R
       )}
       {/* Reserved space outside the hand: no clock or countdown for opponents. */}
       <div className="uno-turn-clock-slot">
+        {variant?.powerControls}
 {pending>0&&<div key={pending} data-draw-total className="uno-debt-badge pointer-events-none shrink-0 rounded-xl border px-2.5 py-0.5 font-display text-lg font-black tabular-nums text-white" aria-label={`${pending} cartas de come acumuladas`}>+{pending}</div>}
         {showPlacement&&placementNotice&&<button type="button" data-placement-notice
           className="uno-placement-notice" onClick={()=>setDismissedPlacement(placementKey)}
@@ -673,7 +674,6 @@ export function GameTable({ state, busy, actions, notices, variant }: { state: R
           </Button>
         </div>
         
-        {variant?.powerControls}
         <div ref={handViewportRef} aria-label={variant?(language==="en"?"Hand cards":"Cartas da mão"):undefined} className={cn("uno-hand-scroll mt-1 min-w-0 overflow-y-hidden overflow-x-auto px-1 pb-1 pt-1",handFan?"uno-fan-scroll":"no-scrollbar")}>
           {handFan?
             <div className="uno-hand-fan relative mx-auto h-full w-full" style={{minWidth:`calc(var(--uno-hand-col) * ${Math.max(1,1.35+(myCount-1)*.57)})`}}>
