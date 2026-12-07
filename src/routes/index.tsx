@@ -17,7 +17,7 @@ function GamePicker(){
     <header className="relative mx-auto flex max-w-6xl items-center justify-between border-b border-white/10 px-5 py-5 sm:px-8">
       <div className="flex items-center gap-2 text-sm font-extrabold tracking-[0.23em]">UNO UNIVERSE</div>
       <div className="flex items-center gap-2"><button onClick={toggleLanguage} className="rounded-xl border border-white/15 px-3 py-2 text-sm">{en?"PT":"EN"}</button>
-        <button onClick={()=>setProfile(true)} className="flex items-center gap-2 rounded-full border border-white/20 bg-white/5 p-1.5 pr-3"><PlayerAvatar id={guest.guest_id} name={guest.nickname} size="sm" portrait={guestPortrait(guest)}/><span className="max-w-32 truncate text-sm">{guest.nickname}</span><UserRound className="hidden size-4 sm:block"/></button></div>
+        <button onClick={()=>setProfile(true)} className="flex items-center gap-2 rounded-full border border-white/20 bg-white/5 p-1.5 pr-3"><PlayerAvatar id={guest.guest_id} name={guest.nickname} size="sm" portrait={guestPortrait(guest)}/><span className="flex min-w-0 flex-col items-start"><span className="max-w-24 truncate text-sm sm:max-w-32">{guest.nickname}</span>{isDev&&<span className="text-[10px] font-semibold leading-tight text-emerald-300">{en?"Developer":"Desenvolvedor"}</span>}</span><UserRound className="hidden size-4 sm:block"/></button></div>
     </header>
     <main className="relative mx-auto max-w-5xl px-5 pb-16 pt-12 sm:px-8 sm:pt-20">
       <p className="text-xs font-semibold uppercase tracking-[0.3em] text-white/70">{en?"Your game library":"Sua biblioteca de jogos"}</p>
