@@ -110,7 +110,7 @@ try{
     }finally{await page.close();}
   }
   const guest=rpc("register_guest",{p_nickname:"Comparar lobby"});
-  const developer=rpc("register_guest",{p_nickname:"Desenvolvedor teste"});
+  const developer=rpc("register_guest",{p_nickname:"Dev teste"});
   // Test fixture only: simulate an authenticated Google developer session on the isolated server.
   const devProfile=store.guestsById.get(developer.guest_id),hash=hashToken(developer.token);
   devProfile.google_sub="layout-test-developer";
@@ -123,7 +123,7 @@ try{
       await page.goto(origin+"/",{waitUntil:"domcontentloaded"});
       await page.getByText("Em Breve",{exact:true}).waitFor({state:"visible"});
       const dosLink=page.getByRole("link",{name:"DOS Pro",exact:true});
-      if(allowed)await dosLink.waitFor({state:"visible"});
+      if(allowed){await dosLink.waitFor({state:"visible"});await page.getByText("Desenvolvedor",{exact:true}).waitFor({state:"visible"});}
       else assert.equal(await dosLink.count(),0);
       const response=await page.request.post(origin+"/api/rpc/dos_list",{data:{p_token:identity.token}});
       assert.equal(response.status(),allowed?200:403);
