@@ -335,6 +335,24 @@ try{
       await choicePage.screenshot({path:"layout-screenshots/mercy-revival-"+viewport.width+".png"});
     }finally{await choicePage.close();}
   }
+  // Preview the total hand size only if there is a legal counter (including the token).
+  for(const scenario of [{count:12,counter:"rD4",expected:"24 cartas"},{count:13,counter:"rD4",expected:"Morte"},{count:14,counter:"rD4",expected:"Morte"},{count:13,counter:"rD2",expected:"Morte"},{count:13,counter:null,expected:null}]){
+    const guest=rpc("register_guest",{p_nickname:"Mercy Preview"});
+    const players=[{id:guest.guest_id,name:guest.nickname},{id:"preview-other",name:"Quico"}];
+    const game=mercyStart(players);game.turn=guest.guest_id;game.color="r";game.discard=["rD4"];game.debt=12;game.minimum=4;
+    game.hands[guest.guest_id]=Array(scenario.count).fill("r1");
+    if(scenario.counter)game.hands[guest.guest_id][0]=scenario.counter;
+    const page=await pageFor(guest,{width:390,height:844});
+    try{
+      await page.addInitScript(({owner,players,game})=>localStorage.setItem("unopro.mercy.local.v1:"+owner,JSON.stringify({offline:null,sandbox:{players,game,me:owner}})),{owner:guest.guest_id,players,game});
+      await page.goto(origin+"/no-mercy",{waitUntil:"domcontentloaded"});
+      await page.getByRole("button",{name:"Continuar sala Sandbox"}).click();
+      await page.locator(".uno-debt-panel").waitFor({state:"visible"});
+      const preview=page.locator("[data-mercy-draw-preview]");
+      if(scenario.expected){await preview.waitFor({state:"visible"});assert.equal(await preview.locator("strong").textContent(),scenario.expected);assert.equal(await preview.getAttribute("data-lethal"),String(scenario.expected==="Morte"));}
+      else assert.equal(await preview.count(),0);
+    }finally{await page.close();}
+  }
   // Load a completed offline Mercy save and verify the actual authenticated
   // wallet sync, including retry after reload (not just the reward formula).
   {

@@ -561,6 +561,7 @@ export function GameTable({ state, busy, actions, notices, variant }: { state: R
             {!variant?.sandbox&&<p className="mt-1 text-sm text-warning">{language==="en"
               ?`Automatic draw in ${debtRemaining}s if you do not counter.`
               :`Compra automática em ${debtRemaining}s se você não revidar.`}</p>}
+            {variant&&!hasNoDrawResponse&&<p data-mercy-draw-preview data-lethal={myCount+pending>=25} className="mercy-draw-preview">{language==="en"?"After drawing:":"Se comprar:"} <strong>{myCount+pending>=25?(language==="en"?"Death":"Morte"):(myCount+pending)+(language==="en"?" cards":" cartas")}</strong></p>}
             {variant&&<p className="text-sm font-bold text-warning">{language==="en"?"Counter with +":"Rebata com +"}{variant.minimum}{language==="en"?" or more":" ou mais"}</p>}
             {lockedDebtColor&&<p className="mt-2 flex items-center justify-center gap-1.5 rounded-lg border border-warning/35 bg-warning/10 px-2 py-2 text-xs font-bold text-warning">
               <LockKeyhole className="size-4 shrink-0"/>
