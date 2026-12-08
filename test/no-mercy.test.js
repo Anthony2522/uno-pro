@@ -60,7 +60,7 @@ test("voluntary Mercy consumes token, doesn't give a halo, leaves turn intact",(
   g=tick(g,NOW+5000,rng);assert.equal(g.turn,"a");assert.throws(()=>act(g,"a",{type:"mercy"},NOW+5000,rng),/MERCY_USED/);
 });
 test("7 swaps and 0 passes hands in actual direction, excluding eliminated players",()=>{
-  let g=fixture(4);g.hands.a=["r7","r0","y2"];g.hands.b=["b1"];g.hands.c=["g1","g2"];g.hands.d=["y1","y3"];g.out=["d"];
+  let g=fixture(4,{swapHands:true});g.hands.a=["r7","r0","y2"];g.hands.b=["b1"];g.hands.c=["g1","g2"];g.hands.d=["y1","y3"];g.out=["d"];
   g=play(g,"a","r7");g=end(g);assert.equal(g.phase,"seven-choice");g=swap(g,["c"]);assert.deepEqual(g.hands.a,["g1","g2"]);assert.deepEqual(g.hands.c,["r0","y2"]);
   assert.equal(g.phase,"animation");assert.equal(g.event.until-NOW,2000);assert.throws(()=>act(g,"b",{type:"draw"},NOW+1000,rng),/NOT_ACTIVE/);g=tick(g,NOW+2000,rng);
   g.turn="c";g.color="r";g.direction=-1;g=act(g,"c",{type:"play",card:"r0"},NOW+2000,rng);g=end(g,"c",NOW+2000);assert.deepEqual(g.hands.b,["y2"]);assert.deepEqual(g.hands.a,["b1"]);assert.deepEqual(g.hands.c,["g1","g2"]);assert.deepEqual(g.hands.d,["y1","y3"]);
@@ -156,19 +156,19 @@ test("power-token availability is public without revealing other hands",()=>{
 });
 
 test("0/7 effects wait for explicit end, then compose or cancel before transfer",()=>{
-  let g=fixture(2);g.hands.a=["r7","b7","y2"];const b=[...g.hands.b];
+  let g=fixture(2,{swapHands:true});g.hands.a=["r7","b7","y2"];const b=[...g.hands.b];
   g=play(g,"a","r7");assert.equal(g.phase,"turn");assert.deepEqual(g.hands.b,b);assert.equal(g.turn,"a");
   assert.equal(publicView(g,"a").sevenCount,0);assert.throws(()=>swap(g,["b"]),/NOT_ACTIVE/);
   g=play(g,"a","b7");assert.equal(g.phase,"turn");assert.deepEqual(g.hands.a,["y2"]);assert.deepEqual(g.hands.b,b);
   g=end(g);assert.equal(g.phase,"seven-choice");assert.equal(publicView(g,"a").sevenCount,2);assert.equal(publicView(g,"b").sevenCount,0);
   assert.throws(()=>swap(g,["b"]),/TARGET_REQUIRED/);assert.throws(()=>swap(g,["b","a"]),/TARGET_REQUIRED/);
   g=swap(g,["b","b"]);assert.equal(g.phase,"turn");assert.deepEqual(g.hands.a,["y2"]);assert.deepEqual(g.hands.b,b);assert.equal(g.turn,"b");
-  g=fixture(2);g.hands.a=["r0","r1","y2"];g=play(g,"a","r0");assert.equal(g.phase,"turn");g=play(g,"a","r1");g=end(g);assert.equal(g.phase,"turn");assert.deepEqual(g.hands.a,["y2"]);
-  g=fixture();g.hands.a=["r7","r6","y2"];g=play(g,"a","r7");g=play(g,"a","r6");g=end(g);assert.equal(g.event,null);assert.deepEqual(g.hands.a,["y2"]);
-  g=fixture();g.hands.a=["r0","b0","y2"];const oldB=[...g.hands.b],oldC=[...g.hands.c];
+  g=fixture(2,{swapHands:true});g.hands.a=["r0","r1","y2"];g=play(g,"a","r0");assert.equal(g.phase,"turn");g=play(g,"a","r1");g=end(g);assert.equal(g.phase,"turn");assert.deepEqual(g.hands.a,["y2"]);
+  g=fixture(3,{swapHands:true});g.hands.a=["r7","r6","y2"];g=play(g,"a","r7");g=play(g,"a","r6");g=end(g);assert.equal(g.event,null);assert.deepEqual(g.hands.a,["y2"]);
+  g=fixture(3,{swapHands:true});g.hands.a=["r0","b0","y2"];const oldB=[...g.hands.b],oldC=[...g.hands.c];
   g=play(g,"a","r0");g=play(g,"a","b0");assert.equal(g.turn,"a");assert.equal(g.event,null);g=end(g);assert.equal(g.phase,"animation");assert.deepEqual(g.hands.a,oldB);assert.deepEqual(g.hands.b,oldC);assert.deepEqual(g.hands.c,["y2"]);
-  g=fixture();g.hands.a=["r7","b7","y2"];g=play(g,"a","r7");g=play(g,"a","b7");g=end(g);g=swap(g,["b","c"]);assert.equal(g.phase,"animation");assert.equal(g.event.transfers.length,3);
-  g=fixture(2);g.hands.a=["r0","b0","y2"];g=play(g,"a","r0");g=play(g,"a","b0");g=end(g);assert.equal(g.event,null);assert.deepEqual(g.hands.a,["y2"]);
+  g=fixture(3,{swapHands:true});g.hands.a=["r7","b7","y2"];g=play(g,"a","r7");g=play(g,"a","b7");g=end(g);g=swap(g,["b","c"]);assert.equal(g.phase,"animation");assert.equal(g.event.transfers.length,3);
+  g=fixture(2,{swapHands:true});g.hands.a=["r0","b0","y2"];g=play(g,"a","r0");g=play(g,"a","b0");g=end(g);assert.equal(g.event,null);assert.deepEqual(g.hands.a,["y2"]);
 });
 test("ordinary card, wild, attack and skip require explicit end even with no legal follow-up",()=>{
   for(const card of ["r2","rS","rD2","W","rA"]){
@@ -179,8 +179,19 @@ test("ordinary card, wild, attack and skip require explicit end even with no leg
   }
 });
 test("seven target selection is authoritative and bot/timeouts progress",()=>{
-  let g=fixture();g.hands.a=["r7","y2"];g=play(g,"a","r7");g=end(g);
+  let g=fixture(3,{swapHands:true});g.hands.a=["r7","y2"];g=play(g,"a","r7");g=end(g);
   assert.throws(()=>act(g,"b",{type:"swap_targets",targets:["c"]},NOW,rng),/NOT_ACTIVE/);
   assert.equal(tick(g,NOW+19999,rng),g);g=tick(g,NOW+20000,rng);assert.equal(g.phase,"animation");
-  g=fixture();g.players[0].bot=true;g.hands.a=["r7","y2","g3"];g=play(g,"a","r7");g=tick(g,NOW+850,rng);assert.equal(g.phase,"seven-choice");g=tick(g,NOW+1700,rng);assert.equal(g.phase,"animation");
+  g=fixture(3,{swapHands:true});g.players[0].bot=true;g.hands.a=["r7","y2","g3"];g=play(g,"a","r7");g=tick(g,NOW+850,rng);assert.equal(g.phase,"seven-choice");g=tick(g,NOW+1700,rng);assert.equal(g.phase,"animation");
+});
+
+test("0 and 7 are ordinary numbers by default, including last-card wins",()=>{
+  assert.equal(DEFAULT_RULES.swapHands,false);
+  for(const card of ["r0","r7"]){
+    let g=fixture();g.hands.a=[card,"y2"];const before=JSON.stringify(g.hands.b);
+    g=play(g,"a",card);g=end(g);assert.equal(g.phase,"turn");assert.equal(g.event,null);assert.equal(JSON.stringify(g.hands.b),before);
+    g=fixture();g.hands.a=[card];g=play(g,"a",card);assert.equal(g.winner,"a");
+  }
+  let g=fixture();g.hands.a=["r7","b7","y2"];g=play(g,"a","r7");g=play(g,"a","b7");g=end(g);assert.equal(g.phase,"turn");assert.equal(g.event,null);assert.equal(publicView(g,"a").sevenCount,0);
+  g=fixture();delete g.rules.swapHands;g.hands.a=["r0","y2"];g=play(g,"a","r0");g=end(g);assert.equal(g.event,null);assert.equal(publicView(g,"a").rules.swapHands,false);
 });
