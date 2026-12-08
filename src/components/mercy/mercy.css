@@ -210,3 +210,8 @@ button.mercy-card:disabled{opacity:.55}.mercy-card-selected{outline:2px solid #f
 .mercy-revival-subtitle{font-size:clamp(15px,3.7vw,18px);line-height:1.35;font-weight:600;text-wrap:balance}
 .mercy-scene[data-scene=choice] .mercy-decision{width:100%;max-width:350px}
 @media(max-height:600px){.mercy-scene[data-scene=choice] .mercy-stage{width:clamp(86px,20dvh,130px);margin-bottom:14px}.mercy-scene[data-scene=choice] .mercy-scene-time{margin-top:12px}}
+
+/* Only the actionable counter-or-draw decision shows the resulting hand size. */
+.uno-notice-dock .uno-debt-panel .mercy-draw-preview{display:flex;align-items:baseline;justify-content:center;gap:5px;margin:5px auto 2px;font-size:12px;color:#f5e7dd;line-height:1.2}
+.mercy-draw-preview strong{font-size:16px;font-weight:900;font-variant-numeric:tabular-nums;color:#fff}
+.mercy-draw-preview[data-lethal=true] strong{color:#ff8686;text-shadow:0 0 9px #ef4e5a66;letter-spacing:.02em}
