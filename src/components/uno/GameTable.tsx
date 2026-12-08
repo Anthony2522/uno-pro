@@ -491,6 +491,7 @@ export function GameTable({ state, busy, actions, notices, variant }: { state: R
         </div>}
         <div className="uno-stack relative z-10 flex items-center gap-4 sm:gap-8">
           <DeckVortex/>
+          {variant&&pending>0&&<div className="mercy-pile-debt" role="status" aria-live="polite">{pending>0&&<div key={pending} data-draw-total className="uno-debt-badge pointer-events-none shrink-0 rounded-xl border px-2.5 py-0.5 font-display text-lg font-black tabular-nums text-white" aria-label={`${pending} cartas de come acumuladas`}>+{pending}</div>}</div>}
           <div className="uno-purchase-pile relative">
           {showNormalDraw&&<Button variant="hero" className="uno-buy-shortcut h-8 rounded-xl px-3 text-xs" onClick={actions.draw} disabled={busy}>{language==="en"?"Draw":"Comprar"}</Button>}
           <button
@@ -617,7 +618,7 @@ export function GameTable({ state, busy, actions, notices, variant }: { state: R
       {/* Reserved space outside the hand: no clock or countdown for opponents. */}
       <div className="uno-turn-clock-slot">
         {variant?.powerControls}
-{pending>0&&<div key={pending} data-draw-total className="uno-debt-badge pointer-events-none shrink-0 rounded-xl border px-2.5 py-0.5 font-display text-lg font-black tabular-nums text-white" aria-label={`${pending} cartas de come acumuladas`}>+{pending}</div>}
+{!variant&&pending>0&&<div key={pending} data-draw-total className="uno-debt-badge pointer-events-none shrink-0 rounded-xl border px-2.5 py-0.5 font-display text-lg font-black tabular-nums text-white" aria-label={`${pending} cartas de come acumuladas`}>+{pending}</div>}
         {showPlacement&&placementNotice&&<button type="button" data-placement-notice
           className="uno-placement-notice" onClick={()=>setDismissedPlacement(placementKey)}
           aria-label={language==="en"?"Dismiss victory announcement":"Fechar anúncio de vitória"}>
