@@ -299,6 +299,42 @@ try{
       console.log("Mercy explicit end and delayed seven choices verified");
     }finally{await page.close();}
   }
+  // No Mercy debt stays by the piles and the personal revival question is a large title.
+  for(const viewport of [{width:360,height:640},{width:390,height:844},{width:1440,height:900}]){
+    const guest=rpc("register_guest",{p_nickname:"Mercy Visual"});
+    const players=[{id:guest.guest_id,name:guest.nickname},{id:"mercy-visual-other",name:"Quico"}];
+    const game=mercyStart(players);game.turn=guest.guest_id;game.color="r";game.discard=["rD4"];game.debt=12;game.minimum=4;
+    const page=await pageFor(guest,viewport);
+    try{
+      await page.addInitScript(({owner,players,game})=>localStorage.setItem("unopro.mercy.local.v1:"+owner,JSON.stringify({offline:null,sandbox:{players,game,me:owner}})),{owner:guest.guest_id,players,game});
+      await page.goto(origin+"/no-mercy",{waitUntil:"domcontentloaded"});
+      await page.getByRole("button",{name:"Continuar sala Sandbox"}).click();
+      const badge=page.locator(".uno-stack [data-draw-total]");
+      await badge.waitFor({state:"visible"});
+      assert.equal(await badge.textContent(),"+12");
+      assert.equal(await page.locator(".uno-turn-clock-slot [data-draw-total]").count(),0);
+      assert.equal(await page.locator("[data-draw-total]").count(),1);
+      const geo=await badge.evaluate(el=>{
+        const b=el.getBoundingClientRect(),s=el.closest(".uno-stack").getBoundingClientRect();
+        return {dx:Math.abs((b.left+b.right-s.left-s.right)/2),gap:s.top-b.bottom,visible:b.top>=0&&b.right<=innerWidth};
+      });
+      assert.ok(geo.dx<2&&geo.gap>=0&&geo.gap<20&&geo.visible,"Debt must stay centered immediately above piles "+JSON.stringify(geo));
+      await page.screenshot({path:"layout-screenshots/mercy-debt-"+viewport.width+".png"});
+    }finally{await page.close();}
+    const choicePage=await pageFor(guest,viewport);
+    try{
+      const choice={...game,phase:"mercy-choice",out:[guest.guest_id],event:{type:"eliminated",id:guest.guest_id,at:Date.now(),until:Date.now()+12000,count:25}};
+      await choicePage.addInitScript(({owner,players,choice})=>localStorage.setItem("unopro.mercy.local.v1:"+owner,JSON.stringify({offline:null,sandbox:{players,game:choice,me:owner}})),{owner:guest.guest_id,players,choice});
+      await choicePage.goto(origin+"/no-mercy",{waitUntil:"domcontentloaded"});
+      await choicePage.getByRole("button",{name:"Continuar sala Sandbox"}).click();
+      const question=choicePage.getByRole("heading",{name:"Você merece misericórdia?"});
+      await question.waitFor({state:"visible"});
+      assert.ok(await question.evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=30));
+      await choicePage.getByRole("button",{name:"Mercy",exact:true}).waitFor({state:"visible"});
+      await choicePage.getByRole("button",{name:"Desistir",exact:true}).waitFor({state:"visible"});
+      await choicePage.screenshot({path:"layout-screenshots/mercy-revival-"+viewport.width+".png"});
+    }finally{await choicePage.close();}
+  }
   // Load a completed offline Mercy save and verify the actual authenticated
   // wallet sync, including retry after reload (not just the reward formula).
   {
