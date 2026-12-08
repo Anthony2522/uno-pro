@@ -7,3 +7,10 @@ test("DOS and UNO use the same lobby controls, header, join code and room dialog
  assert.match(header,/game==="dos"/);assert.match(create,/capacity=dosCreate\?4:20/);assert.match(dos,/dosCreate=/);
  assert.match(dos,/<DialogContent className="dos-theme glass-strong/);
 });
+
+test("DOS empty-room decoration has explicit block sizing and the shared UNO spacing",()=>{
+ const source=readFileSync("src/routes/dos.tsx","utf8");
+ assert.match(source,/decorative\?"block h-\[68px\] w-12"/);
+ assert.match(source,/left:16\+i\*16,top:i===1\?0:4/);
+ assert.match(source,/<DosCard card=\{\{face,id:-10-i\}\} decorative\/>/);
+});
