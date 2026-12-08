@@ -249,7 +249,7 @@ test("regra do 9 fica em camada independente acima dos avatares e da mesa",()=>{
   assert.doesNotMatch(board,/describeAction|Comprar e passar|Draw and pass/);
   assert.doesNotMatch(route,/Card drawn\. Play or end your turn/);
   assert.match(board,/const showNormalDraw=canDrawNormal&&!hasPlayableNormal/);
-  assert.match(board,/\{myTurn&&<div className="uno-turn-controls uno-under-piles">/);
+  assert.match(board,/\{myTurn&&\(!variant\|\|variant\.canEnd\)&&<div className="uno-turn-controls uno-under-piles">/);
   assert.match(board,/onClick=\{actions.end\} disabled=\{busy\|\|!canEndTurn\}/);
   assert.match(board,/uno-buy-shortcut[^\n]*onClick=\{actions.draw\}/);
   assert.match(board,/Acabar a vez/);
