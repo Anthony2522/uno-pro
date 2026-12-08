@@ -31,7 +31,17 @@ export const BOT_NAMES=[
   "Boca de Sacola",
   "Vorcaro",
   "Zé Gotinha",
-  "Cebolinha"
+  "Cebolinha",
+  "Jão",
+  "Obama",
+  "Quico",
+  "Dom Pedro II"
 ];
 // Apelidos próprios são mantidos idênticos em ambos os idiomas.
 export const BOT_NAMES_EN=BOT_NAMES;
+
+export function pickBotName(used=[],rng=Math.random){
+  const taken=new Set(Array.from(used,n=>String(n).toLocaleLowerCase("pt-BR")));
+  const choices=BOT_NAMES.filter(n=>!taken.has(n.toLocaleLowerCase("pt-BR")));
+  return choices[Math.floor(rng()*choices.length)]??"Bot";
+}

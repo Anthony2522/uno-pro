@@ -1,3 +1,6 @@
+import {queueOfflineReward} from "@/lib/uno/offlineRewards";
+// @ts-ignore shared bot names are plain JavaScript
+import {pickBotName} from "../../server/botNames.js";
 import {createFileRoute,Link} from "@tanstack/react-router";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {ArrowLeft,SlidersHorizontal,WifiOff} from "lucide-react";
@@ -23,7 +26,7 @@ import {COLORS,colorOf,symbol,start,beginDeal,act,tick,publicView,DEFAULT_RULES,
 import "@/components/mercy/mercy.css";
 type Room={code:string;name:string;host:string;public:boolean;max:number;count:number;status:"waiting"|"playing";players:MercyParticipant[];rules:MercyRules};
 type Online=Room&{me:string;game:ReturnType<typeof publicView>|null};
-type Local={players:MercyParticipant[];game:State;me:string};
+type Local={players:MercyParticipant[];game:State;me:string;rewardId?:string};
 type LocalMode="offline"|"sandbox";
 type Saves={offline:Local|null;sandbox:Local|null};
 type Lists={rooms:Room[];mine:Room[]};
@@ -43,6 +46,11 @@ function MercyPage(){
   const request=useRef(0),busyRef=useRef(false),joinRef=useRef<HTMLInputElement>(null),roomsRef=useRef<HTMLDivElement>(null);
   const saved=mode?saves[mode]:null;
   useEffect(()=>{try{localStorage.setItem(key,JSON.stringify(saves));}catch{/* local storage unavailable */}},[key,saves]);
+  useEffect(()=>{
+    const match=saves.offline;if(!match||match.game.phase!=="finished"||!match.game.winner||match.me!==guest.guest_id||!match.players.every(p=>p.id===match.me||p.bot))return;
+    const rank=publicView(match.game,match.me).placement.indexOf(match.me)+1;
+    queueOfflineReward(guest.guest_id,"mercy:"+(match.rewardId??String(match.game.dealEndsAt??match.game.deadline)),"mercy",rank,match.game.ids.length);
+  },[saves.offline,guest.guest_id]);
   const save=useCallback((kind:LocalMode,next:Local|null)=>setSaves(s=>({...s,[kind]:next})),[]);
   const refresh=useCallback(async()=>{if(guest.localOnly)return;try{const l=await rpc<Lists>(token,"list");setLists(l);setError("");}catch(e){setError(e instanceof Error?e.message:"NETWORK");}},[token,guest.localOnly]);
   const call=useCallback(async(fn:string,args:Record<string,unknown>={})=>{
@@ -75,8 +83,8 @@ function MercyPage(){
   },[mode]);
   function back(){++request.current;setMode(null);setOnline(null);setError("");void navigate({search:{}});}
   function newLocal(kind:LocalMode,rules:MercyRules={...DEFAULT_RULES},easy=0,hard=3){
-    const me=guest.guest_id,players:MercyParticipant[]=[{id:me,name:guest.nickname,...guestPortrait(guest)},...Array.from({length:kind==="sandbox"?1:easy+hard},(_,i)=>({id:"mercy-local-"+i,name:kind==="sandbox"?t("Jogador 2","Player 2"):"Bot "+(i+1),bot:kind!=="sandbox",hard:i>=easy}))];
-    save(kind,{players,game:kind==="sandbox"?start(players,rules):beginDeal(start(players,rules)),me});setMode(kind);setOnline(null);setError("");void navigate({search:{}});
+    const names=[guest.nickname];const me=guest.guest_id,players:MercyParticipant[]=[{id:me,name:guest.nickname,...guestPortrait(guest)},...Array.from({length:kind==="sandbox"?1:easy+hard},(_,i)=>({id:"mercy-local-"+i,name:kind==="sandbox"?t("Jogador 2","Player 2"):(()=>{const name=pickBotName(names);names.push(name);return name;})(),bot:kind!=="sandbox",hard:i>=easy}))];
+    save(kind,{players,rewardId:crypto.randomUUID(),game:kind==="sandbox"?start(players,rules):beginDeal(start(players,rules)),me});setMode(kind);setOnline(null);setError("");void navigate({search:{}});
   }
   function localAction(a:Action){if(!saved||!mode)return;try{save(mode,{...saved,game:act(saved.game,saved.me,a)});setError("");}catch(e){setError(e instanceof Error?e.message:"INVALID_ACTION");}}
   const live=roomCode&&online?.code===roomCode?online:null;
@@ -86,7 +94,7 @@ function MercyPage(){
   useEffect(()=>{if(!finished)setWinnerDismissed(false)},[finished]);
   const me=saved?.me??guest.guest_id;
   const doAction=(a:Action)=>{if(saved)localAction(a);else if(live?.game)void call("action",{code:live.code,seq:live.game.seq,action:a});};
-  const rematch=()=>{if(saved&&mode)save(mode,{...saved,game:mode==="sandbox"?start(saved.players,saved.game.rules):beginDeal(start(saved.players,saved.game.rules)),me:saved.me});else if(live)void call(live.game?"rematch":"start",{code:live.code});};
+  const rematch=()=>{if(saved&&mode)save(mode,{...saved,rewardId:crypto.randomUUID(),game:mode==="sandbox"?start(saved.players,saved.game.rules):beginDeal(start(saved.players,saved.game.rules)),me:saved.me});else if(live)void call(live.game?"rematch":"start",{code:live.code});};
   const leave=()=>{if(live)void call("leave",{code:live.code});else back();};
   const members:RoomState["members"]=players.map(p=>({id:p.id,nickname:p.name,online:true,is_host:p.id===(live?.host??guest.guest_id),card_count:game?.counts[p.id]??0,uno_called:!!game?.uno[p.id],bot:!!p.bot,spectator:!!p.spectator,...(p.avatar_index!==undefined?{avatar_index:p.avatar_index}:{}),...(p.avatar_url!==undefined?{avatar_url:p.avatar_url}:{}),...(p.online_stats?{online_stats:p.online_stats}:{}),...(p.wallet?{wallet:p.wallet}:{}),...(p.bot?{difficulty:p.hard===false?"easy":"hard"}:{})}));
   const waiting:RoomState|null=live||saved?{me,server_now:new Date().toISOString(),room:{id:live?.code??"mercy-local",code:live?.code??"OFFLINE",name:live?.name??"UNO No Mercy",is_public:live?.public??false,max_players:live?.max??(mode==="sandbox"?2:20),host_id:live?.host??me,status:"waiting",rules:{...(live?.rules??saved!.game.rules),stack:true},cards_enabled:DEFAULT_CARD_SETTINGS,initial_cards:7,winners_target:1,local_only:!!saved},members,game:finished&&game?{status:"finished",top_card:game.top,current_color:game.color,direction:game.direction===-1?-1:1,current_player:null,turn_order:game.ids,draw_count:game.deckCount,discard_count:1,has_drawn:false,drawn_card:null,winner_id:game.winner,last_action:null,round:1,seq:game.seq,turn_started_at:new Date(game.deadline-20000).toISOString(),my_hand:game.hand,pending_uncounterable:false,effects:[],last_draw:null,turn_cards:[],pending_draw:0,can_catch_uno:false,nine:null,placements:game.placement.map((id,i)=>({id,name:members.find(p=>p.id===id)?.nickname??"Jogador",rank:i+1}))}:null}:null;
@@ -96,14 +104,14 @@ function MercyPage(){
     <AppHeader game="mercy" manual={<MercyManual {...(live||saved?{rules:live?.rules??saved!.game.rules}:{})}/> } onHome={back}>{(game||roomCode)&&<>
       <div className="mr-1 hidden min-w-0 flex-col items-end text-right md:flex"><span className="max-w-[14rem] truncate text-sm font-semibold">{live?.name??"UNO No Mercy"}</span><span className="font-display text-xs tracking-widest text-cyan">{live?.code??""}{game?" · "+t("rodada","round")+" 1":""}</span></div>
       {saved&&<span className="inline-flex items-center gap-1 rounded-full border border-cyan/40 bg-cyan/10 px-2 py-1 text-xs font-bold text-cyan"><WifiOff className="size-3.5"/> Offline</span>}
-      {playing&&live&&<CopyInviteButton code={live.code} invitePath={"/no-mercy?room="+live.code} compact/>}
+      {playing&&live&&!saved&&<CopyInviteButton code={live.code} invitePath={"/no-mercy?room="+live.code} compact/>}
       <LeaveButton inGame={playing} onConfirm={leave}/>
     </>}</AppHeader>
     <main className={playing?"flex w-full min-h-0 flex-1 flex-col overflow-hidden":roomCode||saved?"flex-1":"mx-auto max-w-6xl px-4 pb-16 pt-8 sm:px-6 sm:pt-12"}>
       {error&&<p role="alert" className="mb-3 rounded-xl border border-red-500/40 bg-red-950/70 p-3 text-sm">{shortError[error]??error}</p>}
       {playing&&game?<><MercyTable game={game} players={players} me={me} act={doAction} busy={busy} online={!saved} sandbox={mode==="sandbox"} sandboxSwitch={saved&&mode==="sandbox"?id=>save("sandbox",{...saved,me:id}):undefined} sandboxControls={saved&&mode==="sandbox"?<SandboxCardPicker disabled={saved.game.phase!=="turn"||(saved.game.hands[me]?.length??0)>=24} variant={{colored:[...new Set(SANDBOX_CARDS.filter(c=>colorOf(c)&&!/^\\d$/.test(symbol(c))).map(symbol))].map(k=>[k,cardName("b"+k)] as const),wilds:SANDBOX_CARDS.filter(c=>!colorOf(c)).map(c=>[c,cardName(c)] as const),preview:k=><MercyCard card={SANDBOX_CARDS.includes(k)?k:"b"+k} small className="!w-8"/>}} onGrant={kind=>{const color=COLORS[Math.floor(Math.random()*COLORS.length)]!;const card=kind==="NUMBER"?color+Math.floor(Math.random()*10):SANDBOX_CARDS.includes(kind)?kind:color+kind;const hand=saved.game.hands[me]??[];if(hand.length>=24)return;save("sandbox",{...saved,game:{...saved.game,hands:{...saved.game.hands,[me]:[...hand,card]},seq:saved.game.seq+1}})}}/>:undefined}/>
       
-      </>:roomCode||saved?waiting?<WaitingRoom state={waiting} busy={busy} onStart={rematch} onAddBot={difficulty=>{if(live)void call("bot",{code:live.code,hard:difficulty==="hard"});else if(saved&&mode&&saved.players.length<waiting.room.max_players){const id="mercy-local-"+Date.now();save(mode,{...saved,players:[...saved.players,{id,name:"Bot "+saved.players.length,bot:true,hard:difficulty==="hard"}]});}}} onRemoveBot={id=>{if(live)void call("bot",{code:live.code,remove:id});else if(saved&&mode)save(mode,{...saved,players:saved.players.filter(p=>p.id!==id)});}} onUpdateWinners={async()=>{}} onUpdateSettings={async()=>{}} variant={{invitePath:live?"/no-mercy?room="+live.code:"/no-mercy",settings:<Button variant="glass" className="mt-3 h-11 w-full rounded-xl sm:w-auto" onClick={()=>setSettings({...live?.rules??saved!.game.rules})}><SlidersHorizontal className="size-4"/>{t("Configurações avançadas","Advanced settings")}</Button>}}/>:<p className="pt-24 text-center text-muted-foreground">{t("Conectando à sala…","Connecting to room…")}</p>:<>
+      </>:roomCode||saved?waiting?<WaitingRoom state={waiting} busy={busy} onStart={rematch} onAddBot={difficulty=>{if(live)void call("bot",{code:live.code,hard:difficulty==="hard"});else if(saved&&mode&&saved.players.length<waiting.room.max_players){const id="mercy-local-"+Date.now();save(mode,{...saved,players:[...saved.players,{id,name:pickBotName(saved.players.map(p=>p.name)),bot:true,hard:difficulty==="hard"}]});}}} onRemoveBot={id=>{if(live)void call("bot",{code:live.code,remove:id});else if(saved&&mode)save(mode,{...saved,players:saved.players.filter(p=>p.id!==id)});}} onUpdateWinners={async()=>{}} onUpdateSettings={async()=>{}} variant={{invitePath:live?"/no-mercy?room="+live.code:"/no-mercy",settings:<Button variant="glass" className="mt-3 h-11 w-full rounded-xl sm:w-auto" onClick={()=>setSettings({...live?.rules??saved!.game.rules})}><SlidersHorizontal className="size-4"/>{t("Configurações avançadas","Advanced settings")}</Button>}}/>:<p className="pt-24 text-center text-muted-foreground">{t("Conectando à sala…","Connecting to room…")}</p>:<>
 
         <Link to="/" className="mb-4 inline-flex min-h-11 items-center gap-2 rounded-xl border border-glass-border bg-white/5 px-4 py-2.5 text-sm font-semibold transition hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-cyan"><ArrowLeft className="size-4"/>{t("Escolher outro jogo","Choose another game")}</Link>
         <LobbyHero nickname={guest.nickname} art={art} onCreate={()=>setCreating(true)} onJoin={()=>{roomsRef.current?.scrollIntoView({behavior:"smooth",block:"start"});setTimeout(()=>joinRef.current?.focus({preventScroll:true}),350);}} onOffline={()=>saves.offline?setMode("offline"):setOfflineCreate(true)} onSandbox={()=>saves.sandbox?setMode("sandbox"):newLocal("sandbox")} offlineSaved={!!saves.offline} sandboxSaved={!!saves.sandbox} onDeleteOffline={()=>save("offline",null)} onDeleteSandbox={()=>save("sandbox",null)} activeRoom={lists.mine[0]?.code??null} onResume={()=>{const r=lists.mine[0];if(r)void navigate({search:{room:r.code}})}} onlineDisabled={!!guest.localOnly}/>

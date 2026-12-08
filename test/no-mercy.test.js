@@ -152,3 +152,14 @@ test("power-token availability is public without revealing other hands",()=>{
   const g=fixture();g.coins.b.noMercy=false;g.coins.c.mercy=false;
   const v=publicView(g,"a");assert.deepEqual(v.publicCoins.b,{mercy:true,noMercy:false});assert.deepEqual(v.publicCoins.c,{mercy:false,noMercy:true});assert.equal(v.hands,undefined);
 });
+
+test("0/7 effects wait for the combo and compose or cancel before transfer",()=>{
+  let g=fixture(2);g.hands.a=["r7","b7","y2"];const b=[...g.hands.b];
+  g=play(g,"a","r7",{target:"b"});assert.equal(g.phase,"turn");assert.deepEqual(g.hands.b,b);assert.equal(g.turn,"a");
+  g=play(g,"a","b7",{target:"b"});assert.equal(g.phase,"turn");assert.deepEqual(g.hands.a,["y2"]);assert.deepEqual(g.hands.b,b);
+  g=fixture(2);g.hands.a=["r0","r1","y2"];g=play(g,"a","r0");assert.equal(g.phase,"turn");g=play(g,"a","r1");assert.equal(g.phase,"turn");assert.deepEqual(g.hands.a,["y2"]);
+  g=fixture();g.hands.a=["r7","r8","y2"];g=play(g,"a","r7",{target:"b"});g=play(g,"a","r8");assert.equal(g.event,null);assert.deepEqual(g.hands.a,["y2"]);
+  g=fixture();g.hands.a=["r0","b0","y2"];const oldB=[...g.hands.b],oldC=[...g.hands.c];
+  g=play(g,"a","r0");g=play(g,"a","b0");assert.equal(g.phase,"animation");assert.deepEqual(g.hands.a,oldB);assert.deepEqual(g.hands.b,oldC);assert.deepEqual(g.hands.c,["y2"]);
+  g=fixture();g.hands.a=["r7","b7","y2"];g=play(g,"a","r7",{target:"b"});g=play(g,"a","b7",{target:"c"});assert.equal(g.phase,"animation");assert.equal(g.event.transfers.length,3);
+});

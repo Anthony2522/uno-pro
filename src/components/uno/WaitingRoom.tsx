@@ -79,7 +79,7 @@ export function WaitingRoom({
           </div>}
           <p className="mt-2 text-xs text-muted-foreground">{room.initial_cards} {en?"starting cards":"cartas iniciais"} · {Math.min(room.winners_target,Math.max(1,playerCount-1))} {en?"winners in this match":"vencedor(es) nesta partida"} · {Object.values(room.rules).filter(Boolean).length} {en?"optional rules enabled":"regras opcionais ativadas"}</p>
 
-          <div className="mt-6 flex flex-col gap-4 rounded-2xl border border-glass-border bg-navy/50 p-4 sm:flex-row sm:items-center">
+          {!room.local_only&&<div className="mt-6 flex flex-col gap-4 rounded-2xl border border-glass-border bg-navy/50 p-4 sm:flex-row sm:items-center">
             <div className="flex-1">
               <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">Código da sala</p>
               <p className="mt-1 font-display text-3xl font-black tracking-[0.3em] text-cyan sm:text-4xl" aria-label={`${en?"Code":"Código"} ${room.code.split("").join(" ")}`}>
@@ -90,7 +90,7 @@ export function WaitingRoom({
               <CopyInviteButton code={room.code} {...(variant?{invitePath:variant.invitePath}:{})} />
 
             </div>
-          </div>
+          </div>}
         </div>
       </section>
 

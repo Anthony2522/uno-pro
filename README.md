@@ -34,7 +34,7 @@ Nas configurações avançadas, a **quantidade de cartas iniciais** é a primeir
 - Coringa Detetive: revela privadamente as cartas do adversário selecionado por 10 segundos.
 - +2 Volta: inverte a direção e acumula duas compras; com dois jogadores, funciona como um +2 comum.
 - Primeiro colocado sai da disputa e os demais jogam até completar as colocações exigidas. Após a carta decisiva, a mesa fica congelada por cinco segundos; o poder dessa última carta não é ativado.
-- 32 nomes engraçados para bots (lista fixa atual em `server/botNames.js`) e alternância de português/inglês.
+- 36 nomes engraçados para bots (lista fixa atual em `server/botNames.js`) e alternância de português/inglês.
 
 ## Atualização Desuno, Bomba e animações
 
@@ -102,6 +102,8 @@ No plano gratuito do Render o processo pode reiniciar e perder dados em memória
 4. O jogo salva o baralho, suas cartas, as mãos dos bots e o turno no **localStorage deste navegador** após cada ação. Ao ficar em segundo plano, os cronômetros são pausados e ajustados quando você volta. Não há janela de expiração de cinco minutos para partidas inteiramente locais.
 
 **Modo offline significa**: a partida não é sincronizada com o servidor e não pode ser compartilhada com amigos ou retomada em outro aparelho. Não limpe os dados do site, não use modo anônimo e mantenha o mesmo navegador. O navegador pode apagar dados em situações excepcionais; o jogo solicita armazenamento persistente quando disponível.
+
+As partidas offline concluídas de UNO Pro e UNO No Mercy geram moedas e diamantes segundo a tabela de partidas contra bots. O recibo fica no navegador e é sincronizado uma única vez na carteira do perfil ao reconectar. Sandbox não gera recompensas; partidas online resgatadas localmente não recebem um segundo crédito. Como a execução offline é controlada pelo cliente, o servidor não consegue atestar integralmente o resultado; ele valida os campos e limita o cálculo à tabela solo.
 
 ### Resgatar uma partida online com bots, mesmo após a sala desaparecer
 

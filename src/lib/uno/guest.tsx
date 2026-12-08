@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { api, type Guest, type ProfileChanges } from "./api";
 import { GameError, toGameError } from "./errors";
 import { getLocalMatch, getSoloServerBackup } from "./offlineRuntime";
+import {syncOfflineRewards,migrateOfflineRewards} from "./offlineRewards";
 import { AVATAR_COUNT, preferredAvatar } from "../../../server/avatars.js";
 
 const KEY = "unopro.guest.v1";
@@ -84,6 +85,7 @@ export function GuestProvider({ children }: { children: ReactNode }) {
       if (current.current !== session) return;
       const online = { ...session, ...authenticated, localOnly: false, pendingProfile: session.pendingProfile || !!session.localPhoto };
       if (authenticated !== session) {
+        migrateOfflineRewards(session.guest_id,online.guest_id);
         commit(online);
         setIsDev(false);
       }
@@ -149,6 +151,14 @@ export function GuestProvider({ children }: { children: ReactNode }) {
       window.clearInterval(timer);
     };
   }, [syncVisitor]);
+
+  useEffect(()=>{
+    if(!guest||guest.localOnly)return;
+    const sync=()=>{void syncOfflineRewards(guest.guest_id,guest.token);};
+    sync();window.addEventListener("online",sync);window.addEventListener("uno-wallet-change",sync);
+    const timer=window.setInterval(sync,15000);
+    return()=>{window.removeEventListener("online",sync);window.removeEventListener("uno-wallet-change",sync);window.clearInterval(timer)};
+  },[guest?.guest_id,guest?.token,guest?.localOnly]);
 
   const register = useCallback(async (nickname: string) => {
     if (entering.current) throw new GameError("SIGN_IN_IN_PROGRESS");

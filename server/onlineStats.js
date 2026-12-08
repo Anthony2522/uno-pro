@@ -66,3 +66,20 @@ export function recordFinished(room, guests) {
   }
   return true;
 }
+
+
+// Offline-only receipts are idempotent and use the existing solo reward matrix.
+// A browser-controlled offline match cannot be independently authenticated by
+// the server; never accept client-specified balances or multiplayer multipliers.
+export function claimOfflineRewards(guest,receipts){
+  if(!guest||guest.bot||!Array.isArray(receipts)||receipts.length>50)return null;
+  if(receipts.some(r=>!r||typeof r.id!=="string"||!/^[a-zA-Z0-9:_-]{8,160}$/.test(r.id)||!["uno","mercy"].includes(r.game)||!Number.isInteger(r.players)||r.players<2||r.players>20||!Number.isInteger(r.rank)||r.rank<1||r.rank>r.players))return null;
+  const seen=new Set(guest.offline_reward_receipts??[]),accepted=[];
+  const wallet=publicWallet(guest);
+  for(const r of receipts){
+    if(!seen.has(r.id)){const reward=unoReward(r.rank,r.players,1);wallet.coins+=reward.coins;wallet.diamonds+=reward.diamonds;seen.add(r.id);}
+    accepted.push(r.id);
+  }
+  guest.offline_reward_receipts=[...seen];guest.wallet=wallet;
+  return {wallet,accepted};
+}

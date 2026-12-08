@@ -1,3 +1,5 @@
+// @ts-ignore shared bot names are plain JavaScript
+import {pickBotName} from "../../server/botNames.js";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, BookOpen, Copy, X } from "lucide-react";
@@ -124,7 +126,7 @@ function DosPage(){
   },[localOpen,saved,save]);
   const openLocal=(sandbox:boolean,easy=0,hard=3)=>{
     if(saved&&!window.confirm(t("Substituir a partida DOS salva?","Replace the saved DOS match?")))return false;
-    const players:Player[]=[{id:guest.guest_id,name:guest.nickname,avatar_index:guestPortrait(guest).avatar_index,avatar_url:guestPortrait(guest).avatar_url},...Array.from({length:sandbox?1:easy+hard},(_,i)=>({id:"local-"+i,name:sandbox?t("Jogador 2","Player 2"):"Bot "+(i+1),bot:!sandbox,hard:!sandbox&&i>=easy}))];
+    const names=[guest.nickname];const players:Player[]=[{id:guest.guest_id,name:guest.nickname,avatar_index:guestPortrait(guest).avatar_index,avatar_url:guestPortrait(guest).avatar_url},...Array.from({length:sandbox?1:easy+hard},(_,i)=>({id:"local-"+i,name:sandbox?t("Jogador 2","Player 2"):(()=>{const name=pickBotName(names);names.push(name);return name;})(),bot:!sandbox,hard:!sandbox&&i>=easy}))];
     save({game:start(players.map(p=>p.id)),players,sandbox,me:guest.guest_id});setLocalOpen(true);setOffline(false);setOnline(null);void navigate({search:{}});return true;
   };
   const back=()=>{++request.current;setLocalOpen(false);setOnline(null);setError("");void navigate({search:{}});};

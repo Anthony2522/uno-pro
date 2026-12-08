@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { errorMessage } from "@/lib/uno/errors";
+import {offlineWallet,syncOfflineRewards,cacheOnlineWallet} from "@/lib/uno/offlineRewards";
 import { guestPortrait, useReadyGuest } from "@/lib/uno/guest";
 import { useLanguage } from "@/lib/uno/i18n";
 import { AVATAR_COUNT } from "../../../server/avatars.js";
@@ -24,15 +25,18 @@ export function ProfileDialog({ onClose, theme="uno" }: { onClose: () => void;th
   const [editing, setEditing] = useState(false);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const [stats, setStats] = useState<OnlineStats | null>(guest.online_stats ?? null);
-  const [wallet, setWallet] = useState<Wallet | null>(guest.wallet ?? null);
+  const [wallet, setWallet] = useState<Wallet | null>(()=>offlineWallet(guest.guest_id,guest.wallet));
   const [statsLoading, setStatsLoading] = useState(true);
   useEffect(() => {
     let active = true;
     setStatsLoading(!guest.localOnly);
-    if (!guest.localOnly) void api.whoami(guest.token).then(p => {
-      if (active) { setStats(p.online_stats ?? {}); setWallet(p.wallet ?? { coins: 0, diamonds: 0 }); }
+    const refresh=()=>{if(active)setWallet(offlineWallet(guest.guest_id,guest.wallet));};
+    window.addEventListener("uno-wallet-change",refresh);
+    refresh();
+    if (!guest.localOnly) void syncOfflineRewards(guest.guest_id,guest.token).then(()=>api.whoami(guest.token)).then(p => {
+      if (active) { setStats(p.online_stats ?? {});cacheOnlineWallet(guest.guest_id,p.wallet??{coins:0,diamonds:0});refresh(); }
     }).catch(() => {}).finally(() => { if (active) setStatsLoading(false); });
-    return () => { active = false; };
+    return () => { active = false; window.removeEventListener("uno-wallet-change",refresh); };
   }, [guest.token, guest.localOnly]);
   const [nickname, setNickname] = useState(guest.nickname);
   const [selected, setSelected] = useState<number>();

@@ -45,7 +45,24 @@ function end(g,now,rng){
   // Exactly the Pro behavior: a skip never skips its own caster.
   const remainder=others.length?skips%others.length:0;
   const target=combo.replay||(skips&&remainder===0)?id:skips?others[remainder]:next(g,id);
+  // Resolve only the exposed final 0/7 effect, composing repeated cards
+  // as a permutation of the hands rather than swapping mid-combo.
+  const final=symbol(combo.last),ids=active(g),dest=Object.fromEntries(ids.map(p=>[p,p]));
+  if(final==="0"){
+    for(let i=0;i<(combo.zeroCount??1);i++)for(const p of ids)dest[p]=next(g,dest[p]);
+  }else if(final==="7"){
+    for(const other of combo.sevenTargets??[]){
+      if(!alive(g,other)||other===id)continue;
+      for(const p of ids){if(dest[p]===id)dest[p]=other;else if(dest[p]===other)dest[p]=id;}
+    }
+  }
+  const transfers=ids.filter(p=>dest[p]!==p).map(p=>({from:p,to:dest[p]}));
+  if(transfers.length){
+    const hands=Object.fromEntries(transfers.map(p=>[p.to,g.hands[p.from]]));
+    for(const p of transfers){g.hands[p.to]=hands[p.to];resetUno(g,p.to);}
+  }
   resetTurn(g,target,now);
+  if(transfers.length){g.phase="animation";event(g,"swap",id,now,2000,{transfers});return;}
   if(g.rules.nine&&nines&&active(g).length>=3&&!g.debt){g.phase="nine";g.nine={source:id,count:nines,eligible:active(g).filter(x=>x!==id),pressed:[],deadline:now+9200,botAt:now+1500};}else scheduleElimination(g,now);
 }
 export function start(players,options={},now=Date.now(),rng=Math.random){
@@ -66,7 +83,7 @@ export function legal(g,id,c,double=false){
   if(g.phase!=="turn"||!alive(g,id)||!g.hands[id].includes(c))return false;
   if(double&&(!g.rules.coins||!g.coins[id].noMercy||!attack(c)))return false;
   if(id!==g.turn){return !double&&g.rules.cut&&!g.debt&&!g.combo&&colorOf(c)!==null&&face(c)===face(top(g));}
-  if(g.combo)return !double&&!!comboMode(g,c)&&!["0","7","WS","WA","A"].includes(symbol(c));
+  if(g.combo)return !double&&!!comboMode(g,c)&&!["WS","WA","A"].includes(symbol(c));
   if(g.debt)return attack(c)*(double?2:1)>=g.minimum;
   return compatible(g,c);
 }
@@ -87,19 +104,14 @@ function play(g,id,a,now,rng){
   const debtBefore=g.debt;
   if(n){g.debt+=n;g.minimum=n;}
   if(s==="R"||s==="R2"||s==="WR4")g.direction*=-1;
-  const transfers=s==="7"?[{from:id,to:a.target},{from:a.target,to:id}]:s==="0"?active(g).map(pid=>({from:pid,to:next(g,pid)})):null;
-  if(s==="7"){const h=g.hands[id];g.hands[id]=g.hands[a.target];g.hands[a.target]=h;resetUno(g,id);resetUno(g,a.target);}
-  if(s==="0"){const hands=Object.fromEntries(active(g).map(pid=>[next(g,pid),g.hands[pid]]));for(const pid of active(g)){g.hands[pid]=hands[pid];resetUno(g,pid);}}
   if(s==="A"||s==="WA")discardColor(g,id,g.color);
   if(s==="WS"){for(const pid of active(g))if(g.hands[pid].length<24)draw(g,pid,24-g.hands[pid].length,rng);}
-  g.combo={first:old?.first??c,last:c,mode,step:mode==="sequence"?Math.sign(Number(s)-Number(symbol(old.last))):0,skips:(old?.skips||0)+(s==="S"||(s==="R"&&active(g).length===2)?1:0),replay:s==="X"||!!old?.replay,nines:s==="9"?(old?.nines||0)+1:0};
-  // The exchange is atomic; freeze subsequent actions until its 2-second animation ends.
-  if(transfers){resetTurn(g,next(g,id),now);g.phase="animation";event(g,"swap",id,now,2000,{transfers});return;}
+  g.combo={first:old?.first??c,last:c,mode,step:mode==="sequence"?Math.sign(Number(s)-Number(symbol(old.last))):0,skips:(old?.skips||0)+(s==="S"||(s==="R"&&active(g).length===2)?1:0),replay:s==="X"||!!old?.replay,nines:s==="9"?(old?.nines||0)+1:0,zeroCount:s==="0"?(old?.zeroCount??0)+1:0,sevenTargets:s==="7"?[...(old?.sevenTargets??[]),a.target]:[]};
   // Resolve swaps/discards/mercy threshold before any next turn or victory.
   if(s==="WS"){resetTurn(g,next(g,id),now);g.phase="animation";event(g,"sudden",id,now,5000);return;}
   if(active(g).some(pid=>g.hands[pid].length>=25)){resetTurn(g,next(g,id),now);scheduleElimination(g,now);return;}
-  if(active(g).some(pid=>g.hands[pid].length===0)){g.phase="turn";settle(g,now);return;}
-  const more=!debtBefore&&!n&&!["0","7","A","WA","W","WS"].includes(s)&&g.hands[id].some(x=>legal(g,id,x));
+  if(active(g).some(pid=>g.hands[pid].length===0)){if(s==="0"||s==="7"){end(g,now,rng);return;}g.phase="turn";settle(g,now);return;}
+  const more=!debtBefore&&!n&&!["A","WA","W","WS"].includes(s)&&g.hands[id].some(x=>legal(g,id,x));
   if(more){g.deadline=now+20000;g.botAt=now+850;return;}
   end(g,now,rng);
 }
