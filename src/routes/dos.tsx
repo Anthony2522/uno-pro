@@ -35,7 +35,7 @@ export const Route=createFileRoute("/dos")({validateSearch:(search:Record<string
   return {meta:[{title},{name:"description",content:description},{property:"og:title",content:title},{property:"og:description",content:description}]};
 }});
 
-function DosCard({card,onClick,selected=false,disabled=false,small=false}:{card:Card;onClick?:()=>void;selected?:boolean;disabled?:boolean;small?:boolean}){
+function DosCard({card,onClick,selected=false,disabled=false,small=false,decorative=false}:{card:Card;onClick?:()=>void;selected?:boolean;disabled?:boolean;small?:boolean;decorative?:boolean}){
   const special=card.face==="W2"||card.face.endsWith("#"),n=card.face.slice(1),color=colors[card.face[0]!]??"#222";
   const graphic=special?<DosWildFace card={card}/>:<svg viewBox="0 0 70 100" className="block h-full w-full" aria-hidden>
     <rect x="2" y="2" width="66" height="96" rx="8" fill={color} stroke="white" strokeWidth="3"/>
@@ -44,7 +44,7 @@ function DosCard({card,onClick,selected=false,disabled=false,small=false}:{card:
     <text x="9" y="19" fill="white" fontSize="12" fontWeight="bold">{n}</text>
     <text x="61" y="81" fill="white" fontSize="12" fontWeight="bold" textAnchor="end" transform="rotate(180 58 83)">{n}</text>
   </svg>;
-  const classes=(small?"h-14 w-10":"h-24 w-[68px] sm:h-32 sm:w-[90px]")+" shrink-0 rounded-lg transition "+(selected?"-translate-y-2 ring-4 ring-orange-300":"")+(disabled?" opacity-60":"");
+  const classes=(decorative?"block h-[68px] w-12":small?"h-14 w-10":"h-24 w-[68px] sm:h-32 sm:w-[90px]")+" shrink-0 rounded-lg transition "+(selected?"-translate-y-2 ring-4 ring-orange-300":"")+(disabled?" opacity-60":"");
   return onClick?<button className={classes} disabled={disabled} onClick={onClick} aria-label={card.face} aria-pressed={selected}>{graphic}</button>:<span className={classes}>{graphic}</span>;
 }
 async function rpc<T>(token:string,fn:string,args:Record<string,unknown>={}):Promise<T>{
@@ -168,7 +168,7 @@ function DosPage(){
             recoverable={lists.mine.map(r=>({code:r.code,name:r.name,solo:false,recovery_until:null,player_count:r.count}))}
             offline={!!guest.localOnly||error==="NETWORK"} onlineDisabled={busy||!!guest.localOnly} onCreate={()=>setCreating(true)}
             refresh={async()=>{if(guest.localOnly)return;try{setLists(await rpc<{rooms:Room[];mine:Room[]}>(token,"list"));setError("");}catch{setError("NETWORK");}}}
-            onJoin={code=>void call("join",{code})} art={<>{["W2","r#","b7"].map((face,i)=><div key={face} className="absolute top-1" style={{left:16+i*24,rotate:`${-14+i*14}deg`}}><DosCard card={{face,id:-10-i}} small/></div>)}</>}/>
+            onJoin={code=>void call("join",{code})} art={<>{["W2","r#","b7"].map((face,i)=><div key={face} className="absolute" style={{left:16+i*16,top:i===1?0:4,rotate:`${-14+i*14}deg`}}><DosCard card={{face,id:-10-i}} decorative/></div>)}</>}/>
           <div className="lg:sticky lg:top-24 lg:self-start"><JoinByCode ref={codeRef} dos disabled={busy||!!guest.localOnly} onJoin={code=>void call("join",{code})}/></div>
         </div>
         <CreateRoomDialog open={creating} onOpenChange={setCreating} dosCreate={async({name,max,isPublic}:DosCreateSettings)=>{if(!await call("create",{name,max,public:isPublic}))throw Error("Não foi possível criar a sala.");}}/>
