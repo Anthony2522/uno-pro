@@ -267,6 +267,36 @@ try{
       console.log("No Mercy hub, advanced settings, seven-card online game, token dialog and sandbox verified");
     }finally{await page.close();}
   }
+  // Deterministic Sandbox: the seven menu must not appear while composing a turn.
+  {
+    const guest=rpc("register_guest",{p_nickname:"Mercy Combo"});
+    const players=[{id:guest.guest_id,name:guest.nickname},{id:"combo-other",name:"Quico"}];
+    const game=mercyStart(players);game.turn=guest.guest_id;game.color="r";game.discard=["r3"];
+    game.hands[guest.guest_id]=["r7","b7","y2"];game.hands["combo-other"]=["g3","g4","g5"];
+    const page=await pageFor(guest,{width:390,height:844});
+    try{
+      await page.addInitScript(({owner,players,game})=>localStorage.setItem("unopro.mercy.local.v1:"+owner,JSON.stringify({offline:null,sandbox:{players,game,me:owner}})),{owner:guest.guest_id,players,game});
+      await page.goto(origin+"/no-mercy",{waitUntil:"domcontentloaded"});
+      await page.getByRole("button",{name:"Continuar sala Sandbox"}).click();
+      const end=page.getByRole("button",{name:"Acabar a vez",exact:true});
+      const dialog=page.getByRole("heading",{name:"Com quem trocar sua mão?"});
+      await page.locator('[data-hand-card="r7"]').waitFor();
+      assert.equal(await end.count(),0);
+      await page.locator('[data-hand-card="r7"]').click();
+      await end.waitFor({state:"visible"});assert.equal(await dialog.count(),0);
+      await page.locator('[data-hand-card="b7"]').click();
+      await page.locator('[data-hand-card="b7"]').waitFor({state:"detached"});
+      assert.equal(await dialog.count(),0);assert.equal(await end.isEnabled(),true);
+      await end.click();await dialog.waitFor();
+      await page.getByRole("button",{name:/Quico · 3 cartas/}).click();
+      await page.getByRole("button",{name:/Quico · 3 cartas/}).click();
+      await page.getByRole("button",{name:"Confirmar troca"}).click();
+      await dialog.waitFor({state:"detached"});
+      assert.equal(await page.locator('[data-hand-card="y2"]').count(),1);
+      assert.equal(await end.count(),0);
+      console.log("Mercy explicit end and delayed seven choices verified");
+    }finally{await page.close();}
+  }
   // Load a completed offline Mercy save and verify the actual authenticated
   // wallet sync, including retry after reload (not just the reward formula).
   {

@@ -531,7 +531,7 @@ export function GameTable({ state, busy, actions, notices, variant }: { state: R
           </div>
 
         {/* Reserve this area solely for the end-turn button. No action text or draw shortcut here. */}
-        {myTurn&&<div className="uno-turn-controls uno-under-piles">
+        {myTurn&&(!variant||variant.canEnd)&&<div className="uno-turn-controls uno-under-piles">
           <Button variant="hero" className="h-9 shrink-0 rounded-xl px-3 text-xs sm:h-11 sm:px-4 sm:text-sm"
             onClick={actions.end} disabled={busy||!canEndTurn}>
             {busy?<Loader2 className="size-4 animate-spin"/>:<SkipForward className="size-4"/>}
