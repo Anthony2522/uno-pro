@@ -148,7 +148,7 @@ test("No Mercy skips never skip their caster, even after wrapping in two or more
     assert.equal(g.turn,"a");g=end(g);assert.equal(g.turn,"a");assert.ok(g.effects.at(-1).targets.every(id=>id!=="a"));
   }
   let g=fixture(4);g.hands.a=["rS","rS","y1"];g=play(g,"a","rS");g=play(g,"a","rS");assert.equal(g.turn,"a");g=end(g);assert.equal(g.turn,"d");
-  g=fixture(2);g.hands.a=["rS","y1"];g=play(g,"a","rS");assert.equal(g.turn,"a");
+  g=fixture(2);g.hands.a=["rS","y1"];g=play(g,"a","rS");g=end(g);assert.equal(g.turn,"a");
 });
 test("power-token availability is public without revealing other hands",()=>{
   const g=fixture();g.coins.b.noMercy=false;g.coins.c.mercy=false;
@@ -182,5 +182,5 @@ test("seven target selection is authoritative and bot/timeouts progress",()=>{
   let g=fixture();g.hands.a=["r7","y2"];g=play(g,"a","r7");g=end(g);
   assert.throws(()=>act(g,"b",{type:"swap_targets",targets:["c"]},NOW,rng),/NOT_ACTIVE/);
   assert.equal(tick(g,NOW+19999,rng),g);g=tick(g,NOW+20000,rng);assert.equal(g.phase,"animation");
-  g=fixture();g.players[0].bot=true;g.hands.a=["r7","y2"];g=play(g,"a","r7");g=tick(g,NOW+850,rng);assert.equal(g.phase,"seven-choice");g=tick(g,NOW+1700,rng);assert.equal(g.phase,"animation");
+  g=fixture();g.players[0].bot=true;g.hands.a=["r7","y2","g3"];g=play(g,"a","r7");g=tick(g,NOW+850,rng);assert.equal(g.phase,"seven-choice");g=tick(g,NOW+1700,rng);assert.equal(g.phase,"animation");
 });
