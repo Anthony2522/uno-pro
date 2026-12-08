@@ -176,3 +176,26 @@ button.mercy-card:disabled{opacity:.55}.mercy-card-selected{outline:2px solid #f
 .mercy-power-toolbar .mercy-power .size-7{width:30px;height:30px;flex-shrink:0}
 .mercy-power[data-used=true]{opacity:.52;cursor:pointer}
 @media(max-width:360px){.mercy-power-toolbar .mercy-power{font-size:11px;padding:3px;gap:3px}.mercy-power-toolbar .mercy-power .size-7{width:25px;height:25px}}
+
+/* Larger local power controls, leaving other seats and the shared Pro layout intact. */
+.mercy-theme .uno-turn-clock-slot:has(.mercy-power-toolbar){flex-basis:62px}
+.mercy-power-toolbar{inset:0 8px;gap:8px}
+.mercy-power-toolbar .mercy-power{min-height:56px;min-width:0;width:min(36%,190px);max-width:calc((100% - 100px)/2);padding:6px 8px;gap:6px;font-size:14px;border-radius:13px}
+.mercy-power-toolbar .mercy-power .size-7{width:40px;height:40px}
+.mercy-power-toolbar .mercy-power span.block.text-\[10px\]{font-size:11px}
+@media(max-width:420px){.mercy-power-toolbar .mercy-power{width:calc((100% - 88px)/2);max-width:calc((100% - 88px)/2);padding:4px;gap:3px;font-size:12px}.mercy-power-toolbar .mercy-power .size-7{width:36px;height:36px}.mercy-power-toolbar .mercy-power span.block.text-\[10px\]{font-size:9px}}
+/* One short electrical impact, with separately animated plasma, channels and debris. */
+.mercy-discharge{width:340%;animation:mercy-discharge 1.15s ease-out both;isolation:isolate}
+.mercy-plasma{transform-origin:center;animation:mercy-plasma-pulse .8s ease-out both}
+.mercy-arc-bloom,.mercy-arc-envelope,.mercy-arc-filament,.mercy-arc-branch,.mercy-arc-branch-core{stroke-dasharray:1;animation:mercy-arc-trace .12s ease-out both}
+.mercy-arc-bloom{stroke:#548aff;stroke-width:10;opacity:.38;filter:blur(4px)}
+.mercy-arc-envelope{stroke:#71ceff;stroke-width:3.8;filter:drop-shadow(0 0 3px #53aaff) drop-shadow(0 0 6px var(--arc-color))}
+.mercy-arc-filament{stroke:#f5fdff;stroke-width:1.35}
+.mercy-arc-branch{stroke:#82caff;stroke-width:1.8;opacity:.8;filter:drop-shadow(0 0 2px #81d8ff);animation-delay:.04s}
+.mercy-arc-branch-core{stroke:#e8faff;stroke-width:.55;opacity:.85;animation-delay:.04s}
+.mercy-impact-ring{stroke:#b8eaff;stroke-width:1.6;filter:drop-shadow(0 0 3px #7fcaff)}
+.mercy-ring-secondary{animation-delay:.1s;stroke-width:.7}
+.mercy-impact-sparks{animation:mercy-sparks .95s cubic-bezier(.1,.6,.3,1) both}
+@keyframes mercy-plasma-pulse{0%{opacity:0;transform:scale(.45)}12%{opacity:.9;transform:scale(.85)}50%{opacity:.32;transform:scale(1.12)}100%{opacity:0;transform:scale(1.45)}}
+@keyframes mercy-discharge{0%{opacity:0}7%{opacity:1}20%{opacity:.9}40%{opacity:.68}65%{opacity:.22}100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){.mercy-discharge{display:none}}
