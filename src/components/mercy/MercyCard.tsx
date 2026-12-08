@@ -80,9 +80,9 @@ function FaceMark({ value, count, wild }: { value: string; count: number; wild: 
 
 type CardProps = {
   card: string; small?: boolean; onClick?: () => void; disabled?: boolean; selected?: boolean;
-  doubled?: boolean; className?: string | undefined; size?: "xs"|"sm"|"md"|"lg"|undefined;
+  doubled?: boolean; swapHands?: boolean; className?: string | undefined; size?: "xs"|"sm"|"md"|"lg"|undefined;
 };
-export const MercyCard = memo(function MercyCard({card,small,onClick,disabled,selected,doubled,className="",size}: CardProps) {
+export const MercyCard = memo(function MercyCard({card,small,onClick,disabled,selected,doubled,swapHands=false,className="",size}: CardProps) {
   const id=useId(), color=colorOf(card), value=symbol(card), base=attack(card);
   const power=Number(card.split("~")[1]) || base*(doubled?2:1);
   const cursed=power>base, numeric=/^\d$/.test(value), reverse=value==="R2"||value==="WR4";
@@ -90,10 +90,10 @@ export const MercyCard = memo(function MercyCard({card,small,onClick,disabled,se
     {reverse && <use href={`#${id}-reverse`} transform="translate(-3 1) scale(.32)"/>}
     <text x={reverse?22:8} y="25" fontSize={reverse?17:21} letterSpacing="-.9">{base?"+"+power:value}</text>
     {(value==="6"||value==="9")&&<path d="M9 28h11" stroke={paper} strokeWidth="1.5"/>}
-    {value==="7"&&<path d="M9 31h13m-10-3-3 3 3 3m7-6 3 3-3 3" fill="none" stroke={paper} strokeWidth="1.5"/>}
-    {value==="0"&&<path d="M19 29a5 4 0 1 0 0 4m-3-3 4 1 1-4" fill="none" stroke={paper} strokeWidth="1.5"/>}
+    {swapHands&&value==="7"&&<path d="M9 31h13m-10-3-3 3 3 3m7-6 3 3-3 3" fill="none" stroke={paper} strokeWidth="1.5"/>}
+    {swapHands&&value==="0"&&<path d="M19 29a5 4 0 1 0 0 4m-3-3 4 1 1-4" fill="none" stroke={paper} strokeWidth="1.5"/>}
   </g> : <use href={`#${id}-mark`} transform="translate(-6 -18) scale(.48)"/>;
-  const graphic=<svg viewBox="0 0 96 144" className="mercy-print" aria-hidden="true" fontFamily="Arial, sans-serif" fontWeight="900">
+  const graphic=<svg viewBox="0 0 96 144" className="mercy-print" data-swap-mark={swapHands&&(value==="0"||value==="7")?"true":"false"} aria-hidden="true" fontFamily="Arial, sans-serif" fontWeight="900">
     <defs>
       <linearGradient id={id+"-sheen"} x2=".85" y2="1" gradientUnits="objectBoundingBox">
         <stop stopColor="white" stopOpacity=".18"/><stop offset=".38" stopColor="white" stopOpacity="0"/>
