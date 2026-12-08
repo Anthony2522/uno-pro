@@ -229,6 +229,7 @@ try{
       assert.equal(await setup.getByRole("checkbox",{name:"Regra do 9"}).isChecked(),false);
       assert.equal(await setup.getByRole("checkbox",{name:"Corte"}).isChecked(),false);
       assert.equal(await setup.getByRole("checkbox",{name:"Fichas Mercy / No Mercy"}).isChecked(),true);
+      assert.equal(await setup.getByRole("checkbox",{name:"Troca de mãos com 0 e 7"}).isChecked(),false);
       await setup.getByRole("button",{name:"Criar e abrir sala"}).click();
       await page.getByRole("button",{name:"+ Bot fácil",exact:true}).click();
       await page.getByRole("button",{name:"Iniciar partida",exact:true}).click();
@@ -271,7 +272,7 @@ try{
   {
     const guest=rpc("register_guest",{p_nickname:"Mercy Combo"});
     const players=[{id:guest.guest_id,name:guest.nickname},{id:"combo-other",name:"Quico"}];
-    const game=mercyStart(players);game.turn=guest.guest_id;game.color="r";game.discard=["r3"];
+    const game=mercyStart(players,{swapHands:true});game.turn=guest.guest_id;game.color="r";game.discard=["r3"];
     game.hands[guest.guest_id]=["r7","b7","y2"];game.hands["combo-other"]=["g3","g4","g5"];
     const page=await pageFor(guest,{width:390,height:844});
     try{
@@ -282,6 +283,7 @@ try{
       const dialog=page.getByRole("heading",{name:"Com quem trocar sua mão?"});
       await page.locator('[data-hand-card="r7"]').waitFor();
       assert.equal(await end.count(),0);
+      assert.equal(await page.locator('[data-hand-card="r7"] [data-swap-mark="true"]').count(),1);
       await page.locator('[data-hand-card="r7"]').click();
       await end.waitFor({state:"visible"});assert.equal(await dialog.count(),0);
       await page.locator('[data-hand-card="b7"]').click();
