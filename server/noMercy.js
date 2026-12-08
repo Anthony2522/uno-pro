@@ -130,6 +130,7 @@ export function act(state,id,a,now=Date.now(),rng=Math.random){
     if(a.type==="revive")revive(g,id,now,rng,true);else{discardHand(g,id);resume(g,now);}
   }else if(a.type==="swap_targets"){
     if(g.phase!=="seven-choice"||g.turn!==id)fail("NOT_ACTIVE");
+    if(!Array.isArray(a.targets))fail("TARGET_REQUIRED");
     end(g,now,rng,a.targets);
   }else if(a.type==="nine"){
     if(g.phase!=="nine"||!g.nine.eligible.includes(id)||g.nine.pressed.includes(id)||now>=g.nine.deadline)fail("NINE_NOT_ACTIVE");
