@@ -119,6 +119,7 @@ export function MercyEventOverlay({event,choice,name,portrait,out,me,act,busy,no
     event.type==="mercy"?name+" "+t("recebeu misericórdia","received mercy"):t("Morte súbita","Sudden death");
   const detail=event.type==="eliminated"?t("Com","With")+" "+(event.count??25)+" "+t("cartas na mão","cards in hand"):
     event.type==="sudden"?t("Todos compram até ficar com 24 cartas.","Everyone draws up to 24 cards."):t("7 cartas novas","7 new cards");
+  const ownChoice=choice&&event.id===me;
   const revival=type==="revived", showAvatar=revival||type==="eliminated"||choice;
   const phaseDuration=choice?12000:event.until-event.at;
   return <Dialog.Root open><Dialog.Portal>
@@ -144,10 +145,10 @@ export function MercyEventOverlay({event,choice,name,portrait,out,me,act,busy,no
           {(type==="mercy"||revival)&&<div className="mercy-stage-token"><MercyToken/></div>}
           {type==="sudden"&&<div className="mercy-stage-card"><MercyCard card="WS"/></div>}
         </div>
-        <Dialog.Title className="mercy-scene-title">{title}</Dialog.Title>
-        <Dialog.Description className="mercy-scene-detail">{detail}</Dialog.Description>
+        <Dialog.Title className={ownChoice?"mercy-scene-title mercy-revival-question":"mercy-scene-title"}>{ownChoice?t("Você merece misericórdia?","Do you deserve mercy?"):title}</Dialog.Title>
+        <Dialog.Description className="mercy-scene-detail">{ownChoice?<>{title} · {detail}</>:detail}</Dialog.Description>
         {choice&&<div className="mercy-decision">{event.id===me?
-          <><p>{t("Retorne e busque vingança","Return and seek revenge")}</p><div>
+          <><p className="mercy-revival-subtitle">{t("Retorne com 7 cartas e busque vingança.","Return with 7 cards and seek revenge.")}</p><div>
             <button className="mercy-primary" disabled={busy} onClick={()=>act({type:"revive"})}>Mercy</button>
             <button disabled={busy} onClick={()=>act({type:"decline"})}>{t("Desistir","Decline")}</button>
           </div></>:<p>{t("Aguardando decisão…","Waiting for a decision…")}</p>}</div>}

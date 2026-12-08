@@ -199,3 +199,14 @@ button.mercy-card:disabled{opacity:.55}.mercy-card-selected{outline:2px solid #f
 @keyframes mercy-plasma-pulse{0%{opacity:0;transform:scale(.45)}12%{opacity:.9;transform:scale(.85)}50%{opacity:.32;transform:scale(1.12)}100%{opacity:0;transform:scale(1.45)}}
 @keyframes mercy-discharge{0%{opacity:0}7%{opacity:1}20%{opacity:.9}40%{opacity:.68}65%{opacity:.22}100%{opacity:0}}
 @media(prefers-reduced-motion:reduce){.mercy-discharge{display:none}}
+
+/* The accumulated draw debt uses the Pro badge, centered over the two piles.
+   It must not travel with the local avatar, token controls or countdown. */
+.mercy-pile-debt{position:absolute;left:50%;bottom:calc(100% + 9px);translate:-50% 0;z-index:16;pointer-events:none;white-space:nowrap}
+.mercy-pile-debt .uno-debt-badge{min-width:48px;text-align:center}
+/* The revival decision is the main message, not a small caption. */
+.mercy-scene-title.mercy-revival-question{font-size:clamp(30px,7.5vw,46px);line-height:1.08;letter-spacing:-.035em;color:#fff4de;text-shadow:0 2px 12px #1b080a,0 0 24px #d98c5960;max-width:420px;text-wrap:balance}
+.mercy-scene[data-scene=choice] .mercy-scene-content{max-height:100dvh;overflow-y:auto;overscroll-behavior:contain}
+.mercy-revival-subtitle{font-size:clamp(15px,3.7vw,18px);line-height:1.35;font-weight:600;text-wrap:balance}
+.mercy-scene[data-scene=choice] .mercy-decision{width:100%;max-width:350px}
+@media(max-height:600px){.mercy-scene[data-scene=choice] .mercy-stage{width:clamp(86px,20dvh,130px);margin-bottom:14px}.mercy-scene[data-scene=choice] .mercy-scene-time{margin-top:12px}}
