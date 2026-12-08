@@ -37,8 +37,15 @@ function scheduleElimination(g,now){const id=active(g).find(id=>g.hands[id].leng
 function resume(g,now){g.event=null;g.phase="turn";g.deadline=now+20000;g.botAt=now+1000;scheduleElimination(g,now);}
 function revive(g,id,now,rng,wasOut){if(!g.rules.coins||!g.coins[id]?.mercy)fail("MERCY_USED");g.coins[id].mercy=false;discardHand(g,id);draw(g,id,INITIAL_CARDS,rng);if(wasOut){g.out=g.out.filter(x=>x!==id);g.eliminatedOrder=g.eliminatedOrder.filter(x=>x!==id);g.revived.push(id);}g.phase="animation";event(g,wasOut?"revived":"mercy",id,now,5000);}
 function closeNine(g,now,rng){const n=g.nine;if(!n)return;for(const id of n.eligible.filter(x=>!n.pressed.includes(x)&&alive(g,x)))draw(g,id,n.count,rng);g.nine=null;g.phase="turn";g.deadline=now+20000;g.botAt=now+1000;scheduleElimination(g,now);}
-function end(g,now,rng){
+function end(g,now,rng,sevenTargets){
   const combo=g.combo,id=g.turn;if(!combo)fail("PLAY_REQUIRED");
+  const final=symbol(combo.last);
+  const sevenCount=final==="7"?(combo.sevenCount??combo.sevenTargets?.length??1):0;
+  if(sevenCount&&sevenTargets===undefined){
+    g.phase="seven-choice";g.deadline=now+20000;g.botAt=now+850;return;
+  }
+  if(sevenCount&&(!Array.isArray(sevenTargets)||sevenTargets.length!==sevenCount||sevenTargets.some(p=>p===id||!alive(g,p))))fail("TARGET_REQUIRED");
+  g.phase="turn";
   const nines=combo.nines||0,others=Array.from({length:active(g).length-1},(_,i)=>next(g,id,i+1));
   const skips=combo.skips||0,targets=combo.replay?others:skips&&others.length?Array.from({length:skips},(_,i)=>others[i%others.length]):[];
   if(targets.length)visual(g,"skip",id,{targets,target:targets[0],target_names:targets.map(p=>g.players.find(x=>x.id===p)?.name??"Jogador"),n:targets.length});
@@ -47,11 +54,11 @@ function end(g,now,rng){
   const target=combo.replay||(skips&&remainder===0)?id:skips?others[remainder]:next(g,id);
   // Resolve only the exposed final 0/7 effect, composing repeated cards
   // as a permutation of the hands rather than swapping mid-combo.
-  const final=symbol(combo.last),ids=active(g),dest=Object.fromEntries(ids.map(p=>[p,p]));
+  const ids=active(g),dest=Object.fromEntries(ids.map(p=>[p,p]));
   if(final==="0"){
     for(let i=0;i<(combo.zeroCount??1);i++)for(const p of ids)dest[p]=next(g,dest[p]);
   }else if(final==="7"){
-    for(const other of combo.sevenTargets??[]){
+    for(const other of sevenTargets??[]){
       if(!alive(g,other)||other===id)continue;
       for(const p of ids){if(dest[p]===id)dest[p]=other;else if(dest[p]===other)dest[p]=id;}
     }
@@ -62,6 +69,10 @@ function end(g,now,rng){
     for(const p of transfers){g.hands[p.to]=hands[p.to];resetUno(g,p.to);}
   }
   resetTurn(g,target,now);
+  if(final==="WS"){
+    for(const pid of active(g))if(g.hands[pid].length<24)draw(g,pid,24-g.hands[pid].length,rng);
+    g.phase="animation";event(g,"sudden",id,now,5000);return;
+  }
   if(transfers.length){g.phase="animation";event(g,"swap",id,now,2000,{transfers});return;}
   if(g.rules.nine&&nines&&active(g).length>=3&&!g.debt){g.phase="nine";g.nine={source:id,count:nines,eligible:active(g).filter(x=>x!==id),pressed:[],deadline:now+9200,botAt:now+1500};}else scheduleElimination(g,now);
 }
@@ -83,7 +94,7 @@ export function legal(g,id,c,double=false){
   if(g.phase!=="turn"||!alive(g,id)||!g.hands[id].includes(c))return false;
   if(double&&(!g.rules.coins||!g.coins[id].noMercy||!attack(c)))return false;
   if(id!==g.turn){return !double&&g.rules.cut&&!g.debt&&!g.combo&&colorOf(c)!==null&&face(c)===face(top(g));}
-  if(g.combo)return !double&&!!comboMode(g,c)&&!["WS","WA","A"].includes(symbol(c));
+  if(g.combo)return !g.combo.locked&&!double&&!!comboMode(g,c)&&!["WS","WA","A"].includes(symbol(c));
   if(g.debt)return attack(c)*(double?2:1)>=g.minimum;
   return compatible(g,c);
 }
@@ -92,7 +103,6 @@ function play(g,id,a,now,rng){
   if(!legal(g,id,c,double))fail("INVALID_CARD");
   const s=symbol(c),col=colorOf(c),n=attack(c)*(double?2:1);
   if(!col&&!COLORS.includes(a.color))fail("COLOR_REQUIRED");
-  if(s==="7"&&(!alive(g,a.target)||a.target===id))fail("TARGET_REQUIRED");
   const cut=id!==g.turn,previous_top=top(g);
   if(cut)resetTurn(g,id,now);
   const old=g.combo,mode=old?comboMode(g,c):null;
@@ -105,15 +115,12 @@ function play(g,id,a,now,rng){
   if(n){g.debt+=n;g.minimum=n;}
   if(s==="R"||s==="R2"||s==="WR4")g.direction*=-1;
   if(s==="A"||s==="WA")discardColor(g,id,g.color);
-  if(s==="WS"){for(const pid of active(g))if(g.hands[pid].length<24)draw(g,pid,24-g.hands[pid].length,rng);}
-  g.combo={first:old?.first??c,last:c,mode,step:mode==="sequence"?Math.sign(Number(s)-Number(symbol(old.last))):0,skips:(old?.skips||0)+(s==="S"||(s==="R"&&active(g).length===2)?1:0),replay:s==="X"||!!old?.replay,nines:s==="9"?(old?.nines||0)+1:0,zeroCount:s==="0"?(old?.zeroCount??0)+1:0,sevenTargets:s==="7"?[...(old?.sevenTargets??[]),a.target]:[]};
-  // Resolve swaps/discards/mercy threshold before any next turn or victory.
-  if(s==="WS"){resetTurn(g,next(g,id),now);g.phase="animation";event(g,"sudden",id,now,5000);return;}
-  if(active(g).some(pid=>g.hands[pid].length>=25)){resetTurn(g,next(g,id),now);scheduleElimination(g,now);return;}
-  if(active(g).some(pid=>g.hands[pid].length===0)){if(s==="0"||s==="7"){end(g,now,rng);return;}g.phase="turn";settle(g,now);return;}
-  const more=!debtBefore&&!n&&!["A","WA","W","WS"].includes(s)&&g.hands[id].some(x=>legal(g,id,x));
-  if(more){g.deadline=now+20000;g.botAt=now+850;return;}
-  end(g,now,rng);
+  g.combo={first:old?.first??c,last:c,mode,step:mode==="sequence"?Math.sign(Number(s)-Number(symbol(old.last))):0,skips:(old?.skips||0)+(s==="S"||(s==="R"&&active(g).length===2)?1:0),replay:s==="X"||!!old?.replay,nines:s==="9"?(old?.nines||0)+1:0,zeroCount:s==="0"?(old?.zeroCount??0)+1:0,sevenCount:s==="7"?(old?.sevenCount??old?.sevenTargets?.length??0)+1:0,locked:!!debtBefore||!!n||["A","WA","W","WS"].includes(s)};
+  // Playing never hands off a turn. Ordinary last-card wins remain immediate;
+  // a 0/7 or sudden-death card must resolve its end-of-turn effect first.
+  if(g.hands[id].length===0&&!["0","7","WS"].includes(s)){settle(g,now);return;}
+  g.deadline=now+20000;g.botAt=now+850;
+
 }
 export function act(state,id,a,now=Date.now(),rng=Math.random){
   if(now<(state.dealEndsAt??0))fail("DEALING");
@@ -121,6 +128,9 @@ export function act(state,id,a,now=Date.now(),rng=Math.random){
   if(a.type==="revive"||a.type==="decline"){
     if(g.phase!=="mercy-choice"||g.event.id!==id)fail("NOT_ELIMINATED");
     if(a.type==="revive")revive(g,id,now,rng,true);else{discardHand(g,id);resume(g,now);}
+  }else if(a.type==="swap_targets"){
+    if(g.phase!=="seven-choice"||g.turn!==id)fail("NOT_ACTIVE");
+    end(g,now,rng,a.targets);
   }else if(a.type==="nine"){
     if(g.phase!=="nine"||!g.nine.eligible.includes(id)||g.nine.pressed.includes(id)||now>=g.nine.deadline)fail("NINE_NOT_ACTIVE");
     g.nine.pressed.push(id);if(g.nine.eligible.filter(x=>!g.nine.pressed.includes(x)).length<=1)closeNine(g,now,rng);
@@ -131,7 +141,7 @@ export function act(state,id,a,now=Date.now(),rng=Math.random){
       if(g.hands[id].length!==1)fail("UNO_NOT_AVAILABLE");g.uno[id]=true;visual(g,"uno",id);
     }else if(a.type==="catch"){
       const p=a.target;if(p===id||!alive(g,p)||g.hands[p].length!==1||g.uno[p]||now-(g.unoSince[p]??now)<4000)fail("NO_UNO_VIOLATION");
-      draw(g,p,2,rng);visual(g,"catch",id,{target:p,target_name:g.players.find(x=>x.id===p)?.name??"Jogador",n:2});scheduleElimination(g,now);
+      draw(g,p,2,rng);visual(g,"catch",id,{target:p,target_name:g.players.find(x=>x.id===p)?.name??"Jogador",n:2});if(!g.combo)scheduleElimination(g,now);
     }else{
       if(g.turn!==id)fail("NOT_YOUR_TURN");
       if(a.type==="end")end(g,now,rng);
@@ -151,6 +161,7 @@ function chooseTarget(g,id){return active(g).filter(x=>x!==id).sort((a,b)=>g.han
 export function botAction(g,id,rng=Math.random,hard=true,allowCoins=true){
   if(g.phase==="mercy-choice"&&g.event.id===id)return {type:g.coins[id].mercy&&allowCoins?"revive":"decline"};
   if(g.phase==="nine"&&g.nine.eligible.includes(id)&&!g.nine.pressed.includes(id))return {type:"nine"};
+  if(g.phase==="seven-choice"&&g.turn===id)return {type:"swap_targets",targets:Array.from({length:g.combo.sevenCount??g.combo.sevenTargets?.length??1},()=>chooseTarget(g,id))};
   if(g.phase!=="turn"||g.turn!==id)return null;
   if(g.hands[id].length===1&&!g.uno[id])return {type:"uno"};
   const others=active(g).filter(x=>x!==id),count=g.hands[id].length;
@@ -168,7 +179,7 @@ export function botAction(g,id,rng=Math.random,hard=true,allowCoins=true){
     double=!!card;
   }
   if(!card&&available.length){card=hard?available.slice().sort((a,b)=>(attack(b)*2+(symbol(b)==="A"?g.hands[id].filter(x=>colorOf(x)===colorOf(b)).length:0))-(attack(a)*2+(symbol(a)==="A"?g.hands[id].filter(x=>colorOf(x)===colorOf(a)).length:0)))[0]:available[Math.floor(rng()*available.length)];}
-  if(card)return {type:"play",card,color:chooseColor(g,id),target:chooseTarget(g,id),double};
+  if(card)return {type:"play",card,color:chooseColor(g,id),double};
   return {type:g.combo?"end":"draw"};
 }
 export function tick(state,now=Date.now(),rng=Math.random){
@@ -185,6 +196,10 @@ export function tick(state,now=Date.now(),rng=Math.random){
     if(now>=g.nine.deadline)closeNine(g,now,rng);
     else if(now>=g.nine.botAt){const p=g.players.find(p=>p.bot&&g.nine.eligible.includes(p.id)&&!g.nine.pressed.includes(p.id));if(!p)return state;return act(state,p.id,{type:"nine"},now,rng);}
     else return state;
+  }else if(g.phase==="seven-choice"){
+    const p=g.players.find(p=>p.id===g.turn);
+    if(now>=g.deadline||(p?.bot&&now>=g.botAt)){const a=botAction(g,g.turn,rng,p?.hard);if(a)return act(state,g.turn,a,now,rng);}
+    return state;
   }else if(g.phase==="turn"){
     const catcher=g.players.find(p=>p.bot&&alive(g,p.id));
     const offender=catcher&&active(g).find(id=>id!==catcher.id&&g.hands[id].length===1&&!g.uno[id]&&now-(g.unoSince[id]??now)>=4000);
@@ -196,5 +211,5 @@ export function tick(state,now=Date.now(),rng=Math.random){
   }else return state;
   g.seq++;return g;
 }
-export function forfeit(state,id,now=Date.now(),rng=Math.random){if(state.phase==="finished"||!alive(state,id))return state;const g=clone(state);g.now=now;g.out.push(id);g.eliminatedOrder.push(id);g.coins[id]={mercy:false,noMercy:false};discardHand(g,id);if(g.turn===id){g.debt=0;g.minimum=0;resetTurn(g,next(g,id),now);}if(g.nine){g.nine.eligible=g.nine.eligible.filter(x=>x!==id);g.nine.pressed=g.nine.pressed.filter(x=>x!==id);}if(g.phase==="turn")scheduleElimination(g,now);g.seq++;return g;}
-export function publicView(g,id){return {publicCoins:Object.fromEntries(g.ids.map(p=>[p,{...g.coins[p]}])),effects:g.effects??[],dealEndsAt:g.dealEndsAt,ids:g.ids,phase:g.phase,turn:g.turn,direction:g.direction,color:g.color,debt:g.debt,minimum:g.minimum,top:top(g),deckCount:g.draw.length,hand:g.hands[id]??[],counts:Object.fromEntries(g.ids.map(p=>[p,g.hands[p].length])),out:g.out,revived:g.revived,coins:g.coins[id]??{mercy:false,noMercy:false},rules:g.rules,uno:g.uno,unoSince:g.unoSince,combo:!!g.combo,legal:(g.hands[id]??[]).map(c=>legal(g,id,c)),doubleLegal:(g.hands[id]??[]).map(c=>legal(g,id,c,true)),event:g.event,nine:g.nine,winner:g.winner,placement:g.placement,seq:g.seq,deadline:g.deadline,last:g.last,cardMoves:g.cardMoves??[],drawMoves:g.drawMoves??[]};}
+export function forfeit(state,id,now=Date.now(),rng=Math.random){if(state.phase==="finished"||!alive(state,id))return state;const g=clone(state);g.now=now;g.out.push(id);g.eliminatedOrder.push(id);g.coins[id]={mercy:false,noMercy:false};discardHand(g,id);if(g.turn===id){if(g.phase==="seven-choice")g.phase="turn";g.debt=0;g.minimum=0;resetTurn(g,next(g,id),now);}if(g.nine){g.nine.eligible=g.nine.eligible.filter(x=>x!==id);g.nine.pressed=g.nine.pressed.filter(x=>x!==id);}if(g.phase==="turn"||g.phase==="seven-choice"&&active(g).length<=1){g.phase="turn";scheduleElimination(g,now);}g.seq++;return g;}
+export function publicView(g,id){return {publicCoins:Object.fromEntries(g.ids.map(p=>[p,{...g.coins[p]}])),effects:g.effects??[],dealEndsAt:g.dealEndsAt,ids:g.ids,phase:g.phase,turn:g.turn,direction:g.direction,color:g.color,debt:g.debt,minimum:g.minimum,top:top(g),deckCount:g.draw.length,hand:g.hands[id]??[],counts:Object.fromEntries(g.ids.map(p=>[p,g.hands[p].length])),out:g.out,revived:g.revived,coins:g.coins[id]??{mercy:false,noMercy:false},rules:g.rules,uno:g.uno,unoSince:g.unoSince,combo:!!g.combo,sevenCount:g.phase==="seven-choice"&&g.turn===id?(g.combo.sevenCount??g.combo.sevenTargets?.length??1):0,legal:(g.hands[id]??[]).map(c=>legal(g,id,c)),doubleLegal:(g.hands[id]??[]).map(c=>legal(g,id,c,true)),event:g.event,nine:g.nine,winner:g.winner,placement:g.placement,seq:g.seq,deadline:g.deadline,last:g.last,cardMoves:g.cardMoves??[],drawMoves:g.drawMoves??[]};}
