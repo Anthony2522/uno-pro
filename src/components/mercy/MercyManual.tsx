@@ -29,13 +29,16 @@ entry("WR4","wild","+4 Volta","+4 Reverse","Escolha a cor, inverta o sentido e s
 entry("WA","wild","Coringa descartar tudo","Wild discard all","Escolha a cor que deseja descartar da sua mão, sem efeitos adicionais.","Choose a color to discard from your hand, without additional effects.","WA"),
 entry("WS","wild","Morte súbita","Sudden death","Todos os jogadores ativos compram até ficar com 24 cartas.","All active players draw up to 24 cards.","WS"),
 ];
-const preview=(card:string)=>card==="TOKEN_M"||card==="TOKEN_N"?<span className="size-12"><MercyToken dark={card==="TOKEN_N"}/></span>:<MercyCard card={card} className="!w-[53px]"/>;
+const previewFor=(swapHands:boolean)=>(card:string)=>card==="TOKEN_M"||card==="TOKEN_N"?<span className="size-12"><MercyToken dark={card==="TOKEN_N"}/></span>:<MercyCard card={card} swapHands={swapHands} className="!w-[53px]"/>;
 export function MercyManual({rules}:{rules?:MercyRules}){
   const {language}=useLanguage();
+  const swapHands=!!rules?.swapHands;
   const list=entries.filter(e=>!rules||!(["repeat","sequence","nine","cut"].includes(e.key)&&!rules[e.key as "repeat"|"sequence"|"nine"|"cut"])&&!((e.key==="mercy"||e.key==="noMercy")&&!rules.coins));
-  return <HowToPlayDialog variant={{entries:list,preview,title:language==="en"?"UNO No Mercy rulebook":"Manual de regras"}}/>;
+  const displayed=list.filter(e=>swapHands||!["0","7"].includes(e.key));
+  if(!swapHands)displayed.push(entry("swapHands","basics","Troca de mãos com 0 e 7 (opcional)","Hand swaps with 0 and 7 (optional)","Por padrão, 0 e 7 são números comuns. Ative a regra nas configurações avançadas para habilitar a rotação e troca de mãos.","By default, 0 and 7 are ordinary numbers. Enable the advanced rule to allow hand rotation and swaps.","r7"));
+  return <HowToPlayDialog variant={{entries:displayed,preview:previewFor(swapHands),title:language==="en"?"UNO No Mercy rulebook":"Manual de regras"}}/>;
 }
-export function MercyHandGuide({cards,trigger}:{cards:readonly string[];trigger:ReactNode}){
+export function MercyHandGuide({cards,trigger,swapHands=false}:{cards:readonly string[];trigger:ReactNode;swapHands?:boolean}){
   const values=new Set(cards.map(symbol));
-  return <HandCardsGuide cards={cards} trigger={trigger} variant={{entries:entries.filter(e=>e.group!=="basics"&&values.has(e.key)),preview}}/>;
+  return <HandCardsGuide cards={cards} trigger={trigger} variant={{entries:entries.filter(e=>e.group!=="basics"&&values.has(e.key)&&(swapHands||!["0","7"].includes(e.key))),preview:previewFor(swapHands)}}/>;
 }
