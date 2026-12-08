@@ -52,9 +52,9 @@ export function MercyTable({game,players,me,act,busy,online=false,sandbox=false,
   const noop=()=>{};
   const actions:GameActions={play:choose,draw:()=>act({type:"draw"}),end:()=>act({type:"end"}),accept:()=>act({type:"draw"}),pressNine:()=>act({type:"nine"}),uno:()=>act({type:"uno"}),catchUno:()=>{if(catchTarget)act({type:"catch",target:catchTarget});},negate:noop,chooseDetectiveTarget:noop,resolveDetective:noop,resolveWildColor:noop,acceptSkip:noop,sandboxSwitch};
   const variant:TableVariant={
-    Card:MercyFace,Back:MercyBack,label:cardName,rank:c=>/^\d$/.test(symbol(c))?Number(symbol(c)):20+attack(c),
+    Card:game.rules.swapHands?MercySwapFace:MercyFace,Back:MercyBack,label:cardName,rank:c=>/^\d$/.test(symbol(c))?Number(symbol(c)):20+attack(c),
     handFace:c=>double&&legalCards.has(c)?c+"~"+attack(c)*2:c,canPlay:c=>legalCards.has(c),canDraw:mine&&!game.combo&&!game.debt,canEnd:mine&&game.combo,canUno:alive&&game.phase==="turn"&&count===1&&!game.uno[me],counter:c=>legalCards.has(c)&&attack(c)>0,
-    handGuide:trigger=><MercyHandGuide cards={game.hand} trigger={trigger}/>,
+    handGuide:trigger=><MercyHandGuide cards={game.hand} trigger={trigger} swapHands={!!game.rules.swapHands}/>,
 
     portraitClass:id=>game.out.includes(id)?"mercy-ghost":game.revived.includes(id)?"mercy-halo":"",
     portrait:id=>portrait(players.find(p=>p.id===id),id),
@@ -71,7 +71,7 @@ export function MercyTable({game,players,me,act,busy,online=false,sandbox=false,
     <ColorPicker open={!!pick} onPick={c=>{if(pick)go(pick.card,pick.double,c)}} onClose={()=>setPick(null)} themeClass="mercy-theme"/>
     <Dialog open={choosingSeven} onOpenChange={()=>{}}><DialogContent onEscapeKeyDown={e=>e.preventDefault()} onPointerDownOutside={e=>e.preventDefault()} className="mercy-theme glass-strong max-w-sm rounded-3xl [&>button:last-child]:hidden">
       <DialogHeader><DialogTitle>{t("Com quem trocar sua mão?","Whose hand do you want to swap with?")}</DialogTitle><DialogDescription>{t("Escolha o alvo de cada sete, na ordem em que foi jogado. As trocas só acontecem depois da confirmação.","Choose one target per seven, in play order. Hands move only after confirmation.")}</DialogDescription></DialogHeader>
-      <div className="flex items-center justify-center gap-3"><MercyCard card={game.top}/><span className="text-sm font-semibold tabular-nums">{Math.min(swapTargets.length+1,game.sevenCount)} / {game.sevenCount}</span></div>
+      <div className="flex items-center justify-center gap-3"><MercyCard card={game.top} swapHands={!!game.rules.swapHands}/><span className="text-sm font-semibold tabular-nums">{Math.min(swapTargets.length+1,game.sevenCount)} / {game.sevenCount}</span></div>
       <div className="grid max-h-[40dvh] gap-2 overflow-y-auto">{game.ids.filter(id=>id!==me&&!game.out.includes(id)).map(id=><button key={id} className={secondary+" justify-start"} disabled={busy||swapTargets.length>=game.sevenCount} onClick={()=>setSwapTargets(prev=>[...prev,id])}><PlayerAvatar id={id} name={nameOf(players,id)} portrait={portrait(players.find(p=>p.id===id),id)} size="sm"/>{nameOf(players,id)} · {game.counts[id]} {t("cartas","cards")}</button>)}</div>
       {swapTargets.length>0&&<p className="text-xs text-muted-foreground">{swapTargets.map(id=>nameOf(players,id)).join(" → ")}</p>}
       <div className="grid grid-cols-2 gap-2"><button className={secondary} disabled={!swapTargets.length||busy} onClick={()=>setSwapTargets(prev=>prev.slice(0,-1))}>{t("Desfazer escolha","Undo choice")}</button><button className={primary} disabled={busy||swapTargets.length!==game.sevenCount||swapTargets.some(id=>game.out.includes(id))} onClick={()=>act({type:"swap_targets",targets:swapTargets})}>{t("Confirmar troca","Confirm swap")}</button></div>
@@ -81,6 +81,7 @@ export function MercyTable({game,players,me,act,busy,online=false,sandbox=false,
   };
   return <GameTable state={state} busy={busy} actions={actions} variant={variant}/>;
 }
+function MercySwapFace(props:Parameters<typeof MercyFace>[0]){return <MercyCard {...props} swapHands/>;}
 function MercyFace({card,className,size}:{card:string;className?:string|undefined;size?:"xs"|"sm"|"md"|"lg"|undefined}){return <MercyCard card={card} {...(className?{className}:{})} {...(size?{size}:{})}/>;}
 
 export const SANDBOX_CARDS=[...new Set(deck())];
