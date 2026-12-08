@@ -1,6 +1,6 @@
 // UNO No Mercy — independent, serializable rules engine, usable on the server and offline.
 export const COLORS=["r","y","g","b"];
-export const DEFAULT_RULES=Object.freeze({repeat:true,sequence:true,nine:false,cut:false,coins:true});
+export const DEFAULT_RULES=Object.freeze({repeat:true,sequence:true,nine:false,cut:false,coins:true,swapHands:false});
 export const MAX_PLAYERS=20, INITIAL_CARDS=7, MERCY_LIMIT=25;
 export const CARD_COUNTS=Object.freeze({"0":3,"1":3,"2":3,"3":3,"4":3,"5":3,"6":3,"7":3,"8":3,"9":3,S:3,R:3,D2:3,R2:3,D4:2,A:3,X:2});
 export const WILD_COUNTS=Object.freeze({W:8,WR4:4,W6:4,W8:4,W10:4,WA:2,WS:1});
@@ -40,7 +40,7 @@ function closeNine(g,now,rng){const n=g.nine;if(!n)return;for(const id of n.elig
 function end(g,now,rng,sevenTargets){
   const combo=g.combo,id=g.turn;if(!combo)fail("PLAY_REQUIRED");
   const final=symbol(combo.last);
-  const sevenCount=final==="7"?(combo.sevenCount??combo.sevenTargets?.length??1):0;
+  const sevenCount=g.rules.swapHands&&final==="7"?(combo.sevenCount??combo.sevenTargets?.length??1):0;
   if(sevenCount&&sevenTargets===undefined){
     g.phase="seven-choice";g.deadline=now+20000;g.botAt=now+850;return;
   }
@@ -55,9 +55,9 @@ function end(g,now,rng,sevenTargets){
   // Resolve only the exposed final 0/7 effect, composing repeated cards
   // as a permutation of the hands rather than swapping mid-combo.
   const ids=active(g),dest=Object.fromEntries(ids.map(p=>[p,p]));
-  if(final==="0"){
+  if(g.rules.swapHands&&final==="0"){
     for(let i=0;i<(combo.zeroCount??1);i++)for(const p of ids)dest[p]=next(g,dest[p]);
-  }else if(final==="7"){
+  }else if(g.rules.swapHands&&final==="7"){
     for(const other of sevenTargets??[]){
       if(!alive(g,other)||other===id)continue;
       for(const p of ids){if(dest[p]===id)dest[p]=other;else if(dest[p]===other)dest[p]=id;}
@@ -79,7 +79,7 @@ function end(g,now,rng,sevenTargets){
 export function start(players,options={},now=Date.now(),rng=Math.random){
   if(!Array.isArray(players)||players.length<2||players.length>MAX_PLAYERS||new Set(players.map(p=>p.id)).size!==players.length)fail("INVALID_PLAYERS");
   const ids=players.map(p=>p.id),rules=rulesFor(options),g={ids,players:players.map(p=>({id:p.id,name:p.name,avatar_index:p.avatar_index,avatar_url:p.avatar_url,bot:!!p.bot,hard:p.hard!==false})),rules,hands:Object.fromEntries(ids.map(id=>[id,[]])),draw:shuffle(deck(),rng),discard:[],out:[],eliminatedOrder:[],revived:[],coins:Object.fromEntries(ids.map(id=>[id,{mercy:rules.coins,noMercy:rules.coins}])),uno:{},unoSince:{},turn:ids[0],direction:1,color:"r",debt:0,minimum:0,combo:null,phase:"turn",event:null,nine:null,winner:null,placement:[],seq:0,deadline:now+20000,botAt:now+1200,now,last:null};
-  const i=g.draw.findIndex(c=>numeric(c)&&!["0","7"].includes(symbol(c)));g.discard=[g.draw.splice(i,1)[0]];g.color=colorOf(top(g));
+  const i=g.draw.findIndex(c=>numeric(c)&&(!rules.swapHands||!["0","7"].includes(symbol(c))));g.discard=[g.draw.splice(i,1)[0]];g.color=colorOf(top(g));
   for(const id of ids)draw(g,id,INITIAL_CARDS,rng);
   g.initialDealDone=true;return g;
 }
@@ -118,7 +118,7 @@ function play(g,id,a,now,rng){
   g.combo={first:old?.first??c,last:c,mode,step:mode==="sequence"?Math.sign(Number(s)-Number(symbol(old.last))):0,skips:(old?.skips||0)+(s==="S"||(s==="R"&&active(g).length===2)?1:0),replay:s==="X"||!!old?.replay,nines:s==="9"?(old?.nines||0)+1:0,zeroCount:s==="0"?(old?.zeroCount??0)+1:0,sevenCount:s==="7"?(old?.sevenCount??old?.sevenTargets?.length??0)+1:0,locked:!!debtBefore||!!n||["A","WA","W","WS"].includes(s)};
   // Playing never hands off a turn. Ordinary last-card wins remain immediate;
   // a 0/7 or sudden-death card must resolve its end-of-turn effect first.
-  if(g.hands[id].length===0&&!["0","7","WS"].includes(s)){settle(g,now);return;}
+  if(g.hands[id].length===0&&s!=="WS"&&(!g.rules.swapHands||!["0","7"].includes(s))){settle(g,now);return;}
   g.deadline=now+20000;g.botAt=now+850;
 
 }
@@ -213,4 +213,4 @@ export function tick(state,now=Date.now(),rng=Math.random){
   g.seq++;return g;
 }
 export function forfeit(state,id,now=Date.now(),rng=Math.random){if(state.phase==="finished"||!alive(state,id))return state;const g=clone(state);g.now=now;g.out.push(id);g.eliminatedOrder.push(id);g.coins[id]={mercy:false,noMercy:false};discardHand(g,id);if(g.turn===id){if(g.phase==="seven-choice")g.phase="turn";g.debt=0;g.minimum=0;resetTurn(g,next(g,id),now);}if(g.nine){g.nine.eligible=g.nine.eligible.filter(x=>x!==id);g.nine.pressed=g.nine.pressed.filter(x=>x!==id);}if(g.phase==="turn"||g.phase==="seven-choice"&&active(g).length<=1){g.phase="turn";scheduleElimination(g,now);}g.seq++;return g;}
-export function publicView(g,id){return {publicCoins:Object.fromEntries(g.ids.map(p=>[p,{...g.coins[p]}])),effects:g.effects??[],dealEndsAt:g.dealEndsAt,ids:g.ids,phase:g.phase,turn:g.turn,direction:g.direction,color:g.color,debt:g.debt,minimum:g.minimum,top:top(g),deckCount:g.draw.length,hand:g.hands[id]??[],counts:Object.fromEntries(g.ids.map(p=>[p,g.hands[p].length])),out:g.out,revived:g.revived,coins:g.coins[id]??{mercy:false,noMercy:false},rules:g.rules,uno:g.uno,unoSince:g.unoSince,combo:!!g.combo,sevenCount:g.phase==="seven-choice"&&g.turn===id?(g.combo.sevenCount??g.combo.sevenTargets?.length??1):0,legal:(g.hands[id]??[]).map(c=>legal(g,id,c)),doubleLegal:(g.hands[id]??[]).map(c=>legal(g,id,c,true)),event:g.event,nine:g.nine,winner:g.winner,placement:g.placement,seq:g.seq,deadline:g.deadline,last:g.last,cardMoves:g.cardMoves??[],drawMoves:g.drawMoves??[]};}
+export function publicView(g,id){return {publicCoins:Object.fromEntries(g.ids.map(p=>[p,{...g.coins[p]}])),effects:g.effects??[],dealEndsAt:g.dealEndsAt,ids:g.ids,phase:g.phase,turn:g.turn,direction:g.direction,color:g.color,debt:g.debt,minimum:g.minimum,top:top(g),deckCount:g.draw.length,hand:g.hands[id]??[],counts:Object.fromEntries(g.ids.map(p=>[p,g.hands[p].length])),out:g.out,revived:g.revived,coins:g.coins[id]??{mercy:false,noMercy:false},rules:rulesFor(g.rules),uno:g.uno,unoSince:g.unoSince,combo:!!g.combo,sevenCount:g.phase==="seven-choice"&&g.turn===id?(g.combo.sevenCount??g.combo.sevenTargets?.length??1):0,legal:(g.hands[id]??[]).map(c=>legal(g,id,c)),doubleLegal:(g.hands[id]??[]).map(c=>legal(g,id,c,true)),event:g.event,nine:g.nine,winner:g.winner,placement:g.placement,seq:g.seq,deadline:g.deadline,last:g.last,cardMoves:g.cardMoves??[],drawMoves:g.drawMoves??[]};}

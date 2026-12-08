@@ -5,28 +5,53 @@ import { galleryAvatar } from "../uno/PlayerAvatar";
 import { useLanguage } from "@/lib/uno/i18n";
 import { MERCY_COLORS, MercyBack, MercyCard, MercyToken } from "./MercyCard";
 
-const branches = [
-  "M15 0 34 -6 30 -14 56 -19 49 -26 80 -38 M49 -26 61 -41 73 -46",
-  "M19 3 35 11 41 6 59 22 68 17 91 31 M59 22 65 33 76 36",
-  "M8 22 16 36 12 42 28 51 26 61 45 80 M28 51 41 54 49 67",
-  "M-7 24 -17 41 -13 52 -29 59 -31 78 M-17 41 -28 44 -33 51",
-  "M-14 5 -32 12 -36 6 -56 22 -64 17 -85 29 M-56 22 -58 33 -74 40",
-  "M-13 -12 -24 -21 -33 -18 -38 -33 -52 -36 -64 -61 M-38 -33 -35 -47 -47 -63",
-  "M3 -22 4 -36 14 -41 10 -50 23 -62 21 -76",
-];
+// Deterministic, irregular electrical channels; no per-frame React work.
+function boltPaths(seed:number){
+  let state=seed||1;
+  const random=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296;};
+  const main:string[]=[],twigs:string[]=[];
+  for(let i=0;i<9;i++){
+    const angle=i*Math.PI*2/9+(random()-.5)*.23;
+    const length=78+random()*20,points:Array<[number,number]>=[];
+    for(let j=0;j<=10;j++){
+      const radius=12+j*length/10,offset=j===0?0:(random()-.5)*15;
+      points.push([Math.cos(angle)*radius-Math.sin(angle)*offset,Math.sin(angle)*radius+Math.cos(angle)*offset]);
+    }
+    const path=(p:Array<[number,number]>)=>p.map(([x,y],j)=>(j?"L":"M")+x.toFixed(1)+" "+y.toFixed(1)).join(" ");
+    main.push(path(points));
+    for(const j of [3,6,8]){
+      const [x,y]=points[j]!,a=angle+(random()>.5?1:-1)*(.45+random()*.7);
+      twigs.push(path([[x,y],[x+Math.cos(a)*9,y+Math.sin(a)*9],[x+Math.cos(a+.4)*17,y+Math.sin(a+.4)*17],[x+Math.cos(a)*28,y+Math.sin(a)*28]]));
+    }
+  }
+  return {main,twigs};
+}
 export function MercyDischarge({card}:{card:string}) {
   const id=useId(), color=colorOf(card), value=Number(card.split("~")[1])||attack(card);
-  return <svg viewBox="-100 -90 200 180" className="mercy-discharge" aria-hidden="true"
-    style={{"--arc-color":color?MERCY_COLORS[color]:"#d3546c","--arc-scale":value>=8?1.1:.93} as CSSProperties}>
-    <defs><g id={id}>{branches.map(d=><path key={d} d={d} pathLength="1"/>)}</g></defs>
-    <ellipse className="mercy-impact-ring" rx="24" ry="19"/>
+  const seed=Array.from(card).reduce((n,c)=>n*31+c.charCodeAt(0),17);
+  const {main,twigs}=boltPaths(seed);
+  const sparks=Array.from({length:32},(_,i)=>{
+    const a=i*2.399963, r=33+(i*17%64);
+    return {x:Math.cos(a)*r,y:Math.sin(a)*r,a,i};
+  });
+  return <svg viewBox="-120 -120 240 240" className="mercy-discharge" aria-hidden="true"
+    style={{"--arc-color":color?MERCY_COLORS[color]:"#d3546c","--arc-scale":value>=8?1.14:1} as CSSProperties}>
+    <defs>
+      <radialGradient id={id+"-plasma"}><stop stopColor="#fff" stopOpacity=".92"/><stop offset=".16" stopColor="#d9faff" stopOpacity=".65"/><stop offset=".48" stopColor="#61bfff" stopOpacity=".24"/><stop offset="1" stopColor="#397cff" stopOpacity="0"/></radialGradient>
+      <g id={id+"-main"}>{main.map((d,i)=><path key={i} d={d} pathLength="1"/>)}</g>
+      <g id={id+"-twigs"}>{twigs.map((d,i)=><path key={i} d={d} pathLength="1"/>)}</g>
+    </defs>
+    <circle r="78" fill={"url(#"+id+"-plasma)"} className="mercy-plasma"/>
+    <ellipse className="mercy-impact-ring" rx="25" ry="19"/>
+    <ellipse className="mercy-impact-ring mercy-ring-secondary" rx="31" ry="25"/>
     <g fill="none" strokeLinecap="round" strokeLinejoin="round">
-      <use href={"#"+id} className="mercy-arc-envelope"/>
-      <use href={"#"+id} className="mercy-arc-filament"/>
-      <g className="mercy-impact-sparks" stroke="#ffe5ad" strokeWidth="1.5">
-        <path d="m65-38 4-3m7 4 5-2m-50-29 2-4m-91 48-4-2m-7 13-3 1m35 56-3 3m76-2 2 3m18-39 5 1"/>
-      </g>
+      <use href={"#"+id+"-main"} className="mercy-arc-bloom"/>
+      <use href={"#"+id+"-main"} className="mercy-arc-envelope"/>
+      <use href={"#"+id+"-twigs"} className="mercy-arc-branch"/>
+      <use href={"#"+id+"-main"} className="mercy-arc-filament"/>
+      <use href={"#"+id+"-twigs"} className="mercy-arc-branch-core"/>
     </g>
+    <g className="mercy-impact-sparks">{sparks.map(({x,y,a,i})=><g key={i}><path d={`M${x} ${y}l${Math.cos(a)*5} ${Math.sin(a)*5}`} stroke={i%3===0?"#ffdfb2":"#d9faff"} strokeWidth={i%3===0?1.8:.9}/><circle cx={x} cy={y} r={i%4===0?1.5:.65} fill="#fff"/></g>)}</g>
   </svg>;
 }
 

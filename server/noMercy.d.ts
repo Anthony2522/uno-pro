@@ -1,4 +1,4 @@
-export type MercyRules={repeat:boolean;sequence:boolean;nine:boolean;cut:boolean;coins:boolean};
+export type MercyRules={repeat:boolean;sequence:boolean;nine:boolean;cut:boolean;coins:boolean;swapHands:boolean};
 export type Color="r"|"y"|"g"|"b";
 export type MercyPlayer={id:string;name:string;bot?:boolean|undefined;hard?:boolean|undefined;avatar_index?:number|undefined;avatar_url?:string|null|undefined};
 export type Phase="turn"|"animation"|"seven-choice"|"mercy-choice"|"nine"|"finished";
