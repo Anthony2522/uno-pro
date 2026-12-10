@@ -55,6 +55,17 @@ export function MercyDischarge({card}:{card:string}) {
   </svg>;
 }
 
+// A short radial release: dark plasma first, crimson rim, then drifting embers.
+export function MercyCurseRelease(){
+  return <div className="mercy-curse-release" aria-hidden="true">
+    <i className="mercy-curse-release-cloud"/><i className="mercy-curse-release-ring"/>
+    {Array.from({length:20},(_,i)=>{
+      const a=i*2.399963, radius=48+(i*19%62);
+      return <i className="mercy-curse-release-orb" key={i} style={{"--release-x":Math.cos(a)*radius+"px","--release-y":Math.sin(a)*radius+"px","--release-delay":(i%5)*26+"ms","--release-size":(5+i%5*3)+"px"} as CSSProperties}/>;
+    })}
+  </div>;
+}
+
 // All pieces use the same image and meet along the same fracture lines.
 const split = [
   ["0 0,56% 0,50% 23%,57% 36%,46% 52%,20% 42%,0 48%",-62,-53,-23],
