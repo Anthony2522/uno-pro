@@ -10,7 +10,7 @@ import { mountThunder } from "./thunderFx";
 // Portal owned by GameTable; no clipping or layout changes inside the arena.
 export function MercyThunder({seed}:{seed:number}){
   const ref=useRef<HTMLCanvasElement>(null);
-  useLayoutEffect(()=>{if(ref.current)return mountThunder(ref.current,seed);},[seed]);
+  useLayoutEffect(()=>{const canvas=ref.current;if(!canvas)return;return mountThunder(canvas,seed);},[seed]);
   return <canvas ref={ref} className="mercy-thunder-screen" data-mercy-thunder={seed} aria-hidden="true"/>;
 }
 
