@@ -5,7 +5,7 @@ export type Phase="turn"|"animation"|"seven-choice"|"mercy-choice"|"nine"|"finis
 export type MercyEvent={type:"eliminated"|"revived"|"mercy"|"sudden"|"swap";transfers?:Array<{from:string;to:string}>;id:string;at:number;until:number;count?:number};
 export type MercyNine={source:string;count:number;eligible:string[];pressed:string[];deadline:number;botAt:number};
 export type Last={type:string;id:string;card:string;at:number;lightning:boolean;double:boolean};
-export type Action={type:"play";card:string;color?:Color;target?:string;double?:boolean}|{type:"swap_targets";targets:string[]}|{type:"catch";target:string}|{type:"uno"|"draw"|"end"|"mercy"|"revive"|"decline"|"nine"};
+export type Action={type:"play";card:string;color?:Color;target?:string;double?:boolean}|{type:"curse";card:string}|{type:"swap_targets";targets:string[]}|{type:"catch";target:string}|{type:"uno"|"draw"|"end"|"mercy"|"revive"|"decline"|"nine"};
 export type State={dealEndsAt?:number;ids:string[];players:MercyPlayer[];rules:MercyRules;hands:Record<string,string[]>;draw:string[];discard:string[];out:string[];revived:string[];phase:Phase;turn:string;seq:number;winner:string|null;event:MercyEvent|null;nine:MercyNine|null;deadline:number;botAt:number};
 export type MercyVisualEffect={id:number;type:"uno"|"catch"|"skip"|"penalty";by:string;name:string;card:string|null;color:string|null;at:number;show_at:number;target?:string;target_name?:string;targets?:string[];target_names?:string[];n?:number};
 export type View={publicCoins:Record<string,{mercy:boolean;noMercy:boolean}>;effects?:MercyVisualEffect[];dealEndsAt?:number;ids:string[];phase:Phase;turn:string;direction:number;color:Color;debt:number;minimum:number;top:string;deckCount:number;hand:string[];counts:Record<string,number>;out:string[];revived:string[];coins:{mercy:boolean;noMercy:boolean};rules:MercyRules;uno:Record<string,boolean>;unoSince:Record<string,number|null>;combo:boolean;sevenCount:number;legal:boolean[];doubleLegal:boolean[];event:MercyEvent|null;nine:MercyNine|null;winner:string|null;placement:string[];seq:number;deadline:number;last:Last|null;cardMoves?:Array<{id:number;by:string;name:string;card:string;previous_top:string;cut?:boolean;lightning?:boolean;at:number}>;drawMoves?:Array<{id:number;to:string;at:number}>};
@@ -18,6 +18,7 @@ export function face(c:string):string;
 export function symbol(c:string):string;
 export function colorOf(c:string):Color|null;
 export function attack(c:string):number;
+export function effectiveAttack(c:string):number;
 export function rulesFor(input?:Partial<MercyRules>):MercyRules;
 export function beginDeal(g:State,now?:number):State;
 export function start(players:MercyPlayer[],rules?:Partial<MercyRules>,now?:number,rng?:()=>number):State;
