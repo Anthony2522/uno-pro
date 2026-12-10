@@ -19,7 +19,7 @@ async function check(){
   const health=await (await request("/api/health")).json();
   assert.equal(health.ok,true);
   assert.equal(health.version,expected,"Render has not published the expected commit");
-  for(const [route,key] of [["/","universe"],["/uno","uno"],["/dos","dos"],["/sala/ABC123","unoInvite"],["/dos?room=DABC123","dosInvite"]]){
+  for(const [route,key] of [["/","universe"],["/uno","uno"],["/dos","dos"],["/sala/ABC123","unoInvite"],["/dos?room=DABC123","dosInvite"],["/no-mercy","mercy"],["/no-mercy?room=MABC123","mercyInvite"]]){
     const p=INVITE_PREVIEWS[key]??SOCIAL_PREVIEWS[key],html=await (await request(route)).text();
     assert.equal(meta(html,"og:title"),p.title,route);
     assert.equal(meta(html,"og:description"),p.description,route);

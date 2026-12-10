@@ -293,7 +293,7 @@ function handleStatic(req, res, url) {
     return res.end("Build não encontrado. Rode `npm install` (que executa `npm run build`) antes de `npm start`.");
   }
   // Missing asset files are real 404s; every other path is an app route (/, /sala/ABC123, …).
-  if (rel.startsWith("/assets/") || /^\/(?:uno-universe|uno-pro|dos-pro)-share(?:-v\d+)?\.jpg$/.test(rel)) {
+  if (rel.startsWith("/assets/") || /^\/(?:uno-universe|uno-pro|dos-pro|no-mercy)-share(?:-v\d+)?\.jpg$/.test(rel)) {
     res.writeHead(404);
     return res.end();
   }
