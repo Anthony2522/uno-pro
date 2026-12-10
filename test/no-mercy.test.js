@@ -195,3 +195,28 @@ test("0 and 7 are ordinary numbers by default, including last-card wins",()=>{
   let g=fixture();g.hands.a=["r7","b7","y2"];g=play(g,"a","r7");g=play(g,"a","b7");g=end(g);assert.equal(g.phase,"turn");assert.equal(g.event,null);assert.equal(publicView(g,"a").sevenCount,0);
   g=fixture();delete g.rules.swapHands;g.hands.a=["r0","y2"];g=play(g,"a","r0");g=end(g);assert.equal(g.event,null);assert.equal(publicView(g,"a").rules.swapHands,false);
 });
+
+test("No Mercy curse consumes one token, selects exactly one card, and waits for explicit play",()=>{
+  let g=fixture();g.hands.a=["rD4","rD4","W8","r3"];
+  const oldDiscard=[...g.discard],deadline=g.deadline;
+  assert.throws(()=>act(g,"b",{type:"curse",card:"g2"},NOW,rng),/NOT_YOUR_TURN/);
+  assert.throws(()=>act(g,"a",{type:"curse",card:"r3"},NOW,rng),/INVALID_CARD/);
+  g=act(g,"a",{type:"curse",card:"rD4"},NOW,rng);
+  assert.deepEqual(g.hands.a,["rD4~8","rD4","W8","r3"]);
+  assert.deepEqual(g.discard,oldDiscard);assert.equal(g.deadline,deadline);assert.equal(g.combo,null);assert.equal(g.debt,0);assert.equal(g.turn,"a");assert.equal(g.coins.a.noMercy,false);
+  assert.equal(publicView(g,"b").hand.includes("rD4~8"),false);
+  assert.throws(()=>act(g,"a",{type:"curse",card:"W8"},NOW,rng),/NO_MERCY_UNAVAILABLE/);
+  g=play(g,"a","rD4~8");assert.equal(g.debt,8);assert.equal(g.minimum,8);assert.equal(g.discard.at(-1),"rD4~8");assert.equal(g.cardMoves.at(-1).card,"rD4~8");
+});
+test("A cursed card can counter a stronger debt and remains cursed through hand swaps",()=>{
+  let g=fixture();g.debt=10;g.minimum=10;g.hands.a=["W6","r2"];
+  g=act(g,"a",{type:"curse",card:"W6"},NOW,rng);assert.equal(legal(g,"a","W6~12"),true);assert.equal(legal(g,"a","W6~12",true),false);
+  g=play(g,"a","W6~12",{color:"r"});assert.equal(g.debt,22);assert.equal(g.minimum,12);
+  g=fixture(3,{swapHands:true});g.hands.a=["r7","rD4"];g=act(g,"a",{type:"curse",card:"rD4"},NOW,rng);
+  g=play(g,"a","r7");g=end(g);g=swap(g,["b"]);assert.ok(g.hands.b.includes("rD4~8"));assert.equal(g.coins.b.noMercy,true);
+});
+test("A cursed discard is reset when recycled and cannot be empowered twice",()=>{
+  let g=fixture();g.hands.a=["rD4~8","r1"];assert.equal(legal(g,"a","rD4~8",true),false);
+  assert.throws(()=>act(g,"a",{type:"curse",card:"rD4~8"},NOW,rng),/INVALID_CARD/);
+  g.draw=[];g.discard=["rD4~8","r3"];g=take(g,"a");assert.ok(g.hands.a.includes("rD4"));assert.equal(g.draw.length,0);
+});
