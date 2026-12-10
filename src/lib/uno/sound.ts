@@ -31,7 +31,47 @@ function tone(freq: number, start: number, dur: number, type: OscillatorType = "
   o.stop(ctx.currentTime + start + dur + 0.02);
 }
 
-export type Sfx = "play" | "draw" | "turn" | "uno" | "win" | "error" | "join" | "reverse" | "skip" | "draw2" | "draw4" | "draw5" | "wild" | "cut" | "penalty" | "catch" | "bomb" | "negation" | "machinegun" | "powerless" | "shield_armed" | "shield_defense" | "sword_strike" | "roach_scuttle" | "roach_scare";
+export type Sfx = "play" | "draw" | "turn" | "uno" | "win" | "error" | "join" | "reverse" | "skip" | "draw2" | "draw4" | "draw5" | "wild" | "cut" | "penalty" | "catch" | "bomb" | "negation" | "machinegun" | "powerless" | "shield_armed" | "shield_defense" | "sword_strike" | "roach_scuttle" | "roach_scare" | "thunder";
+
+// Unlock on a real gesture without playing a sound, including for remote turns.
+export function primeSound(){
+  if(typeof window==="undefined"||isMuted())return;
+  try{
+    if(!ctx)ctx=new (window.AudioContext||(window as unknown as {webkitAudioContext:typeof AudioContext}).webkitAudioContext)();
+    if(ctx.state==="suspended")void ctx.resume().catch(()=>{});
+  }catch{/* Audio is optional. */}
+}
+let thunderNoise:AudioBuffer|null=null;
+function thunder(){
+  if(!ctx||ctx.state!=="running"||isMuted())return;
+  const c=ctx,t=c.currentTime;
+  if(!thunderNoise||thunderNoise.sampleRate!==c.sampleRate){
+    thunderNoise=c.createBuffer(1,Math.ceil(c.sampleRate*2.4),c.sampleRate);
+    const a=thunderNoise.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1;
+  }
+  const compressor=c.createDynamicsCompressor();
+  compressor.threshold.value=-18;compressor.knee.value=12;compressor.ratio.value=5;compressor.attack.value=.003;compressor.release.value=.18;
+  const master=c.createGain();master.gain.value=.72;compressor.connect(master).connect(c.destination);
+  const nodes:AudioNode[]=[compressor,master];
+  // Filtered noise gives a sharp crack, a body and a rolling low-frequency tail.
+  function noise(start:number,duration:number,filterType:BiquadFilterType,freq:number,endFreq:number,volume:number){
+    const source=c.createBufferSource();source.buffer=thunderNoise;
+    const filter=c.createBiquadFilter();filter.type=filterType;filter.Q.value=.65;filter.frequency.setValueAtTime(freq,t+start);filter.frequency.exponentialRampToValueAtTime(endFreq,t+start+duration);
+    const gain=c.createGain();gain.gain.setValueAtTime(.0001,t+start);gain.gain.exponentialRampToValueAtTime(volume,t+start+.008);gain.gain.exponentialRampToValueAtTime(Math.max(.0002,volume*.16),t+start+duration*.42);gain.gain.exponentialRampToValueAtTime(.0001,t+start+duration);
+    source.connect(filter).connect(gain).connect(compressor);nodes.push(source,filter,gain);
+    source.start(t+start,Math.random()*.15);source.stop(t+start+duration);
+  }
+  noise(.018,.18,"highpass",1800,720,.28);
+  noise(.028,.43,"bandpass",950,230,.38);
+  noise(.048,.94,"lowpass",260,65,.68);
+  noise(.19,.63,"lowpass",410,92,.36);
+  noise(.37,.85,"lowpass",210,52,.34);
+  noise(.12,.075,"highpass",2600,1200,.10);
+  const sub=c.createOscillator(),gain=c.createGain();sub.frequency.setValueAtTime(74,t+.04);sub.frequency.exponentialRampToValueAtTime(32,t+.66);
+  gain.gain.setValueAtTime(.0001,t+.04);gain.gain.exponentialRampToValueAtTime(.17,t+.09);gain.gain.exponentialRampToValueAtTime(.0001,t+.8);sub.connect(gain).connect(compressor);nodes.push(sub,gain);sub.start(t+.04);sub.stop(t+.82);
+  // Disconnect all short-lived nodes, even during a chain of counterattacks.
+  window.setTimeout(()=>nodes.forEach(n=>n.disconnect()),1500);
+}
 
 export function sfx(kind: Sfx) {
   if (typeof window === "undefined" || isMuted()) return;
@@ -39,6 +79,11 @@ export function sfx(kind: Sfx) {
     if (!ctx) ctx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
     if (ctx.state === "suspended") void ctx.resume();
   } catch {
+    return;
+  }
+  if(kind==="thunder"){
+    if(ctx.state==="running")thunder();
+    else {const started=performance.now();void ctx.resume().then(()=>{if(performance.now()-started<500)thunder();}).catch(()=>{});}
     return;
   }
   switch (kind) {
