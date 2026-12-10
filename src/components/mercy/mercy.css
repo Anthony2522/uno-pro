@@ -217,7 +217,7 @@ button.mercy-card:disabled{opacity:.55}.mercy-card-selected{outline:2px solid #f
 .mercy-curse-core{position:absolute;inset:4%;z-index:1;border-radius:9% / 6%;background:radial-gradient(ellipse at 50% 45%,#3a0614 0%,#12020a 55%,#050103 100%);box-shadow:0 0 6px 2px #4a0618,inset 0 0 8px #7a0d26}
 .mercy-curse-aura{position:absolute;z-index:0;width:auto;height:auto;pointer-events:none}
 canvas.mercy-curse-aura{left:-42%;right:-42%;top:-52%;bottom:-20%;width:184%;height:172%}
-.mercy-curse-overlay{position:fixed;inset:0;width:100vw;height:100vh;z-index:40;pointer-events:none}
+.mercy-curse-overlay{position:fixed;inset:0;display:block;width:100%;height:100%;z-index:40;pointer-events:none}
 .mercy-curse-fissure{filter:drop-shadow(0 0 1.5px #ff2b48);animation:mercy-curse-fissure 2.6s ease-in-out infinite}
 .mercy-curse-smoulder{stroke-dasharray:.7 5.5 .4 9;opacity:.75;animation:mercy-curse-smoulder 11s linear infinite}
 @keyframes mercy-curse-fissure{0%,100%{opacity:.55}45%{opacity:1}60%{opacity:.75}}

@@ -310,7 +310,7 @@ export class CurseField {
 
 export const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-type Client = { tick(dt: number, now: number): boolean | void; overlay?(ctx: CanvasRenderingContext2D, dpr: number): void; punch?(ctx: CanvasRenderingContext2D, dpr: number): void };
+type Client = { tick(dt: number, now: number): boolean | void; overlay?(ctx: CanvasRenderingContext2D): void; punch?(ctx: CanvasRenderingContext2D): void };
 const clients = new Set<Client>();
 let raf = 0, last = 0;
 let overlay: HTMLCanvasElement | null = null, overlayCtx: CanvasRenderingContext2D | null = null;
@@ -331,14 +331,20 @@ function frame(now: number) {
   const needsOverlay = [...clients].some(c => c.overlay);
   if (needsOverlay) {
     ensureOverlay();
+    // Size the backing store from the overlay's real box, not innerWidth/100vh:
+    // on mobile 100vh is taller than the visible viewport (address bar), which
+    // stretched the overlay and drew the aura below the card.
+    const box = overlay!.getBoundingClientRect();
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const w = Math.round(innerWidth * dpr), h = Math.round(innerHeight * dpr);
+    const w = Math.max(1, Math.round(box.width * dpr)), h = Math.max(1, Math.round(box.height * dpr));
     if (overlay!.width !== w || overlay!.height !== h) { overlay!.width = w; overlay!.height = h; }
     const g = overlayCtx!;
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h);
-    for (const c of clients) c.overlay?.(g, dpr);
+    // clients draw in viewport CSS pixels (the same space as getBoundingClientRect)
+    g.setTransform(w / box.width, 0, 0, h / box.height, -box.left * w / box.width, -box.top * h / box.height);
+    for (const c of clients) c.overlay?.(g);
     g.save(); g.globalCompositeOperation = "destination-out";
-    for (const c of clients) c.punch?.(g, dpr);
+    for (const c of clients) c.punch?.(g);
     g.restore();
   } else if (overlay) { overlay.remove(); overlay = null; overlayCtx = null; }
   if (clients.size) raf = requestAnimationFrame(frame);
@@ -450,15 +456,15 @@ export function mountCurseAura(card: HTMLElement, localCanvas: HTMLCanvasElement
   };
   if (portal) {
     let geo = { cx: 0, cy: 0, w: 0, h: 0, a: 0 };
-    client.overlay = (g, dpr) => {
+    client.overlay = g => {
       if (visible <= .01) return;
       const rect = card.getBoundingClientRect(), { a, s } = angleOf(card, hand);
       const w = card.offsetWidth * s, h = card.offsetHeight * s;
-      geo = { cx: (rect.left + rect.width / 2) * dpr, cy: (rect.top + rect.height / 2) * dpr, w: w * dpr, h: h * dpr, a };
+      geo = { cx: rect.left + rect.width / 2, cy: rect.top + rect.height / 2, w, h, a };
       const scroller = hand!.getBoundingClientRect();
       const unit = geo.w; // px per card unit
       g.save();
-      g.beginPath(); g.rect(scroller.left * dpr, 0, scroller.width * dpr, scroller.bottom * dpr); g.clip();
+      g.beginPath(); g.rect(scroller.left, -1e4, scroller.width, scroller.bottom + 1e4); g.clip();
       g.globalAlpha = visible;
       g.translate(geo.cx, geo.cy); g.rotate(a);
       g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
@@ -468,7 +474,7 @@ export function mountCurseAura(card: HTMLElement, localCanvas: HTMLCanvasElement
     client.punch = g => {
       if (visible <= .01) return;
       g.save(); g.translate(geo.cx, geo.cy); g.rotate(geo.a);
-      roundRect(g, geo.w - 1, geo.h - 1, geo.w * .09); g.fill();
+      roundRect(g, geo.w - .5, geo.h - .5, geo.w * .09); g.fill();
       g.restore();
     };
   }
