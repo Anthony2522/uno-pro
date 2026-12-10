@@ -4,6 +4,7 @@ import { attack, colorOf, type Action, type MercyEvent } from "../../../server/n
 import { galleryAvatar } from "../uno/PlayerAvatar";
 import { useLanguage } from "@/lib/uno/i18n";
 import { MERCY_COLORS, MercyBack, MercyCard, MercyToken } from "./MercyCard";
+import { mountCurseRelease, reducedMotion } from "./curseFx";
 
 // Deterministic, irregular electrical channels; no per-frame React work.
 function boltPaths(seed:number){
@@ -55,15 +56,28 @@ export function MercyDischarge({card}:{card:string}) {
   </svg>;
 }
 
-// A short radial release: dark plasma first, crimson rim, then drifting embers.
+/* The cursed card hits the pile: the aura implodes, then erupts in tendrils,
+   shockwaves and detaching bubbles before settling back around the card. */
 export function MercyCurseRelease(){
-  return <div className="mercy-curse-release" aria-hidden="true">
-    <i className="mercy-curse-release-cloud"/><i className="mercy-curse-release-ring"/>
-    {Array.from({length:20},(_,i)=>{
-      const a=i*2.399963, radius=48+(i*19%62);
-      return <i className="mercy-curse-release-orb" key={i} style={{"--release-x":Math.cos(a)*radius+"px","--release-y":Math.sin(a)*radius+"px","--release-delay":(i%5)*26+"ms","--release-size":(5+i%5*3)+"px"} as CSSProperties}/>;
-    })}
-  </div>;
+  const ref=useRef<HTMLCanvasElement>(null);
+  useLayoutEffect(()=>{
+    const canvas=ref.current;if(!canvas)return;
+    const pile=canvas.closest("[data-discard-pile]");
+    const card=pile?.querySelector<HTMLElement>(".mercy-card");
+    const width=card?.offsetWidth||90,box=canvas.parentElement!;
+    box.style.width=width*5.2+"px";box.style.height=width*5.1+"px";
+    box.style.marginTop=-width*.1+"px"; // the domain is taller above the card than below
+    if(card&&!reducedMotion())card.animate([
+      {transform:"scale(1)",filter:"brightness(1)"},
+      {transform:"scale(.9)",filter:"brightness(.55)",offset:.1},
+      {transform:"scale(1.16) rotate(-2.5deg)",filter:"brightness(1.8) saturate(1.5)",offset:.26},
+      {transform:"scale(.97) rotate(1.5deg)",filter:"brightness(.9)",offset:.48},
+      {transform:"scale(1.02) rotate(-.5deg)",offset:.68},
+      {transform:"scale(1)",filter:"brightness(1)"},
+    ],{duration:900,easing:"cubic-bezier(.25,.7,.3,1)"});
+    return mountCurseRelease(canvas,width);
+  },[]);
+  return <div className="mercy-curse-release" aria-hidden="true"><canvas ref={ref}/></div>;
 }
 
 // All pieces use the same image and meet along the same fracture lines.
