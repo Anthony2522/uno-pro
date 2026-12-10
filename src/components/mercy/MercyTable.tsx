@@ -1,7 +1,7 @@
 import {toast} from "sonner";
 import {useEffect,useState,type ReactNode} from "react";
 import {MercyCommonEffects} from "./MercyCommonEffects";
-import { MercyDischarge, MercyEventOverlay, MercySwapAnimation } from "./MercyEffects";
+import { MercyDischarge, MercyCurseRelease, MercyEventOverlay, MercySwapAnimation } from "./MercyEffects";
 import {GameTable,type GameActions,type TableVariant} from "@/components/uno/GameTable";
 import type {RoomState} from "@/lib/uno/api";
 import {DEFAULT_CARD_SETTINGS} from "@/lib/uno/cardSettings";
@@ -67,7 +67,7 @@ export function MercyTable({game,players,me,act,busy,online=false,sandbox=false,
       </div>}
 </>,
     sandboxControls,minimum:game.minimum,frozen:game.phase!=="turn"||!alive,sandbox,
-    discardEffect:card=><MercyDischarge card={card}/>,
+    discardEffect:card=>card.includes("~")?<MercyCurseRelease/>:<MercyDischarge card={card}/>,
     overlay:<><MercyCommonEffects effects={state.game?.effects??[]} members={state.members} clock={now}/><Dialog open={confirm} onOpenChange={setConfirm}><DialogContent className="mercy-theme glass-strong max-w-sm rounded-3xl"><DialogHeader><DialogTitle>{t("Tem certeza de que merece misericórdia?","Are you sure you deserve mercy?")}</DialogTitle><DialogDescription>{t("Sua mão será descartada e você receberá 7 cartas novas. Uso único.","Discard your hand and draw seven new cards. Single use.")}</DialogDescription></DialogHeader><span className="mx-auto size-24"><MercyToken/></span><div className="grid grid-cols-2 gap-3"><button className={secondary+" opacity-60"} disabled={busy||!mine} onClick={()=>{setConfirm(false);act({type:"mercy"});}}>{t("Sim","Yes")}</button><button className={primary} onClick={()=>setConfirm(false)}>{t("Não","No")}</button></div></DialogContent></Dialog>
     <Dialog open={double&&canDouble} onOpenChange={setDouble}><DialogContent className="mercy-theme glass-strong max-w-md rounded-3xl mercy-curse-picker">
       <DialogHeader><DialogTitle className="mercy-curse-picker-title">{t("Escolha a carta que será amaldiçoada","Choose the card to curse")}</DialogTitle><DialogDescription>{t("Dobre o ataque de uma única carta. Ela permanece na sua mão até você decidir jogá-la.","Double one attack card. It stays in your hand until you decide to play it.")}</DialogDescription></DialogHeader>
