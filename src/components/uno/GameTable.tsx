@@ -341,7 +341,7 @@ export function GameTable({ state, busy, actions, notices, variant }: { state: R
       setPileCover({id:m.id,card:m.previous_top});
       const timer=setTimeout(()=>{
         setFlights(v=>v.filter(x=>x.id!==m.id));
-        if(m.lightning)setImpact({id:m.id,card:m.card});
+        if(m.lightning||(variant&&m.card.includes("~")))setImpact({id:m.id,card:m.card});
         setPileCover(v=>v?.id===m.id?null:v);
         motionTimers.current.delete(m.id);
       },1000);
@@ -525,7 +525,7 @@ export function GameTable({ state, busy, actions, notices, variant }: { state: R
                </svg>
              </div>}
              <Face key={game.seq + game.top_card} card={game.top_card} mirrorAs={game.top_card==="Q"?(game.mirror_played_as||game.last_wild):undefined} size="lg" className="uno-center-card relative z-10" rotate={0} />
-            {impact&&variant?.discardEffect&&<span key={impact.id} onAnimationEnd={e=>{if(e.animationName==="mercy-discharge")setImpact(v=>v?.id===impact.id?null:v);}}>{variant.discardEffect(impact.card)}</span>}
+            {impact&&variant?.discardEffect&&<span key={impact.id} onAnimationEnd={e=>{if(e.animationName==="mercy-discharge"||e.animationName==="mercy-curse-release")setImpact(v=>v?.id===impact.id?null:v);}}>{variant.discardEffect(impact.card)}</span>}
             {pileCover&&(
               <div className="absolute inset-[var(--discard-padding)] z-20"><Face card={pileCover.card} size="lg" className="uno-center-card" /></div>
             )}
