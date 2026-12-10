@@ -6,6 +6,7 @@ import {createServer} from "../server.js";
 import {proRpc,proSweep} from "../server/pro.js";
 import {store,hashToken} from "../server/game.js";
 import {start as mercyStart} from "../server/noMercy.js";
+import {mercyRpc,mercyRooms} from "../server/noMercyRooms.js";
 const server=createServer();
 await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
 const origin="http://127.0.0.1:"+server.address().port;
@@ -382,6 +383,59 @@ try{
       await page.screenshot({path:"layout-screenshots/mercy-curse-release.png"});
       assert.equal(await page.locator("[data-discard-pile] [data-cursed=true]").count(),1);
     }finally{await page.close();}
+  }
+  // Same authoritative stronger counter reaches three independently connected clients.
+  // A matching attack must not trigger the storm, and mute/reduced motion remain respected.
+  {
+    const guests=Array.from({length:3},(_,i)=>rpc("register_guest",{p_nickname:"Thunder "+i}));
+    const {code}=mercyRpc("mercy_create",{name:"Storm verification",max:3},guests[0]);
+    for(const guest of guests.slice(1))mercyRpc("mercy_join",{code},guest);
+    mercyRpc("mercy_start",{code},guests[0]);
+    const room=mercyRooms.get(code),g=room.game;
+    g.dealEndsAt=0;g.turn=guests[0].guest_id;g.color="r";g.discard=["rD2"];g.debt=2;g.minimum=2;g.deadline=Date.now()+20000;
+    for(const guest of guests)g.hands[guest.guest_id]=["rD4","y1","g2"];
+    const pages=await Promise.all(guests.map((guest,i)=>pageFor(guest,i===1?{width:1280,height:800}:{width:390,height:844})));
+    try{
+      for(let i=0;i<pages.length;i++){
+        const page=pages[i];
+        if(i===2)await page.emulateMedia({reducedMotion:"reduce"});
+        await page.addInitScript(muted=>{
+          localStorage.setItem("unopro.muted",muted?"1":"0");
+          window.thunderAudioCount=0;window.thunderSeen=[];
+          const AC=window.AudioContext||window.webkitAudioContext;
+          if(AC){const original=AC.prototype.createDynamicsCompressor;AC.prototype.createDynamicsCompressor=function(){window.thunderAudioCount++;return original.call(this);};}
+          const observer=new MutationObserver(()=>{
+            const el=document.querySelector("[data-mercy-thunder]");
+            if(!el||window.thunderSeen.some(x=>x.id===el.dataset.mercyThunder))return;
+            const box=el.getBoundingClientRect();
+            window.thunderSeen.push({id:el.dataset.mercyThunder,w:box.width,h:box.height,x:box.left,y:box.top,iw:innerWidth,ih:innerHeight,pointer:getComputedStyle(el.parentElement).pointerEvents,portal:el.parentElement.parentElement===document.body});
+          });observer.observe(document,{childList:true,subtree:true});
+        },i===2);
+      }
+      await Promise.all(pages.map(p=>p.goto(origin+"/no-mercy?room="+code,{waitUntil:"domcontentloaded"})));
+      await Promise.all(pages.map(p=>p.locator("[data-discard-pile]").waitFor({state:"visible"})));
+      // Unlock each viewer's audio context through a trusted, non-gameplay gesture.
+      await Promise.all(pages.map(p=>p.mouse.click(2,2)));
+      await pages[0].locator('[data-hand-card="rD4"]').click();
+      await Promise.all(pages.map(p=>p.waitForFunction(()=>window.thunderSeen.length===1)));
+      for(const [i,page] of pages.entries()){
+        const record=await page.evaluate(()=>window.thunderSeen[0]);
+        assert.ok(record.portal&&record.pointer==="none"&&Math.abs(record.w-record.iw)<2&&Math.abs(record.h-record.ih)<2&&Math.abs(record.x)<2&&Math.abs(record.y)<2,JSON.stringify(record));
+        assert.equal(record.id,String(room.game.cardMoves.at(-1).id));
+        if(i!==2)await page.waitForFunction(()=>window.thunderAudioCount===1);
+        else assert.equal(await page.evaluate(()=>window.thunderAudioCount),0);
+      }
+      await Promise.all(pages.map((p,i)=>p.screenshot({path:"layout-screenshots/mercy-thunder-"+i+".png"})));
+      await Promise.all(pages.map(p=>p.locator("[data-mercy-thunder]").waitFor({state:"detached",timeout:3000})));
+      await pages[0].getByRole("button",{name:"Acabar a vez",exact:true}).click();
+      await pages[1].locator('[data-hand-card="rD4"][aria-disabled="false"]').waitFor({timeout:10000});
+      await pages[1].locator('[data-hand-card="rD4"]').click();
+      await Promise.all(pages.map(p=>p.waitForFunction(()=>document.querySelector("[data-draw-total]")?.textContent==="+10")));
+      await new Promise(resolve=>setTimeout(resolve,1400));
+      assert.equal(room.game.last.lightning,false);
+      for(const page of pages)assert.equal(await page.evaluate(()=>window.thunderSeen.length),1,"equal counter must not create another storm");
+      console.log("No Mercy full-screen thunder received by all three clients; equal counter, mute and cleanup verified");
+    }finally{await Promise.all(pages.map(p=>p.close()));mercyRooms.delete(code);}
   }
   // Load a completed offline Mercy save and verify the actual authenticated
   // wallet sync, including retry after reload (not just the reward formula).
