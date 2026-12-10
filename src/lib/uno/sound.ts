@@ -41,36 +41,63 @@ export function primeSound(){
     if(ctx.state==="suspended")void ctx.resume().catch(()=>{});
   }catch{/* Audio is optional. */}
 }
-let thunderNoise:AudioBuffer|null=null;
-function thunder(){
-  if(!ctx||ctx.state!=="running"||isMuted())return;
-  const c=ctx,t=c.currentTime;
-  if(!thunderNoise||thunderNoise.sampleRate!==c.sampleRate){
-    thunderNoise=c.createBuffer(1,Math.ceil(c.sampleRate*2.4),c.sampleRate);
-    const a=thunderNoise.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1;
+/* Thunder, after Farnell's model (Designing Sound): a bright noise crack with
+   a few crackles, a mid "crash", a low rolling rumble with uneven swells, a
+   sub-bass boom with a falling pitch and a short band-passed echo tail. */
+let noiseBuffer: AudioBuffer | null = null;
+function thunder(delay = 0) {
+  if (!ctx || ctx.state !== "running" || isMuted()) return;
+  const c = ctx, t0 = c.currentTime + delay;
+  if (!noiseBuffer) {
+    noiseBuffer = c.createBuffer(1, Math.floor(c.sampleRate * 3), c.sampleRate);
+    const d = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   }
-  const compressor=c.createDynamicsCompressor();
-  compressor.threshold.value=-18;compressor.knee.value=12;compressor.ratio.value=5;compressor.attack.value=.003;compressor.release.value=.18;
-  const master=c.createGain();master.gain.value=.72;compressor.connect(master).connect(c.destination);
-  const nodes:AudioNode[]=[compressor,master];
-  // Filtered noise gives a sharp crack, a body and a rolling low-frequency tail.
-  function noise(start:number,duration:number,filterType:BiquadFilterType,freq:number,endFreq:number,volume:number){
-    const source=c.createBufferSource();source.buffer=thunderNoise;
-    const filter=c.createBiquadFilter();filter.type=filterType;filter.Q.value=.65;filter.frequency.setValueAtTime(freq,t+start);filter.frequency.exponentialRampToValueAtTime(endFreq,t+start+duration);
-    const gain=c.createGain();gain.gain.setValueAtTime(.0001,t+start);gain.gain.exponentialRampToValueAtTime(volume,t+start+.008);gain.gain.exponentialRampToValueAtTime(Math.max(.0002,volume*.16),t+start+duration*.42);gain.gain.exponentialRampToValueAtTime(.0001,t+start+duration);
-    source.connect(filter).connect(gain).connect(compressor);nodes.push(source,filter,gain);
-    source.start(t+start,Math.random()*.15);source.stop(t+start+duration);
+  const out = c.createDynamicsCompressor();
+  out.threshold.value = -14; out.knee.value = 8; out.ratio.value = 6; out.attack.value = .002; out.release.value = .25;
+  const master = c.createGain(); master.gain.value = .9;
+  out.connect(master).connect(c.destination);
+  // free every short-lived node, even during a chain of counter-attacks
+  window.setTimeout(() => { out.disconnect(); master.disconnect(); }, (delay + 3.2) * 1000);
+  const noise = (start: number, dur: number, offset = Math.random()) => {
+    const src = c.createBufferSource(); src.buffer = noiseBuffer;
+    src.start(t0 + start, offset * 1.5, dur + .05); return src;
+  };
+  const env = (node: AudioNode, points: Array<[number, number]>, start = 0) => {
+    const g = c.createGain(); g.gain.setValueAtTime(0.0001, t0); g.gain.setValueAtTime(0.0001, t0 + start);
+    for (const [at, v] of points) g.gain.exponentialRampToValueAtTime(Math.max(.0001, v), t0 + at);
+    node.connect(g); return g;
+  };
+  const filter = (type: BiquadFilterType, freq: number, q = .7) => { const f = c.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q; return f; };
+  // 1. crack: the N-wave of the return stroke, plus crackles of the channel
+  for (const [at, level, len] of [[0, .9, .22], [.035, .45, .06], [.075, .55, .07], [.12, .3, .05]] as const) {
+    const hp = filter("highpass", 900), bp = filter("bandpass", 2600 + Math.random() * 1400, .6);
+    noise(at, len).connect(hp).connect(bp);
+    env(bp, [[at + .003, level], [at + len, .0001]], at).connect(out);
   }
-  noise(.018,.18,"highpass",1800,720,.28);
-  noise(.028,.43,"bandpass",950,230,.38);
-  noise(.048,.94,"lowpass",260,65,.68);
-  noise(.19,.63,"lowpass",410,92,.36);
-  noise(.37,.85,"lowpass",210,52,.34);
-  noise(.12,.075,"highpass",2600,1200,.10);
-  const sub=c.createOscillator(),gain=c.createGain();sub.frequency.setValueAtTime(74,t+.04);sub.frequency.exponentialRampToValueAtTime(32,t+.66);
-  gain.gain.setValueAtTime(.0001,t+.04);gain.gain.exponentialRampToValueAtTime(.17,t+.09);gain.gain.exponentialRampToValueAtTime(.0001,t+.8);sub.connect(gain).connect(compressor);nodes.push(sub,gain);sub.start(t+.04);sub.stop(t+.82);
-  // Disconnect all short-lived nodes, even during a chain of counterattacks.
-  window.setTimeout(()=>nodes.forEach(n=>n.disconnect()),1500);
+  // 2. crash: mid-band body
+  const crashLp = filter("lowpass", 1400); noise(0, 1).connect(crashLp);
+  env(crashLp, [[.01, .55], [.18, .3], [.9, .0001]]).connect(out);
+  // 3. rumble: low noise with irregular swells rolling away
+  const r1 = filter("lowpass", 190, .9), r2 = filter("lowpass", 140, .9), rh = filter("highpass", 28);
+  noise(.02, 2.6).connect(r1).connect(r2).connect(rh);
+  const swell: Array<[number, number]> = [[.06, 1.6]];
+  for (let at = .25; at < 2.3; at += .16 + Math.random() * .22) swell.push([at, (1.5 - at * .6) * (.45 + Math.random() * .55)]);
+  swell.push([2.6, .0001]);
+  env(rh, swell).connect(out);
+  // 4. boom: sub-bass thump with a falling pitch
+  const boom = c.createOscillator(); boom.type = "sine";
+  boom.frequency.setValueAtTime(72, t0); boom.frequency.exponentialRampToValueAtTime(30, t0 + .7);
+  env(boom, [[.012, .95], [.25, .45], [1.1, .0001]]).connect(out);
+  boom.start(t0); boom.stop(t0 + 1.2);
+  // 5. afterimage: band-passed echo of the crack
+  const delayNode = c.createDelay(1); delayNode.delayTime.value = .19;
+  const fb = c.createGain(); fb.gain.value = .32;
+  const echoBp = filter("bandpass", 420, 2.5);
+  delayNode.connect(echoBp).connect(fb).connect(delayNode);
+  const echoIn = filter("lowpass", 2200); noise(0, .3).connect(echoIn);
+  env(echoIn, [[.004, .5], [.3, .0001]]).connect(delayNode);
+  env(echoBp, [[.2, .9], [1.6, .0001]], .18).connect(out);
 }
 
 export function sfx(kind: Sfx) {
