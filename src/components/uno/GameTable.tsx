@@ -65,7 +65,7 @@ export type TableVariant = {
   frozen: boolean;
   sandbox: boolean;
   discardEffect?: (card:string)=>ReactNode;
-  thunderEffect?: (seed:number)=>ReactNode;
+  thunderEffect?: (seed:number,card:string)=>ReactNode;
   handFace?: (card:string)=>string;
   overlay?: ReactNode;
 };
@@ -90,9 +90,9 @@ export function GameTable({ state, busy, actions, notices, variant }: { state: R
   const [cutFlights,setCutFlights]=useState<Array<{id:number;by:string;name:string;card:string;mirrorAs:string|null|undefined;fromX:number;fromY:number;nearX:number;nearY:number;toX:number;toY:number;size:number;angle:number}>>([]);
   const [pileCover,setPileCover]=useState<{id:number;card:string}|null>(null);
   const [impact,setImpact]=useState<{id:number;card:string}|null>(null);
-  const [storm,setStorm]=useState<number|null>(null);
+  const [storm,setStorm]=useState<{id:number;card:string}|null>(null);
   const hasThunder=!!variant?.thunderEffect;
-  useEffect(()=>{if(storm===null)return;const timer=setTimeout(()=>setStorm(v=>v===storm?null:v),960);return()=>clearTimeout(timer);},[storm]);
+  useEffect(()=>{if(storm===null)return;const timer=setTimeout(()=>setStorm(v=>v===storm?null:v),1150);return()=>clearTimeout(timer);},[storm]);
   useEffect(()=>{if(!hasThunder)return;const unlock=()=>primeSound();window.addEventListener("pointerdown",unlock);window.addEventListener("keydown",unlock);return()=>{window.removeEventListener("pointerdown",unlock);window.removeEventListener("keydown",unlock);};},[hasThunder]);
   const handViewportRef=useRef<HTMLDivElement|null>(null);
   const [fitColumns,setFitColumns]=useState(6);
@@ -346,7 +346,7 @@ export function GameTable({ state, busy, actions, notices, variant }: { state: R
       setPileCover({id:m.id,card:m.previous_top});
       const timer=setTimeout(()=>{
         setFlights(v=>v.filter(x=>x.id!==m.id));
-        if(m.lightning&&hasThunder){setStorm(m.id);sfx("thunder");}
+        if(m.lightning&&hasThunder){setStorm({id:m.id,card:m.card});sfx("thunder");}
         if((m.lightning&&!hasThunder)||(variant&&m.card.includes("~")))setImpact({id:m.id,card:m.card});
         setPileCover(v=>v?.id===m.id?null:v);
         motionTimers.current.delete(m.id);
@@ -800,7 +800,7 @@ export function GameTable({ state, busy, actions, notices, variant }: { state: R
           </div>
         </div>
       )}
-      {storm!==null&&variant?.thunderEffect&&typeof document!=="undefined"&&createPortal(<div key={storm} className="mercy-thunder-layer" aria-hidden="true">{variant.thunderEffect(storm)}</div>,document.body)}
+      {storm!==null&&variant?.thunderEffect&&typeof document!=="undefined"&&createPortal(<div key={storm.id} className="mercy-thunder-layer" aria-hidden="true">{variant.thunderEffect(storm.id,storm.card)}</div>,document.body)}
       {variant?.overlay}
       <ColorPicker
         open={!!game.wild_pending_color||pendingNegation||detectiveColorOpen}

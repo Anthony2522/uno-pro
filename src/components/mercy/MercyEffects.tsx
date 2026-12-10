@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { type Action, type MercyEvent } from "../../../server/noMercy.js";
+import { attack, type Action, type MercyEvent } from "../../../server/noMercy.js";
 import { galleryAvatar } from "../uno/PlayerAvatar";
 import { useLanguage } from "@/lib/uno/i18n";
 import { MercyBack, MercyCard, MercyToken } from "./MercyCard";
@@ -8,9 +8,18 @@ import { mountCurseRelease, reducedMotion } from "./curseFx";
 import { mountThunder } from "./thunderFx";
 
 // Portal owned by GameTable; no clipping or layout changes inside the arena.
-export function MercyThunder({seed}:{seed:number}){
+/* A stronger counter: yellow lightning crashes from the edges of every
+   player's screen onto the pile (the sound is played by GameTable). */
+export function MercyThunder({seed,card}:{seed:number;card:string}){
   const ref=useRef<HTMLCanvasElement>(null);
-  useLayoutEffect(()=>{const canvas=ref.current;if(!canvas)return;return mountThunder(canvas,seed);},[seed]);
+  useLayoutEffect(()=>{
+    const canvas=ref.current;if(!canvas)return;
+    const pile=document.querySelector<HTMLElement>("[data-discard-pile]");
+    const face=pile?.querySelector<HTMLElement>(".mercy-card")??pile;
+    const r=face?.getBoundingClientRect();
+    const target=r&&r.width?{x:r.left+r.width/2,y:r.top+r.height/2,r:Math.max(28,r.width*.55)}:{x:innerWidth/2,y:innerHeight*.45,r:50};
+    return mountThunder(canvas,{target,power:Number(card.split("~")[1])||attack(card),shake:pile?.closest<HTMLElement>(".uno-game")??null});
+  },[seed,card]);
   return <canvas ref={ref} className="mercy-thunder-screen" data-mercy-thunder={seed} aria-hidden="true"/>;
 }
 
