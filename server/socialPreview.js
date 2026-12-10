@@ -20,6 +20,13 @@ export const SOCIAL_PREVIEWS = {
     "image": "dos-pro-share-v2.jpg",
     "alt": "DOS Pro com cartas e chamas vermelhas e laranjas",
     "name": "DOS Pro"
+  },
+  "mercy": {
+    "title": "UNO No Mercy — o UNO do caos",
+    "description": "Ataques implacáveis, combos e eliminações. Desafie seus amigos ou bots e sobreviva ao caos.",
+    "image": "no-mercy-share-v2.jpg",
+    "alt": "UNO No Mercy com espada, cartas de ataque e fundo vermelho",
+    "name": "UNO No Mercy"
   }
 };
 // Invitation copy is deliberately separate from public game/lobby copy.
@@ -33,10 +40,19 @@ export const INVITE_PREVIEWS = {
     ...SOCIAL_PREVIEWS.dos,
     title: "Você foi convidado para jogar DOS Pro!",
     description: "Entre na sala e mostre sua estratégia nas cartas."
+  },
+  mercyInvite: {
+    ...SOCIAL_PREVIEWS.mercy,
+    title: "Você foi desafiado no UNO No Mercy!",
+    description: "Entre na sala e prepare-se para a discórdia. Aqui, amizade não garante misericórdia."
   }
 };
 const validDosRoom = room => typeof room === "string" && /^D[A-F0-9]{6}$/i.test(room);
+const validMercyRoom = room => typeof room === "string" && /^M[A-F0-9]{6}$/i.test(room);
 export function previewForPath(pathname, searchParams = new URLSearchParams()) {
+  if (/^\/no-mercy(?:\/|$)/.test(pathname)) {
+    return validMercyRoom(searchParams.get("room")) ? INVITE_PREVIEWS.mercyInvite : SOCIAL_PREVIEWS.mercy;
+  }
   if (/^\/dos(?:\/|$)/.test(pathname)) {
     return validDosRoom(searchParams.get("room")) ? INVITE_PREVIEWS.dosInvite : SOCIAL_PREVIEWS.dos;
   }
@@ -48,14 +64,15 @@ const escapeHtml = value => String(value).replace(/[&<>"']/g, c => ({"&":"&amp;"
 export function renderSocialPreview(html, url, origin) {
   const preview = previewForPath(url.pathname, url.searchParams);
   const image = origin + "/" + preview.image;
-  // Preserve DOS invite query; do not expose unrelated query parameters.
+  // Preserve valid invite queries; do not expose unrelated query parameters.
   const page = new URL(origin);
   page.pathname = url.pathname;
   const room = url.searchParams.get("room");
   if (preview.name === "DOS Pro" && validDosRoom(room)) page.searchParams.set("room", room);
+  if (preview.name === "UNO No Mercy" && validMercyRoom(room)) page.searchParams.set("room", room);
   const values = {
     description: preview.description,
-    "theme-color": preview === SOCIAL_PREVIEWS.universe ? "#08080a" : preview.name === "DOS Pro" ? "#281111" : "#080F2C",
+    "theme-color": preview === SOCIAL_PREVIEWS.universe ? "#08080a" : preview.name === "DOS Pro" ? "#281111" : preview.name === "UNO No Mercy" ? "#24090d" : "#080F2C",
     "og:site_name": preview.name,
     "og:title": preview.title,
     "og:description": preview.description,
