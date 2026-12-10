@@ -7,7 +7,7 @@ import { Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle,DialogT
 import type { RoomState } from "@/lib/uno/api";
 import { cardLabel, cardValue, sameCardFace, COLOR_NAMES, isPlayable, isWild, type CardColor } from "@/lib/uno/cards";
 import { useLanguage } from "@/lib/uno/i18n";
-import { sfx } from "@/lib/uno/sound";
+import { sfx, primeSound } from "@/lib/uno/sound";
 import { cn } from "@/lib/utils";
 import { ColorPicker } from "./ColorPicker";
 import {HandCardsGuide} from "./HowToPlayDialog";
@@ -65,6 +65,7 @@ export type TableVariant = {
   frozen: boolean;
   sandbox: boolean;
   discardEffect?: (card:string)=>ReactNode;
+  thunderEffect?: (seed:number)=>ReactNode;
   handFace?: (card:string)=>string;
   overlay?: ReactNode;
 };
@@ -89,6 +90,10 @@ export function GameTable({ state, busy, actions, notices, variant }: { state: R
   const [cutFlights,setCutFlights]=useState<Array<{id:number;by:string;name:string;card:string;mirrorAs:string|null|undefined;fromX:number;fromY:number;nearX:number;nearY:number;toX:number;toY:number;size:number;angle:number}>>([]);
   const [pileCover,setPileCover]=useState<{id:number;card:string}|null>(null);
   const [impact,setImpact]=useState<{id:number;card:string}|null>(null);
+  const [storm,setStorm]=useState<number|null>(null);
+  const hasThunder=!!variant?.thunderEffect;
+  useEffect(()=>{if(storm===null)return;const timer=setTimeout(()=>setStorm(v=>v===storm?null:v),960);return()=>clearTimeout(timer);},[storm]);
+  useEffect(()=>{if(!hasThunder)return;const unlock=()=>primeSound();window.addEventListener("pointerdown",unlock);window.addEventListener("keydown",unlock);return()=>{window.removeEventListener("pointerdown",unlock);window.removeEventListener("keydown",unlock);};},[hasThunder]);
   const handViewportRef=useRef<HTMLDivElement|null>(null);
   const [fitColumns,setFitColumns]=useState(6);
   const [handOrder,setHandOrder]=useState<"sequence"|"color">(()=>{
@@ -287,7 +292,7 @@ export function GameTable({ state, busy, actions, notices, variant }: { state: R
   useEffect(()=>{
     const moves=game.card_moves||[];
     const newest=moves.at(-1)?.id??0;
-    if(lastMoveId.current===null||newest<lastMoveId.current){lastMoveId.current=newest;animatedCutMoves.current.clear();setImpact(null);return;}
+    if(lastMoveId.current===null||newest<lastMoveId.current){lastMoveId.current=newest;animatedCutMoves.current.clear();setImpact(null);setStorm(null);return;}
     const arrivals=moves.filter(m=>m.id>lastMoveId.current!&&Date.now()-serverOffset-m.at<5000);
     lastMoveId.current=newest;
     if(!arrivals.length)return;
@@ -341,13 +346,14 @@ export function GameTable({ state, busy, actions, notices, variant }: { state: R
       setPileCover({id:m.id,card:m.previous_top});
       const timer=setTimeout(()=>{
         setFlights(v=>v.filter(x=>x.id!==m.id));
-        if(m.lightning||(variant&&m.card.includes("~")))setImpact({id:m.id,card:m.card});
+        if(m.lightning&&hasThunder){setStorm(m.id);sfx("thunder");}
+        if((m.lightning&&!hasThunder)||(variant&&m.card.includes("~")))setImpact({id:m.id,card:m.card});
         setPileCover(v=>v?.id===m.id?null:v);
         motionTimers.current.delete(m.id);
       },1000);
       motionTimers.current.set(m.id,timer);
     }
-  },[game.card_moves,me,serverOffset]);
+  },[game.card_moves,me,serverOffset,hasThunder]);
   // All viewers animate the same anonymous purchase from the actual pile.
   useEffect(()=>{
     const moves=game.draw_moves||[];
@@ -794,6 +800,7 @@ export function GameTable({ state, busy, actions, notices, variant }: { state: R
           </div>
         </div>
       )}
+      {storm!==null&&variant?.thunderEffect&&typeof document!=="undefined"&&createPortal(<div key={storm} className="mercy-thunder-layer" aria-hidden="true">{variant.thunderEffect(storm)}</div>,document.body)}
       {variant?.overlay}
       <ColorPicker
         open={!!game.wild_pending_color||pendingNegation||detectiveColorOpen}
