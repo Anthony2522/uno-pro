@@ -374,10 +374,10 @@ try{
       assert.equal(await page.locator('[data-hand-card="W8"]').count(),1);
       assert.equal(await token.getAttribute("data-used"),"true");
       assert.equal(await page.locator("[data-discard-pile] [data-cursed=true]").count(),0);
-      assert.equal(await cursed.locator(".mercy-curse-orb").count(),9);
+      assert.equal(await cursed.locator("canvas.mercy-curse-aura").count(),1);
+      await page.locator("canvas.mercy-curse-overlay").waitFor({state:"attached"});
       await page.screenshot({path:"layout-screenshots/mercy-cursed-hand.png"});
-      await cursed.click();await page.locator("[data-discard-pile] .mercy-curse-release").waitFor({state:"visible"});
-      assert.equal(await page.locator("[data-discard-pile] .mercy-curse-release-orb").count(),20);
+      await cursed.click();await page.locator("[data-discard-pile] .mercy-curse-release canvas").waitFor({state:"visible"});
       assert.equal(await page.locator("[data-draw-total]").textContent(),"+8");
       await page.screenshot({path:"layout-screenshots/mercy-curse-release.png"});
       assert.equal(await page.locator("[data-discard-pile] [data-cursed=true]").count(),1);

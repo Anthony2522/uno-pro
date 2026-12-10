@@ -1,4 +1,5 @@
-import { memo, useId, type CSSProperties } from "react";
+import { memo, useEffect, useId, useMemo, useRef } from "react";
+import { mountCurseAura } from "./curseFx";
 import { attack, colorOf, symbol, type Color } from "../../../server/noMercy.js";
 
 export const MERCY_COLORS: Record<Color, string> = {
@@ -78,16 +79,89 @@ function FaceMark({ value, count, wild }: { value: string; count: number; wild: 
   </g>;
 }
 
-// Tattered, burnt paper silhouette: the corners remain recognizable and legible.
-const curseSilhouette="M10 1H83Q95 1 95 12V27L88 32 94 38 90 45 95 49V113L88 119 95 124V133Q95 143 85 143H18L14 137 9 143Q1 142 1 133V103L7 98 1 93V45L10 39 1 34V11Q1 1 10 1Z";
-function CurseAura(){
-  return <span className="mercy-curse-aura" aria-hidden="true">
-    <span className="mercy-curse-mist"/><span className="mercy-curse-rim"/>
-    {Array.from({length:9},(_,i)=>{
-      const a=(i*137.508-72)*Math.PI/180, x=Math.cos(a),y=Math.sin(a);
-      return <i key={i} className="mercy-curse-orb" style={{"--orb-x":50+x*42+"%","--orb-y":50+y*44+"%","--orb-dx":x*25+"px","--orb-dy":y*24-14+"px","--orb-size":(5+i%4*2)+"px","--orb-delay":-(i*.37)+"s","--orb-duration":(2.1+i%3*.45)+"s"} as CSSProperties}/>;
-    })}
-  </span>;
+/* Torn, burnt card stock. Generated per face (stable across renders): a ragged
+   outline, a few deep tears that expose the dark aura behind the card, paper
+   fibres on the torn lips and glowing fissures running inward. The two index
+   corners are never torn so the card stays readable. */
+function hash(text: string) { let h = 2166136261; for (const ch of text) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; }
+function rng(seed: number) { let s = seed || 1; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; }
+type Torn = { outline: string; lips: string; cracks: string };
+const tornCache = new Map<string, Torn>();
+function tornCard(face: string): Torn {
+  const hit = tornCache.get(face); if (hit) return hit;
+  const random = rng(hash(face));
+  // rounded rectangle, sampled every unit of arc length, clockwise from the top edge
+  const x0 = .8, y0 = .8, x1 = 95.2, y1 = 143.2, r = 9.2, pts: Array<[number, number, number, number]> = [];
+  const edge = (ax: number, ay: number, bx: number, by: number, nx: number, ny: number) => {
+    const n = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay)));
+    for (let i = 0; i < n; i++) pts.push([ax + (bx - ax) * i / n, ay + (by - ay) * i / n, nx, ny]);
+  };
+  const arc = (cx: number, cy: number, from: number) => {
+    for (let i = 0; i < 14; i++) { const a = (from + i / 14 * 90) * Math.PI / 180; pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r, Math.cos(a), Math.sin(a)]); }
+  };
+  edge(x0 + r, y0, x1 - r, y0, 0, -1); arc(x1 - r, y0 + r, -90);
+  edge(x1, y0 + r, x1, y1 - r, 1, 0); arc(x1 - r, y1 - r, 0);
+  edge(x1 - r, y1, x0 + r, y1, 0, 1); arc(x0 + r, y1 - r, 90);
+  edge(x0, y1 - r, x0, y0 + r, -1, 0); arc(x0 + r, y0 + r, 180);
+  const n = pts.length;
+  // fine, slightly fibrous raggedness all around
+  const lattice = Array.from({ length: Math.ceil(n / 3) + 2 }, random);
+  const rough = (i: number) => { const f = i / 3, k = Math.floor(f), t = f - k, a = lattice[k % lattice.length]!, b = lattice[(k + 1) % lattice.length]!; return a + (b - a) * t * t * (3 - 2 * t); };
+  const depth = pts.map((_, i) => .25 + rough(i) * .85 + random() * .45);
+  // a few deep tears, never under the index corners
+  const safe = (i: number) => { const [x, y] = pts[i]!; return Math.hypot(x, y) > 46 && Math.hypot(96 - x, 144 - y) > 46; };
+  const tears: Array<{ at: number; deep: number }> = [];
+  const want = 3 + Math.floor(random() * 2);
+  for (let tries = 0; tears.length < want && tries < 120; tries++) {
+    const at = Math.floor(random() * n);
+    if (!safe(at) || tears.some(t => Math.min(Math.abs(t.at - at), n - Math.abs(t.at - at)) < 40)) continue;
+    const half = 5 + random() * 5, deep = 7 + random() * 7;
+    for (let d = -Math.ceil(half); d <= Math.ceil(half); d++) {
+      const i = (at + d + n) % n, k = 1 - Math.pow(Math.abs(d) / half, 1.25);
+      if (k > 0) depth[i] = Math.max(depth[i]!, deep * k * (.72 + random() * .5));
+    }
+    tears.push({ at, deep });
+  }
+  const pos = pts.map(([x, y, nx, ny], i) => [x - nx * depth[i]!, y - ny * depth[i]!] as const);
+  const f = (v: number) => v.toFixed(1);
+  const outline = "M" + pos.map(([x, y]) => f(x) + " " + f(y)).join("L") + "Z";
+  // torn lips: the stretches of the outline that were actually ripped
+  let lips = "", open = false;
+  pos.forEach(([x, y], i) => {
+    if (depth[i]! > 2.2) { lips += (open ? "L" : "M") + f(x) + " " + f(y); open = true; } else open = false;
+  });
+  // glowing fissures running inward from the two deepest tears
+  let cracks = "";
+  for (const tear of [...tears].sort((a, b) => b.deep - a.deep).slice(0, 2)) {
+    const [, , nx, ny] = pts[tear.at]!;
+    let [x, y] = pos[tear.at]!;
+    let a = Math.atan2(-ny, -nx) + (random() - .5) * .8;
+    const steps = 4 + Math.floor(random() * 3);
+    let path = "M" + f(x) + " " + f(y);
+    let branch = "";
+    for (let s = 0; s < steps; s++) {
+      a += (random() - .5) * 1.1;
+      const len = 3 + random() * 4.5 * (1 - s / steps);
+      x += Math.cos(a) * len; y += Math.sin(a) * len;
+      path += "L" + f(x) + " " + f(y);
+      if (s === 1) { const b = a + (random() > .5 ? 1 : -1) * (.7 + random() * .5); branch = "M" + f(x) + " " + f(y) + "L" + f(x + Math.cos(b) * 4) + " " + f(y + Math.sin(b) * 4) + "L" + f(x + Math.cos(b + .4) * 7) + " " + f(y + Math.sin(b + .4) * 7); }
+    }
+    cracks += path + branch;
+  }
+  const torn = { outline, lips, cracks };
+  tornCache.set(face, torn);
+  return torn;
+}
+/* The aura is drawn by curseFx: inside the card for the pile, flights and
+   dialogs, or in a shared overlay for the scrolling hand. */
+function CurseAura({ card }: { card: string }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const canvas = ref.current, host = canvas?.parentElement;
+    if (!canvas || !host) return;
+    return mountCurseAura(host, canvas, card);
+  }, [card]);
+  return <canvas ref={ref} className="mercy-curse-aura" aria-hidden="true" />;
 }
 type CardProps = {
   card: string; small?: boolean; onClick?: () => void; disabled?: boolean; selected?: boolean;
@@ -97,6 +171,7 @@ export const MercyCard = memo(function MercyCard({card,small,onClick,disabled,se
   const id=useId(), color=colorOf(card), value=symbol(card), base=attack(card);
   const power=Number(card.split("~")[1]) || base*(doubled?2:1);
   const cursed=power>base, numeric=/^\d$/.test(value), reverse=value==="R2"||value==="WR4";
+  const torn=useMemo(()=>cursed?tornCard(card.split("~")[0]!):null,[cursed,card]);
   const corner = base || numeric ? <g fill={paper} stroke={ink} strokeWidth="2.1" paintOrder="stroke">
     {reverse && <use href={`#${id}-reverse`} transform="translate(-3 1) scale(.32)"/>}
     <text x={reverse?22:8} y="25" fontSize={reverse?17:21} letterSpacing="-.9">{base?"+"+power:value}</text>
@@ -111,31 +186,37 @@ export const MercyCard = memo(function MercyCard({card,small,onClick,disabled,se
         <stop offset="1" stopColor="#110b11" stopOpacity=".26"/>
       </linearGradient>
       <clipPath id={id+"-trim"}><rect x="5" y="5" width="86" height="134" rx="7"/></clipPath>
-      {cursed&&<><clipPath id={id+"-curse-cut"}><path d={curseSilhouette}/></clipPath><radialGradient id={id+"-scorch"}><stop offset=".3" stopColor="#130508" stopOpacity="0"/><stop offset=".77" stopColor="#190409" stopOpacity=".23"/><stop offset="1" stopColor="#120309" stopOpacity=".88"/></radialGradient></>}
+      {torn&&<><clipPath id={id+"-curse-cut"}><path d={torn.outline}/></clipPath><radialGradient id={id+"-scorch"} cx=".5" cy=".46" r=".72"><stop offset=".42" stopColor="#130508" stopOpacity="0"/><stop offset=".78" stopColor="#1a0409" stopOpacity=".3"/><stop offset="1" stopColor="#0c0205" stopOpacity=".9"/></radialGradient></>}
       <g id={id+"-mark"}><FaceMark value={value} count={base} wild={!color}/></g>
       {reverse&&<g id={id+"-reverse"}><Reverse/></g>}
       <g id={id+"-index"}>{corner}</g>
     </defs>
-    <g clipPath={cursed?`url(#${id}-curse-cut)`:undefined}>
+    <g clipPath={torn?`url(#${id}-curse-cut)`:undefined}>
     <rect x=".8" y=".8" width="94.4" height="142.4" rx="9.2" fill="#111013" stroke="#575052" strokeWidth="1.6"/>
     <g clipPath={`url(#${id}-trim)`}>
       <rect x="5" y="5" width="86" height="134" fill={color?MERCY_COLORS[color]:"#171619"}/>
       <rect x="5" y="5" width="86" height="134" fill={`url(#${id}-sheen)`}/>
       <ellipse cx="48" cy="72" rx={color?33:34} ry="59" transform="rotate(28 48 72)" fill={color?"none":"#f5f1e7"} stroke={ink} strokeWidth={color?3.6:1.6}/>
       <g fill="none" stroke="#fff4d9" opacity=".25" strokeWidth=".65"><path d="m4 37 10-6m-9 9 5-3m60 81 9-3m-5 4 12-4M63 5l11 9m-2-3 4 2M9 121l5 6 4 1m66-85 9-3"/><path d="m5 8 14-2m60 130 12-4" strokeWidth="1.4"/></g>
-      {cursed&&<><rect x="5" y="5" width="86" height="134" fill={`url(#${id}-scorch)`}/><g fill="none" strokeLinejoin="round" strokeLinecap="round">
-        <path d="M1 34L14 43 11 51 24 60 M14 43L22 36 M95 27L82 34 87 45 74 53 M95 124L79 113 81 103 69 97 M1 93L14 101 11 111 23 122 M18 143L21 132 31 127" stroke="#100409" strokeWidth="5"/>
-        <path d="M2 35L14 43 11 51 24 60 M14 43L22 36 M94 28L82 34 87 45 74 53 M94 124L79 113 81 103 69 97 M2 93L14 101 11 111 23 122 M18 142L21 132 31 127" stroke="#b9323d" strokeWidth="1.25"/>
-        <path d="M6 38L12 42 M83 35L86 43 M80 112L89 119 M12 101L5 95" stroke="#ff9b81" strokeWidth=".7"/>
-      </g></>}
+      {torn&&<rect x="5" y="5" width="86" height="134" fill={`url(#${id}-scorch)`}/>}
       <use href={`#${id}-mark`}/>
       {cursed&&<g transform="translate(48 109)"><path d="M-22-7-17-11H22l-3 18-4 3h-38Z" fill="#201720" stroke="#c08c78" strokeWidth="1.2"/><text y="5" textAnchor="middle" fontSize="17" fill={paper}>+{power}</text></g>}
       <use href={`#${id}-index`}/><use href={`#${id}-index`} transform="rotate(180 48 72)"/>
     </g>
-    {cursed&&<path d={curseSilhouette} fill="none" stroke="#6d202b" strokeWidth="1.8"/>}
+    {torn&&<g fill="none" strokeLinejoin="round" strokeLinecap="round">
+      {/* charred rim fading inward, torn paper fibres, then the live embers */}
+      <path d={torn.outline} stroke="#0b0205" strokeWidth="9" opacity=".22"/>
+      <path d={torn.outline} stroke="#0b0205" strokeWidth="5" opacity=".38"/>
+      <path d={torn.lips} stroke="#e6d6c0" strokeWidth="1.6" opacity=".7"/>
+      <path d={torn.lips} stroke="#130307" strokeWidth="4.2" opacity=".55" transform="translate(48 72) scale(.985) translate(-48 -72)"/>
+      <path d={torn.outline} stroke="#1a0409" strokeWidth="1.8"/>
+      <path d={torn.cracks} stroke="#0c0206" strokeWidth="3"/>
+      <path d={torn.cracks} className="mercy-curse-fissure" stroke="#e0354d" strokeWidth="1"/>
+      <path d={torn.outline} className="mercy-curse-smoulder" pathLength="100" stroke="#ff4a5c" strokeWidth="1.5"/>
+    </g>}
     </g>
   </svg>;
-  const contents=<>{cursed&&<CurseAura/>}{graphic}{cursed&&<span className="mercy-curse-awaken" aria-hidden="true"/>}</>;
+  const contents=<>{cursed&&<><span className="mercy-curse-core" aria-hidden="true"/><CurseAura card={card}/></>}{graphic}</>;
   const classes=["mercy-card",size&&"mercy-size-"+size,small&&"mercy-card-small",selected&&"mercy-card-selected",cursed&&"mercy-cursed",className].filter(Boolean).join(" ");
   return onClick?<button type="button" className={classes} disabled={disabled} onClick={onClick} aria-label={cardName(card)} aria-pressed={selected} data-cursed={cursed||undefined}>{contents}</button>:<span className={classes} data-cursed={cursed||undefined}>{contents}</span>;
 });
