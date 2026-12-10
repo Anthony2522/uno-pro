@@ -9,6 +9,7 @@ export const face=c=>typeof c==="string"?c.split("~")[0]:c.face;
 export const colorOf=c=>COLORS.includes(face(c)[0])?face(c)[0]:null;
 export const symbol=c=>colorOf(c)?face(c).slice(1):face(c);
 export const attack=c=>({D2:2,R2:2,D4:4,WR4:4,W6:6,W8:8,W10:10})[symbol(c)]||0;
+export const effectiveAttack=c=>attack(c)*(typeof c==="string"&&c===face(c)+"~"+attack(c)*2?2:1);
 const numeric=c=>/^[0-9]$/.test(symbol(c));
 const shuffle=(a,rng=Math.random)=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
 export function deck(){return [...COLORS.flatMap(c=>Object.entries(CARD_COUNTS).flatMap(([s,n])=>Array(n).fill(c+s))),...Object.entries(WILD_COUNTS).flatMap(([s,n])=>Array(n).fill(s))];}
@@ -92,16 +93,16 @@ function compatible(g,c){return !colorOf(c)||colorOf(c)===g.color||symbol(c)===s
 function comboMode(g,c){const b=g.combo;if(!b)return null;const s=symbol(c),prev=symbol(b.last);if(s===symbol(b.first)&&g.rules.repeat&&b.mode!=="sequence")return "repeat";const d=Number(s)-Number(prev);if(g.rules.sequence&&numeric(c)&&numeric(b.last)&&colorOf(c)===colorOf(b.last)&&Math.abs(d)===1&&b.mode!=="repeat"&&(!b.step||Math.sign(d)===b.step))return "sequence";return null;}
 export function legal(g,id,c,double=false){
   if(g.phase!=="turn"||!alive(g,id)||!g.hands[id].includes(c))return false;
-  if(double&&(!g.rules.coins||!g.coins[id].noMercy||!attack(c)))return false;
+  if(double&&(!g.rules.coins||!g.coins[id].noMercy||!attack(c)||c!==face(c)))return false;
   if(id!==g.turn){return !double&&g.rules.cut&&!g.debt&&!g.combo&&colorOf(c)!==null&&face(c)===face(top(g));}
   if(g.combo)return !g.combo.locked&&!double&&!!comboMode(g,c)&&!["WS","WA","A"].includes(symbol(c));
-  if(g.debt)return attack(c)*(double?2:1)>=g.minimum;
+  if(g.debt)return effectiveAttack(c)*(double?2:1)>=g.minimum;
   return compatible(g,c);
 }
 function play(g,id,a,now,rng){
   const c=a.card,double=a.double===true;
   if(!legal(g,id,c,double))fail("INVALID_CARD");
-  const s=symbol(c),col=colorOf(c),n=attack(c)*(double?2:1);
+  const s=symbol(c),col=colorOf(c),n=effectiveAttack(c)*(double?2:1);
   if(!col&&!COLORS.includes(a.color))fail("COLOR_REQUIRED");
   const cut=id!==g.turn,previous_top=top(g);
   if(cut)resetTurn(g,id,now);
@@ -146,6 +147,12 @@ export function act(state,id,a,now=Date.now(),rng=Math.random){
     }else{
       if(g.turn!==id)fail("NOT_YOUR_TURN");
       if(a.type==="end")end(g,now,rng);
+      else if(a.type==="curse"){
+        if(g.combo||!g.rules.coins||!g.coins[id]?.noMercy)fail("NO_MERCY_UNAVAILABLE");
+        const c=a.card,index=g.hands[id].indexOf(c);
+        if(index<0||!attack(c)||c!==face(c))fail("INVALID_CARD");
+        g.hands[id][index]=c+"~"+attack(c)*2;g.coins[id].noMercy=false;
+      }
       else if(a.type==="mercy"){if(g.combo)fail("FINISH_TURN");revive(g,id,now,rng,false);}
       else if(a.type==="draw"){
         if(g.combo)fail("PLAY_ALREADY_STARTED");
@@ -179,7 +186,7 @@ export function botAction(g,id,rng=Math.random,hard=true,allowCoins=true){
     });
     double=!!card;
   }
-  if(!card&&available.length){card=hard?available.slice().sort((a,b)=>(attack(b)*2+(symbol(b)==="A"?g.hands[id].filter(x=>colorOf(x)===colorOf(b)).length:0))-(attack(a)*2+(symbol(a)==="A"?g.hands[id].filter(x=>colorOf(x)===colorOf(a)).length:0)))[0]:available[Math.floor(rng()*available.length)];}
+  if(!card&&available.length){card=hard?available.slice().sort((a,b)=>(effectiveAttack(b)*2+(symbol(b)==="A"?g.hands[id].filter(x=>colorOf(x)===colorOf(b)).length:0))-(effectiveAttack(a)*2+(symbol(a)==="A"?g.hands[id].filter(x=>colorOf(x)===colorOf(a)).length:0)))[0]:available[Math.floor(rng()*available.length)];}
   if(card)return {type:"play",card,color:chooseColor(g,id),double};
   return {type:g.combo?"end":"draw"};
 }
