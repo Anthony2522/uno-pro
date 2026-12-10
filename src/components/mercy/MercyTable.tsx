@@ -30,15 +30,16 @@ export function MercyTable({game,players,me,act,busy,online=false,sandbox=false,
   const mine=game.turn===me&&game.phase==="turn"&&now>=(game.dealEndsAt??0)&&!game.out.includes(me),alive=game.ids.includes(me)&&!game.out.includes(me);
   const choosingSeven=game.phase==="seven-choice"&&game.turn===me&&game.sevenCount>0;
   useEffect(()=>{if(!choosingSeven)setSwapTargets([]);},[choosingSeven]);
-  const canDouble=mine&&game.coins.noMercy&&game.doubleLegal.some(Boolean)&&!game.combo;
+  const curseChoices=game.hand.filter(c=>attack(c)>0&&!c.includes("~"));
+  const canDouble=mine&&game.rules.coins&&game.coins.noMercy&&curseChoices.length>0&&!game.combo;
   useEffect(()=>{if(!canDouble)setDouble(false);if(game.phase!=="turn"){setPick(null);setConfirm(false);}},[canDouble,game.phase]);
   const go=(card:string,boost:boolean,color?:Color,target?:string)=>{
     const a:Action={type:"play",card,double:boost,...(color?{color}:{}),...(target?{target}:{})};setDouble(false);setPick(null);act(a);
   };
-  const choose=(card:string)=>{if(!colorOf(card))setPick({card,double});else go(card,double);};
+  const choose=(card:string)=>{if(!colorOf(card))setPick({card,double:false});else go(card,false);};
   const count=game.counts[me]??0;
   const canCatch=(id:string)=>alive&&game.phase==="turn"&&!game.out.includes(id)&&id!==me&&game.counts[id]===1&&!game.uno[id]&&now-(game.unoSince[id]??now)>=4000;
-  const legalCards=new Set(game.hand.filter((_,i)=>double?game.doubleLegal[i]:game.legal[i]));
+  const legalCards=new Set(game.hand.filter((_,i)=>game.legal[i]));
   const catchTarget=game.ids.find(canCatch);
   // Adapt the authoritative No Mercy view to the original UNO Pro presentation.
   // Never run UNO Pro rule validation or send UNO Pro RPCs for this mode.
@@ -53,7 +54,7 @@ export function MercyTable({game,players,me,act,busy,online=false,sandbox=false,
   const actions:GameActions={play:choose,draw:()=>act({type:"draw"}),end:()=>act({type:"end"}),accept:()=>act({type:"draw"}),pressNine:()=>act({type:"nine"}),uno:()=>act({type:"uno"}),catchUno:()=>{if(catchTarget)act({type:"catch",target:catchTarget});},negate:noop,chooseDetectiveTarget:noop,resolveDetective:noop,resolveWildColor:noop,acceptSkip:noop,sandboxSwitch};
   const variant:TableVariant={
     Card:game.rules.swapHands?MercySwapFace:MercyFace,Back:MercyBack,label:cardName,rank:c=>/^\d$/.test(symbol(c))?Number(symbol(c)):20+attack(c),
-    handFace:c=>double&&legalCards.has(c)?c+"~"+attack(c)*2:c,canPlay:c=>legalCards.has(c),canDraw:mine&&!game.combo&&!game.debt,canEnd:mine&&game.combo,canUno:alive&&game.phase==="turn"&&count===1&&!game.uno[me],counter:c=>legalCards.has(c)&&attack(c)>0,
+    canPlay:c=>legalCards.has(c),canDraw:mine&&!game.combo&&!game.debt,canEnd:mine&&game.combo,canUno:alive&&game.phase==="turn"&&count===1&&!game.uno[me],counter:c=>legalCards.has(c)&&attack(c)>0,
     handGuide:trigger=><MercyHandGuide cards={game.hand} trigger={trigger} swapHands={!!game.rules.swapHands}/>,
 
     portraitClass:id=>game.out.includes(id)?"mercy-ghost":game.revived.includes(id)?"mercy-halo":"",
@@ -64,10 +65,15 @@ export function MercyTable({game,players,me,act,busy,online=false,sandbox=false,
         <button type="button" className="mercy-power mercy-power-renew" data-used={!game.coins.mercy} disabled={game.coins.mercy&&(!mine||game.combo||busy)} onClick={()=>game.coins.mercy?setConfirm(true):toast.info(t("Você já usou a ficha Mercy nesta partida.","You already used the Mercy token this match."),{duration:2200})}><span className="size-7"><MercyToken/></span><span className="text-left"><strong className="block">Mercy</strong><span className="block text-[10px] text-white/65">{game.coins.mercy?t("7 cartas novas","7 new cards"):t("Usada","Used")}</span></span></button>
         <button type="button" className="mercy-power mercy-power-attack" data-used={!game.coins.noMercy} disabled={game.coins.noMercy&&(!canDouble||busy)} onClick={()=>game.coins.noMercy?setDouble(v=>!v):toast.info(t("Você já usou a ficha No Mercy nesta partida.","You already used the No Mercy token this match."),{duration:2200})} aria-pressed={double}><span className="text-right"><strong className="block">No Mercy</strong><span className="block text-[10px] text-white/65">{game.coins.noMercy?t("Dobrar ataque","Double attack"):t("Usada","Used")}</span></span><span className="size-7"><MercyToken dark/></span></button>
       </div>}
-      {double&&<p role="status" className="mercy-arm-prompt">{t("Quer dobrar o poder de ataque de qual carta?","Which attack card do you want to double?")}</p>}</>,
+</>,
     sandboxControls,minimum:game.minimum,frozen:game.phase!=="turn"||!alive,sandbox,
     discardEffect:card=><MercyDischarge card={card}/>,
     overlay:<><MercyCommonEffects effects={state.game?.effects??[]} members={state.members} clock={now}/><Dialog open={confirm} onOpenChange={setConfirm}><DialogContent className="mercy-theme glass-strong max-w-sm rounded-3xl"><DialogHeader><DialogTitle>{t("Tem certeza de que merece misericórdia?","Are you sure you deserve mercy?")}</DialogTitle><DialogDescription>{t("Sua mão será descartada e você receberá 7 cartas novas. Uso único.","Discard your hand and draw seven new cards. Single use.")}</DialogDescription></DialogHeader><span className="mx-auto size-24"><MercyToken/></span><div className="grid grid-cols-2 gap-3"><button className={secondary+" opacity-60"} disabled={busy||!mine} onClick={()=>{setConfirm(false);act({type:"mercy"});}}>{t("Sim","Yes")}</button><button className={primary} onClick={()=>setConfirm(false)}>{t("Não","No")}</button></div></DialogContent></Dialog>
+    <Dialog open={double&&canDouble} onOpenChange={setDouble}><DialogContent className="mercy-theme glass-strong max-w-md rounded-3xl mercy-curse-picker">
+      <DialogHeader><DialogTitle className="mercy-curse-picker-title">{t("Escolha a carta que será amaldiçoada","Choose the card to curse")}</DialogTitle><DialogDescription>{t("Dobre o ataque de uma única carta. Ela permanece na sua mão até você decidir jogá-la.","Double one attack card. It stays in your hand until you decide to play it.")}</DialogDescription></DialogHeader>
+      <div className="mercy-curse-options">{[...new Set(curseChoices)].map(c=><button type="button" className="mercy-curse-option" key={c} disabled={busy||!canDouble} aria-label={t("Amaldiçoar ","Curse ")+cardName(c)} onClick={()=>{setDouble(false);act({type:"curse",card:c});}}><MercyCard card={c}/><span>+{attack(c)} → <strong>+{attack(c)*2}</strong></span></button>)}</div>
+      <button className={secondary} onClick={()=>setDouble(false)}>{t("Cancelar","Cancel")}</button>
+    </DialogContent></Dialog>
     <ColorPicker open={!!pick} onPick={c=>{if(pick)go(pick.card,pick.double,c)}} onClose={()=>setPick(null)} themeClass="mercy-theme"/>
     <Dialog open={choosingSeven} onOpenChange={()=>{}}><DialogContent onEscapeKeyDown={e=>e.preventDefault()} onPointerDownOutside={e=>e.preventDefault()} className="mercy-theme glass-strong max-w-sm rounded-3xl [&>button:last-child]:hidden">
       <DialogHeader><DialogTitle>{t("Com quem trocar sua mão?","Whose hand do you want to swap with?")}</DialogTitle><DialogDescription>{t("Escolha o alvo de cada sete, na ordem em que foi jogado. As trocas só acontecem depois da confirmação.","Choose one target per seven, in play order. Hands move only after confirmation.")}</DialogDescription></DialogHeader>
