@@ -353,6 +353,36 @@ try{
       else assert.equal(await preview.count(),0);
     }finally{await page.close();}
   }
+  // The No Mercy token curses only the chosen card, with persistent aura and a release on play.
+  {
+    const guest=rpc("register_guest",{p_nickname:"Mercy Curse"});
+    const players=[{id:guest.guest_id,name:guest.nickname},{id:"curse-other",name:"Quico"}];
+    const game=mercyStart(players);game.turn=guest.guest_id;game.color="r";game.discard=["r3"];game.hands[guest.guest_id]=["rD4","W8","r2","rD4"];
+    const page=await pageFor(guest,{width:390,height:844});
+    try{
+      await page.addInitScript(({owner,players,game})=>localStorage.setItem("unopro.mercy.local.v1:"+owner,JSON.stringify({offline:null,sandbox:{players,game,me:owner}})),{owner:guest.guest_id,players,game});
+      await page.goto(origin+"/no-mercy",{waitUntil:"domcontentloaded"});
+      await page.getByRole("button",{name:"Continuar sala Sandbox"}).click();
+      const token=page.locator(".mercy-power-attack");
+      await token.click();await page.getByRole("heading",{name:"Escolha a carta que será amaldiçoada"}).waitFor();
+      assert.equal(await page.locator(".mercy-curse-option").count(),2);
+      await page.getByRole("button",{name:"Cancelar",exact:true}).click();assert.equal(await token.getAttribute("data-used"),"false");
+      await token.click();await page.getByRole("button",{name:"Amaldiçoar +4 vermelho",exact:true}).click();
+      const cursed=page.locator('[data-hand-card="rD4~8"]');
+      await cursed.waitFor({state:"visible"});assert.equal(await page.locator("[data-my-hand] [data-cursed=true]").count(),1);
+      assert.equal(await page.locator('[data-hand-card="rD4"]').count(),1);
+      assert.equal(await page.locator('[data-hand-card="W8"]').count(),1);
+      assert.equal(await token.getAttribute("data-used"),"true");
+      assert.equal(await page.locator("[data-discard-pile] [data-cursed=true]").count(),0);
+      assert.equal(await cursed.locator(".mercy-curse-orb").count(),9);
+      await page.screenshot({path:"layout-screenshots/mercy-cursed-hand.png"});
+      await cursed.click();await page.locator("[data-discard-pile] .mercy-curse-release").waitFor({state:"visible"});
+      assert.equal(await page.locator("[data-discard-pile] .mercy-curse-release-orb").count(),20);
+      assert.equal(await page.locator("[data-draw-total]").textContent(),"+8");
+      await page.screenshot({path:"layout-screenshots/mercy-curse-release.png"});
+      assert.equal(await page.locator("[data-discard-pile] [data-cursed=true]").count(),1);
+    }finally{await page.close();}
+  }
   // Load a completed offline Mercy save and verify the actual authenticated
   // wallet sync, including retry after reload (not just the reward formula).
   {

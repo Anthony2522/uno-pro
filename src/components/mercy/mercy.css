@@ -37,12 +37,6 @@
 .mercy-size-xs{width:1.75rem}.mercy-size-sm{width:3rem}.mercy-size-md{width:4.25rem}.mercy-size-lg{width:6rem}
 @media(min-width:640px){.mercy-size-md{width:5.25rem}.mercy-size-lg{width:8rem}}
 button.mercy-card:disabled{opacity:.55}.mercy-card-selected{outline:2px solid #ffb295;outline-offset:2px}
-.mercy-card.mercy-cursed:not(.absolute) {position:relative;filter:drop-shadow(0 0 2px #ad647b) drop-shadow(0 0 4px #050208)}
-.mercy-cursed::after {
-  content:"";pointer-events:none;position:absolute;inset:-5%;z-index:-1;border-radius:22%;opacity:.65;
-  background:radial-gradient(ellipse,#0d0119 55%,#371427c9 68%,transparent 74%);animation:mercy-curse-breathe 2s ease-in-out infinite alternate;
-}
-@keyframes mercy-curse-breathe {to{opacity:.95;transform:rotate(-3deg) scale(1.07)}}
 .mercy-back {
   display:block;
   border:1px solid #686064;background:#19161a;padding:clamp(2px,.45vw,4px);
@@ -215,3 +209,31 @@ button.mercy-card:disabled{opacity:.55}.mercy-card-selected{outline:2px solid #f
 .uno-notice-dock .uno-debt-panel .mercy-draw-preview{display:flex;align-items:baseline;justify-content:center;gap:5px;margin:5px auto 2px;font-size:12px;color:#f5e7dd;line-height:1.2}
 .mercy-draw-preview strong{font-size:16px;font-weight:900;font-variant-numeric:tabular-nums;color:#fff}
 .mercy-draw-preview[data-lethal=true] strong{color:#ff8686;text-shadow:0 0 9px #ef4e5a66;letter-spacing:.02em}
+
+/* Curse: a smoky near-black silhouette, warm fractured paper and slow fluid embers.
+   Animated layers use transform/opacity; the printed face never moves independently. */
+.mercy-card.mercy-cursed{position:relative;isolation:isolate;overflow:visible}
+.mercy-cursed .mercy-print{position:relative;z-index:2;filter:drop-shadow(0 1px 2px #080104) drop-shadow(0 0 3px #620d1e)}
+.mercy-curse-aura{position:absolute;inset:-9%;pointer-events:none;z-index:1;overflow:visible}
+.mercy-curse-mist,.mercy-curse-rim{position:absolute;inset:0;border-radius:26% 32% 25% 29% / 19% 28% 31% 25%;background:radial-gradient(ellipse at 48% 51%,#080107 49%,#17020bd9 61%,#650b2366 72%,transparent 80%);animation:mercy-curse-pulse 2.8s ease-in-out infinite alternate}
+.mercy-curse-rim{inset:5%;background:none;box-shadow:0 0 9px 3px #5f092c99,0 0 17px 5px #19040ac7,inset 0 0 9px #4b0b1f;animation-duration:3.4s;animation-delay:-1.4s}
+.mercy-curse-orb,.mercy-curse-release-orb{position:absolute;left:var(--orb-x);top:var(--orb-y);width:var(--orb-size);height:var(--orb-size);border-radius:48% 52% 43% 57%;background:radial-gradient(circle at 34% 26%,#8e253a 0%,#310815 28%,#10020a 65%,#4f0a22 83%,#a01f38 100%);box-shadow:0 0 5px #83132e99;pointer-events:none;animation:mercy-curse-orb var(--orb-duration) var(--orb-delay) cubic-bezier(.24,.48,.52,1) infinite}
+.mercy-curse-awaken{position:absolute;inset:-16%;z-index:3;pointer-events:none;border:1.5px solid #ad354b;border-radius:30%;box-shadow:0 0 20px #730c29,inset 0 0 12px #a71937;animation:mercy-curse-awaken .85s ease-out both}
+@keyframes mercy-curse-pulse{from{opacity:.72;transform:scale(.96) rotate(-2deg)}to{opacity:1;transform:scale(1.09) rotate(2deg)}}
+@keyframes mercy-curse-orb{0%{opacity:0;transform:translate(-50%,-50%) scale(.25)}18%{opacity:.9;transform:translate(-50%,-50%) scale(1)}55%{opacity:.76}100%{opacity:0;transform:translate(calc(-50% + var(--orb-dx)),calc(-50% + var(--orb-dy))) scale(.35)}}
+@keyframes mercy-curse-awaken{0%{opacity:0;transform:scale(.65)}22%{opacity:1}100%{opacity:0;transform:scale(1.45)}}
+.mercy-curse-release{position:absolute;left:50%;top:50%;width:180%;aspect-ratio:1;translate:-50% -50%;pointer-events:none;z-index:30;animation:mercy-curse-release 1.35s both}
+.mercy-curse-release-cloud{position:absolute;inset:-22%;border-radius:50%;background:radial-gradient(ellipse,#13020b 12%,#390719d9 36%,#820d2e80 49%,#1d031477 59%,transparent 73%);animation:mercy-curse-cloud 1.35s cubic-bezier(.2,.6,.3,1) both}
+.mercy-curse-release-ring{position:absolute;inset:26%;border:2px solid #c24559;border-radius:50%;box-shadow:0 0 15px #8a1737,inset 0 0 10px #5a0b22;animation:mercy-curse-ring .9s ease-out both}
+.mercy-curse-release-orb{left:50%;top:50%;width:var(--release-size);height:var(--release-size);animation:mercy-curse-scatter 1.12s var(--release-delay) cubic-bezier(.12,.65,.26,1) both}
+@keyframes mercy-curse-release{0%{opacity:0}12%,35%{opacity:1}100%{opacity:0}}
+@keyframes mercy-curse-cloud{0%{transform:scale(.35);opacity:0}15%{opacity:1}60%{opacity:.7}100%{transform:scale(1.4);opacity:0}}
+@keyframes mercy-curse-ring{0%{transform:scale(.4);opacity:0}18%{opacity:.95}100%{transform:scale(2.6);opacity:0}}
+@keyframes mercy-curse-scatter{0%{transform:translate(-50%,-50%) scale(.15);opacity:0}18%{opacity:1}100%{transform:translate(calc(-50% + var(--release-x)),calc(-50% + var(--release-y))) scale(.15);opacity:0}}
+.mercy-curse-picker-title{font-size:clamp(20px,5vw,27px);font-weight:900;line-height:1.15;color:#ffe8e4}
+.mercy-curse-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;max-height:48dvh;overflow-y:auto;padding:6px}
+.mercy-curse-option{display:flex;flex-direction:column;align-items:center;gap:7px;padding:8px 4px;border:1px solid #6a2936;border-radius:12px;background:linear-gradient(160deg,#32101d,#130b11);color:#f3d4d7;font-size:13px;transition:background .2s,border-color .2s}
+.mercy-curse-option:hover,.mercy-curse-option:focus-visible{border-color:#e47b84;background:#48202b;outline-offset:2px}
+.mercy-curse-option .mercy-card{width:100%;max-width:67px}
+.mercy-curse-option strong{color:#ff9b9e;font-size:16px}
+@media(prefers-reduced-motion:reduce){.mercy-curse-mist,.mercy-curse-rim{animation:none}.mercy-curse-orb,.mercy-curse-awaken,.mercy-curse-release{display:none}}

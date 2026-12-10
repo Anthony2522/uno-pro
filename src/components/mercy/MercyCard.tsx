@@ -1,4 +1,4 @@
-import { memo, useId } from "react";
+import { memo, useId, type CSSProperties } from "react";
 import { attack, colorOf, symbol, type Color } from "../../../server/noMercy.js";
 
 export const MERCY_COLORS: Record<Color, string> = {
@@ -78,6 +78,17 @@ function FaceMark({ value, count, wild }: { value: string; count: number; wild: 
   </g>;
 }
 
+// Tattered, burnt paper silhouette: the corners remain recognizable and legible.
+const curseSilhouette="M10 1H83Q95 1 95 12V27L88 32 94 38 90 45 95 49V113L88 119 95 124V133Q95 143 85 143H18L14 137 9 143Q1 142 1 133V103L7 98 1 93V45L10 39 1 34V11Q1 1 10 1Z";
+function CurseAura(){
+  return <span className="mercy-curse-aura" aria-hidden="true">
+    <span className="mercy-curse-mist"/><span className="mercy-curse-rim"/>
+    {Array.from({length:9},(_,i)=>{
+      const a=(i*137.508-72)*Math.PI/180, x=Math.cos(a),y=Math.sin(a);
+      return <i key={i} className="mercy-curse-orb" style={{"--orb-x":50+x*42+"%","--orb-y":50+y*44+"%","--orb-dx":x*25+"px","--orb-dy":y*24-14+"px","--orb-size":(5+i%4*2)+"px","--orb-delay":-(i*.37)+"s","--orb-duration":(2.1+i%3*.45)+"s"} as CSSProperties}/>;
+    })}
+  </span>;
+}
 type CardProps = {
   card: string; small?: boolean; onClick?: () => void; disabled?: boolean; selected?: boolean;
   doubled?: boolean; swapHands?: boolean; className?: string | undefined; size?: "xs"|"sm"|"md"|"lg"|undefined;
@@ -100,24 +111,33 @@ export const MercyCard = memo(function MercyCard({card,small,onClick,disabled,se
         <stop offset="1" stopColor="#110b11" stopOpacity=".26"/>
       </linearGradient>
       <clipPath id={id+"-trim"}><rect x="5" y="5" width="86" height="134" rx="7"/></clipPath>
+      {cursed&&<><clipPath id={id+"-curse-cut"}><path d={curseSilhouette}/></clipPath><radialGradient id={id+"-scorch"}><stop offset=".3" stopColor="#130508" stopOpacity="0"/><stop offset=".77" stopColor="#190409" stopOpacity=".23"/><stop offset="1" stopColor="#120309" stopOpacity=".88"/></radialGradient></>}
       <g id={id+"-mark"}><FaceMark value={value} count={base} wild={!color}/></g>
       {reverse&&<g id={id+"-reverse"}><Reverse/></g>}
       <g id={id+"-index"}>{corner}</g>
     </defs>
+    <g clipPath={cursed?`url(#${id}-curse-cut)`:undefined}>
     <rect x=".8" y=".8" width="94.4" height="142.4" rx="9.2" fill="#111013" stroke="#575052" strokeWidth="1.6"/>
     <g clipPath={`url(#${id}-trim)`}>
       <rect x="5" y="5" width="86" height="134" fill={color?MERCY_COLORS[color]:"#171619"}/>
       <rect x="5" y="5" width="86" height="134" fill={`url(#${id}-sheen)`}/>
       <ellipse cx="48" cy="72" rx={color?33:34} ry="59" transform="rotate(28 48 72)" fill={color?"none":"#f5f1e7"} stroke={ink} strokeWidth={color?3.6:1.6}/>
       <g fill="none" stroke="#fff4d9" opacity=".25" strokeWidth=".65"><path d="m4 37 10-6m-9 9 5-3m60 81 9-3m-5 4 12-4M63 5l11 9m-2-3 4 2M9 121l5 6 4 1m66-85 9-3"/><path d="m5 8 14-2m60 130 12-4" strokeWidth="1.4"/></g>
-      {cursed&&<g stroke="#2b101a" fill="none"><path d="m2 26 15 17-3 10 11 12m-10-15L4 47m88 61-14-8 2-12-9-6m8 15 11-4M3 119l16-11-2-8" strokeWidth="3.3"/><path d="m2 25 16 18-3 10 9 11m69 45-14-9 2-12" stroke="#dda287" strokeWidth=".8"/></g>}
+      {cursed&&<><rect x="5" y="5" width="86" height="134" fill={`url(#${id}-scorch)`}/><g fill="none" strokeLinejoin="round" strokeLinecap="round">
+        <path d="M1 34L14 43 11 51 24 60 M14 43L22 36 M95 27L82 34 87 45 74 53 M95 124L79 113 81 103 69 97 M1 93L14 101 11 111 23 122 M18 143L21 132 31 127" stroke="#100409" strokeWidth="5"/>
+        <path d="M2 35L14 43 11 51 24 60 M14 43L22 36 M94 28L82 34 87 45 74 53 M94 124L79 113 81 103 69 97 M2 93L14 101 11 111 23 122 M18 142L21 132 31 127" stroke="#b9323d" strokeWidth="1.25"/>
+        <path d="M6 38L12 42 M83 35L86 43 M80 112L89 119 M12 101L5 95" stroke="#ff9b81" strokeWidth=".7"/>
+      </g></>}
       <use href={`#${id}-mark`}/>
       {cursed&&<g transform="translate(48 109)"><path d="M-22-7-17-11H22l-3 18-4 3h-38Z" fill="#201720" stroke="#c08c78" strokeWidth="1.2"/><text y="5" textAnchor="middle" fontSize="17" fill={paper}>+{power}</text></g>}
       <use href={`#${id}-index`}/><use href={`#${id}-index`} transform="rotate(180 48 72)"/>
     </g>
+    {cursed&&<path d={curseSilhouette} fill="none" stroke="#6d202b" strokeWidth="1.8"/>}
+    </g>
   </svg>;
+  const contents=<>{cursed&&<CurseAura/>}{graphic}{cursed&&<span className="mercy-curse-awaken" aria-hidden="true"/>}</>;
   const classes=["mercy-card",size&&"mercy-size-"+size,small&&"mercy-card-small",selected&&"mercy-card-selected",cursed&&"mercy-cursed",className].filter(Boolean).join(" ");
-  return onClick?<button type="button" className={classes} disabled={disabled} onClick={onClick} aria-label={cardName(card)} aria-pressed={selected}>{graphic}</button>:<span className={classes}>{graphic}</span>;
+  return onClick?<button type="button" className={classes} disabled={disabled} onClick={onClick} aria-label={cardName(card)} aria-pressed={selected} data-cursed={cursed||undefined}>{contents}</button>:<span className={classes} data-cursed={cursed||undefined}>{contents}</span>;
 });
 
 export function MercyBack({className="",size}: Pick<CardProps,"size"|"className"> = {}) {
