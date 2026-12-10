@@ -233,3 +233,8 @@ canvas.mercy-curse-aura{left:-42%;right:-42%;top:-52%;bottom:-20%;width:184%;hei
 .mercy-curse-option .mercy-card{width:100%;max-width:67px}
 .mercy-curse-option strong{color:#ff9b9e;font-size:16px}
 @media(prefers-reduced-motion:reduce){.mercy-curse-fissure,.mercy-curse-smoulder{animation:none}.mercy-curse-release{display:none}}
+
+/* The storm lives on document.body rather than inside a transformed card/pile.
+   It never intercepts taps, changes layout or obscures the UI after the strike. */
+.mercy-thunder-layer{position:fixed;inset:0;z-index:150;pointer-events:none;overflow:hidden}
+.mercy-thunder-screen{position:absolute;inset:0;display:block;width:100%;height:100%;pointer-events:none}
