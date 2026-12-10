@@ -1,59 +1,17 @@
-import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { attack, colorOf, type Action, type MercyEvent } from "../../../server/noMercy.js";
+import { type Action, type MercyEvent } from "../../../server/noMercy.js";
 import { galleryAvatar } from "../uno/PlayerAvatar";
 import { useLanguage } from "@/lib/uno/i18n";
-import { MERCY_COLORS, MercyBack, MercyCard, MercyToken } from "./MercyCard";
+import { MercyBack, MercyCard, MercyToken } from "./MercyCard";
 import { mountCurseRelease, reducedMotion } from "./curseFx";
+import { mountThunder } from "./thunderFx";
 
-// Deterministic, irregular electrical channels; no per-frame React work.
-function boltPaths(seed:number){
-  let state=seed||1;
-  const random=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296;};
-  const main:string[]=[],twigs:string[]=[];
-  for(let i=0;i<9;i++){
-    const angle=i*Math.PI*2/9+(random()-.5)*.23;
-    const length=78+random()*20,points:Array<[number,number]>=[];
-    for(let j=0;j<=10;j++){
-      const radius=12+j*length/10,offset=j===0?0:(random()-.5)*15;
-      points.push([Math.cos(angle)*radius-Math.sin(angle)*offset,Math.sin(angle)*radius+Math.cos(angle)*offset]);
-    }
-    const path=(p:Array<[number,number]>)=>p.map(([x,y],j)=>(j?"L":"M")+x.toFixed(1)+" "+y.toFixed(1)).join(" ");
-    main.push(path(points));
-    for(const j of [3,6,8]){
-      const [x,y]=points[j]!,a=angle+(random()>.5?1:-1)*(.45+random()*.7);
-      twigs.push(path([[x,y],[x+Math.cos(a)*9,y+Math.sin(a)*9],[x+Math.cos(a+.4)*17,y+Math.sin(a+.4)*17],[x+Math.cos(a)*28,y+Math.sin(a)*28]]));
-    }
-  }
-  return {main,twigs};
-}
-export function MercyDischarge({card}:{card:string}) {
-  const id=useId(), color=colorOf(card), value=Number(card.split("~")[1])||attack(card);
-  const seed=Array.from(card).reduce((n,c)=>n*31+c.charCodeAt(0),17);
-  const {main,twigs}=boltPaths(seed);
-  const sparks=Array.from({length:32},(_,i)=>{
-    const a=i*2.399963, r=33+(i*17%64);
-    return {x:Math.cos(a)*r,y:Math.sin(a)*r,a,i};
-  });
-  return <svg viewBox="-120 -120 240 240" className="mercy-discharge" aria-hidden="true"
-    style={{"--arc-color":color?MERCY_COLORS[color]:"#d3546c","--arc-scale":value>=8?1.14:1} as CSSProperties}>
-    <defs>
-      <radialGradient id={id+"-plasma"}><stop stopColor="#fff" stopOpacity=".92"/><stop offset=".16" stopColor="#d9faff" stopOpacity=".65"/><stop offset=".48" stopColor="#61bfff" stopOpacity=".24"/><stop offset="1" stopColor="#397cff" stopOpacity="0"/></radialGradient>
-      <g id={id+"-main"}>{main.map((d,i)=><path key={i} d={d} pathLength="1"/>)}</g>
-      <g id={id+"-twigs"}>{twigs.map((d,i)=><path key={i} d={d} pathLength="1"/>)}</g>
-    </defs>
-    <circle r="78" fill={"url(#"+id+"-plasma)"} className="mercy-plasma"/>
-    <ellipse className="mercy-impact-ring" rx="25" ry="19"/>
-    <ellipse className="mercy-impact-ring mercy-ring-secondary" rx="31" ry="25"/>
-    <g fill="none" strokeLinecap="round" strokeLinejoin="round">
-      <use href={"#"+id+"-main"} className="mercy-arc-bloom"/>
-      <use href={"#"+id+"-main"} className="mercy-arc-envelope"/>
-      <use href={"#"+id+"-twigs"} className="mercy-arc-branch"/>
-      <use href={"#"+id+"-main"} className="mercy-arc-filament"/>
-      <use href={"#"+id+"-twigs"} className="mercy-arc-branch-core"/>
-    </g>
-    <g className="mercy-impact-sparks">{sparks.map(({x,y,a,i})=><g key={i}><path d={`M${x} ${y}l${Math.cos(a)*5} ${Math.sin(a)*5}`} stroke={i%3===0?"#ffdfb2":"#d9faff"} strokeWidth={i%3===0?1.8:.9}/><circle cx={x} cy={y} r={i%4===0?1.5:.65} fill="#fff"/></g>)}</g>
-  </svg>;
+// Portal owned by GameTable; no clipping or layout changes inside the arena.
+export function MercyThunder({seed}:{seed:number}){
+  const ref=useRef<HTMLCanvasElement>(null);
+  useLayoutEffect(()=>{if(ref.current)return mountThunder(ref.current,seed);},[seed]);
+  return <canvas ref={ref} className="mercy-thunder-screen" data-mercy-thunder={seed} aria-hidden="true"/>;
 }
 
 /* The cursed card hits the pile: the aura implodes, then erupts in tendrils,
