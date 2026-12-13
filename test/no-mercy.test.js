@@ -288,5 +288,5 @@ test("repeat disabled rejects special repeats, including counter repeats and ord
 });
 test("bots can use repeated attack cards before ending their turn",()=>{
   let g=fixture();g.hands.a=["rD2","bD2","g1"];g=play(g,"a","rD2");const a=botAction(g,"a",rng,true);assert.equal(a.type,"play");assert.equal(a.card,"bD2");
-  g=act(g,"a",a,NOW,rng);assert.equal(g.debt,4);assert.equal(botAction(g,"a",rng,true).type,"end");
+  g=act(g,"a",a,NOW,rng);assert.equal(g.debt,4);const uno=botAction(g,"a",rng,true);assert.equal(uno.type,"uno");g=act(g,"a",uno,NOW,rng);assert.equal(botAction(g,"a",rng,true).type,"end");
 });
