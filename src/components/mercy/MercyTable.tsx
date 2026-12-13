@@ -27,7 +27,7 @@ export function MercyTable({game,players,me,act,busy,online=false,sandbox=false,
   const {language}=useLanguage(),en=language==="en",t=(pt:string,eng:string)=>en?eng:pt;
   const [now,setNow]=useState(Date.now()),[double,setDouble]=useState(false),[pick,setPick]=useState<Pick|null>(null),[confirm,setConfirm]=useState(false),[swapTargets,setSwapTargets]=useState<string[]>([]);
   useEffect(()=>{const id=window.setInterval(()=>setNow(Date.now()),250);return()=>clearInterval(id)},[]);
-  const mine=game.turn===me&&game.phase==="turn"&&now>=(game.dealEndsAt??0)&&!game.out.includes(me),alive=game.ids.includes(me)&&!game.out.includes(me);
+  const mine=game.turn===me&&game.phase==="turn"&&now>=(game.dealEndsAt??0)&&!game.out.includes(me)&&!game.winners.includes(me),alive=game.ids.includes(me)&&!game.out.includes(me)&&!game.winners.includes(me);
   const choosingSeven=game.phase==="seven-choice"&&game.turn===me&&game.sevenCount>0;
   useEffect(()=>{if(!choosingSeven)setSwapTargets([]);},[choosingSeven]);
   const curseChoices=game.hand.filter(c=>attack(c)>0&&!c.includes("~"));
@@ -38,14 +38,14 @@ export function MercyTable({game,players,me,act,busy,online=false,sandbox=false,
   };
   const choose=(card:string)=>{if(!colorOf(card))setPick({card,double:false});else go(card,false);};
   const count=game.counts[me]??0;
-  const canCatch=(id:string)=>alive&&game.phase==="turn"&&!game.out.includes(id)&&id!==me&&game.counts[id]===1&&!game.uno[id]&&now-(game.unoSince[id]??now)>=4000;
+  const canCatch=(id:string)=>alive&&game.phase==="turn"&&!game.out.includes(id)&&!game.winners.includes(id)&&id!==me&&game.counts[id]===1&&!game.uno[id]&&now-(game.unoSince[id]??now)>=4000;
   const legalCards=new Set(game.hand.filter((_,i)=>game.legal[i]));
   const catchTarget=game.ids.find(canCatch);
   // Adapt the authoritative No Mercy view to the original UNO Pro presentation.
   // Never run UNO Pro rule validation or send UNO Pro RPCs for this mode.
   // Keep the eliminated avatar only for its existing departure animation.
-  const displayedIds=game.ids.filter(id=>!game.out.includes(id)||(game.phase==="animation"&&game.event?.type==="eliminated"&&game.event.id===id));
-  const state:RoomState={me,server_now:new Date(now).toISOString(),room:{id:"mercy",code:"mercy",name:"UNO No Mercy",is_public:false,max_players:game.ids.length,host_id:me,status:"playing",rules:{...game.rules,stack:true},cards_enabled:DEFAULT_CARD_SETTINGS,initial_cards:7,winners_target:1,local_only:!online,sandbox},members:players.map(p=>({id:p.id,nickname:p.name,online:true,is_host:false,card_count:game.counts[p.id]??0,uno_called:!!game.uno[p.id],bot:!!p.bot,spectator:!displayedIds.includes(p.id),...(p.online_stats?{online_stats:p.online_stats}:{}),...(p.wallet?{wallet:p.wallet}:{})})),game:{
+  const displayedIds=game.ids.filter(id=>!game.winners.includes(id)&&(!game.out.includes(id)||(game.phase==="animation"&&game.event?.type==="eliminated"&&game.event.id===id)));
+  const state:RoomState={me,server_now:new Date(now).toISOString(),room:{id:"mercy",code:"mercy",name:"UNO No Mercy",is_public:false,max_players:game.ids.length,host_id:me,status:"playing",rules:{...game.rules,stack:true},cards_enabled:DEFAULT_CARD_SETTINGS,initial_cards:7,winners_target:game.winnersTarget,local_only:!online,sandbox},members:players.map(p=>({id:p.id,nickname:p.name,online:true,is_host:false,card_count:game.counts[p.id]??0,uno_called:!!game.uno[p.id],bot:!!p.bot,spectator:!displayedIds.includes(p.id),...(p.online_stats?{online_stats:p.online_stats}:{}),...(p.wallet?{wallet:p.wallet}:{})})),game:{
     status:game.phase==="finished"?"finished":"playing",top_card:game.top,current_color:game.color,direction:game.direction===-1?-1:1,current_player:game.phase==="turn"?game.turn:null,turn_order:displayedIds,draw_count:game.deckCount,discard_count:1,has_drawn:false,drawn_card:null,winner_id:game.winner,last_action:null,round:1,seq:game.seq,turn_started_at:new Date(game.deadline-20000).toISOString(),deal_ends_at:game.dealEndsAt?new Date(game.dealEndsAt).toISOString():null,my_hand:displayedIds.includes(me)?game.hand:[],pending_uncounterable:false,effects:game.effects??[],last_draw:null,turn_cards:game.combo?[game.top]:[],pending_draw:game.debt,pending_draw_deadline:game.debt?new Date(game.deadline).toISOString():null,can_catch_uno:!!catchTarget,nine:game.nine?{...game.nine,deadline:new Date(game.nine.deadline).toISOString()}:null,
     card_moves:game.cardMoves??[],draw_moves:game.drawMoves??[],
     can_answer_draw:game.debt>0?game.hand.some((_,i)=>game.legal[i]||game.doubleLegal[i]):true
@@ -66,6 +66,7 @@ export function MercyTable({game,players,me,act,busy,online=false,sandbox=false,
         <button type="button" className="mercy-power mercy-power-attack" data-used={!game.coins.noMercy} disabled={game.coins.noMercy&&(!canDouble||busy)} onClick={()=>game.coins.noMercy?setDouble(v=>!v):toast.info(t("Você já usou a ficha No Mercy nesta partida.","You already used the No Mercy token this match."),{duration:2200})} aria-pressed={double}><span className="text-right"><strong className="block">No Mercy</strong><span className="block text-[10px] text-white/65">{game.coins.noMercy?t("Dobrar ataque","Double attack"):t("Usada","Used")}</span></span><span className="size-7"><MercyToken dark/></span></button>
       </div>}
 </>,
+    spectatorNotice:game.winners.includes(me)?t(`Você conquistou o ${game.winners.indexOf(me)+1}º lugar! Aguarde os próximos vencedores.`,`You earned place ${game.winners.indexOf(me)+1}! Wait for the next winners.`):undefined,
     sandboxControls,minimum:game.minimum,frozen:game.phase!=="turn"||!alive,sandbox,
     discardEffect:card=>card.includes("~")?<MercyCurseRelease/>:null,
     thunderEffect:(seed,card)=><MercyThunder seed={seed} card={card}/>,
@@ -79,9 +80,9 @@ export function MercyTable({game,players,me,act,busy,online=false,sandbox=false,
     <Dialog open={choosingSeven} onOpenChange={()=>{}}><DialogContent onEscapeKeyDown={e=>e.preventDefault()} onPointerDownOutside={e=>e.preventDefault()} className="mercy-theme glass-strong max-w-sm rounded-3xl [&>button:last-child]:hidden">
       <DialogHeader><DialogTitle>{t("Com quem trocar sua mão?","Whose hand do you want to swap with?")}</DialogTitle><DialogDescription>{t("Escolha o alvo de cada sete, na ordem em que foi jogado. As trocas só acontecem depois da confirmação.","Choose one target per seven, in play order. Hands move only after confirmation.")}</DialogDescription></DialogHeader>
       <div className="flex items-center justify-center gap-3"><MercyCard card={game.top} swapHands={!!game.rules.swapHands}/><span className="text-sm font-semibold tabular-nums">{Math.min(swapTargets.length+1,game.sevenCount)} / {game.sevenCount}</span></div>
-      <div className="grid max-h-[40dvh] gap-2 overflow-y-auto">{game.ids.filter(id=>id!==me&&!game.out.includes(id)).map(id=><button key={id} className={secondary+" justify-start"} disabled={busy||swapTargets.length>=game.sevenCount} onClick={()=>setSwapTargets(prev=>[...prev,id])}><PlayerAvatar id={id} name={nameOf(players,id)} portrait={portrait(players.find(p=>p.id===id),id)} size="sm"/>{nameOf(players,id)} · {game.counts[id]} {t("cartas","cards")}</button>)}</div>
+      <div className="grid max-h-[40dvh] gap-2 overflow-y-auto">{game.ids.filter(id=>id!==me&&!game.out.includes(id)&&!game.winners.includes(id)).map(id=><button key={id} className={secondary+" justify-start"} disabled={busy||swapTargets.length>=game.sevenCount} onClick={()=>setSwapTargets(prev=>[...prev,id])}><PlayerAvatar id={id} name={nameOf(players,id)} portrait={portrait(players.find(p=>p.id===id),id)} size="sm"/>{nameOf(players,id)} · {game.counts[id]} {t("cartas","cards")}</button>)}</div>
       {swapTargets.length>0&&<p className="text-xs text-muted-foreground">{swapTargets.map(id=>nameOf(players,id)).join(" → ")}</p>}
-      <div className="grid grid-cols-2 gap-2"><button className={secondary} disabled={!swapTargets.length||busy} onClick={()=>setSwapTargets(prev=>prev.slice(0,-1))}>{t("Desfazer escolha","Undo choice")}</button><button className={primary} disabled={busy||swapTargets.length!==game.sevenCount||swapTargets.some(id=>game.out.includes(id))} onClick={()=>act({type:"swap_targets",targets:swapTargets})}>{t("Confirmar troca","Confirm swap")}</button></div>
+      <div className="grid grid-cols-2 gap-2"><button className={secondary} disabled={!swapTargets.length||busy} onClick={()=>setSwapTargets(prev=>prev.slice(0,-1))}>{t("Desfazer escolha","Undo choice")}</button><button className={primary} disabled={busy||swapTargets.length!==game.sevenCount||swapTargets.some(id=>game.out.includes(id)||game.winners.includes(id))} onClick={()=>act({type:"swap_targets",targets:swapTargets})}>{t("Confirmar troca","Confirm swap")}</button></div>
     </DialogContent></Dialog>
     {game.event?.type==="swap"?<MercySwapAnimation key={game.event.at} event={game.event} me={me}/>:game.event&&<MercyEventOverlay key={game.event.at+":"+game.phase} event={game.event} choice={game.phase==="mercy-choice"} name={nameOf(players,game.event.id)} portrait={portrait(players.find(p=>p.id===game.event?.id),game.event.id)} me={me} out={game.out} act={act} busy={busy} now={now}/>}
   </>

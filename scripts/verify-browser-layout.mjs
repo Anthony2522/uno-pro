@@ -225,7 +225,11 @@ try{
       assert.equal(await page.getByRole("button",{name:/Criar sala Sandbox/}).evaluate(el=>getComputedStyle(el).getPropertyValue("--sandbox-accent").trim()),"#d76672");
       await page.getByRole("button",{name:"Criar sala",exact:true}).first().click();
       const setup=page.getByRole("dialog");
-      await setup.getByText("7 cartas iniciais · 1 vencedor · eliminação com 25 cartas",{exact:true}).waitFor();
+      await setup.getByText("7 cartas iniciais · eliminação com 25 cartas",{exact:true}).waitFor();
+      const winnerSelector=setup.getByLabel("Quantidade de vencedores");
+      assert.equal(await winnerSelector.inputValue(),"1");
+      await winnerSelector.selectOption("2");
+      assert.equal(await winnerSelector.inputValue(),"2");
       await setup.getByRole("button",{name:"Configurações avançadas"}).click();
       assert.equal(await setup.getByRole("checkbox",{name:"Regra do 9"}).isChecked(),false);
       assert.equal(await setup.getByRole("checkbox",{name:"Corte"}).isChecked(),false);
@@ -436,6 +440,32 @@ try{
       for(const page of pages)assert.equal(await page.evaluate(()=>window.thunderSeen.length),1,"equal counter must not create another storm");
       console.log("No Mercy full-screen thunder received by all three clients; equal counter, mute and cleanup verified");
     }finally{await Promise.all(pages.map(p=>p.close()));mercyRooms.delete(code);}
+  }
+  // The host can select multiple winners; first place becomes a spectator, not the end of the match.
+  {
+    const guests=Array.from({length:3},(_,i)=>rpc("register_guest",{p_nickname:"Mercy Rank "+i}));
+    const {code}=mercyRpc("mercy_create",{name:"Multiple winners UI",max:3},guests[0]);
+    for(const guest of guests.slice(1))mercyRpc("mercy_join",{code},guest);
+    const page=await pageFor(guests[0],{width:390,height:844});
+    try{
+      await page.goto(origin+"/no-mercy?room="+code,{waitUntil:"domcontentloaded"});
+      const select=page.getByLabel("Quantidade de vencedores");
+      await select.waitFor({state:"visible"});await select.selectOption("2");
+      await page.waitForFunction(()=>document.querySelector("select")?.value==="2");
+      for(let i=0;i<40&&mercyRooms.get(code).winnersTarget!==2;i++)await new Promise(resolve=>setTimeout(resolve,100));
+      assert.equal(mercyRooms.get(code).winnersTarget,2);
+      mercyRpc("mercy_start",{code},guests[0]);
+      const g=mercyRooms.get(code).game;
+      g.dealEndsAt=0;g.turn=guests[0].guest_id;g.color="r";g.discard=["r3"];g.deadline=Date.now()+20000;
+      g.hands[guests[0].guest_id]=["r3"];g.hands[guests[1].guest_id]=["r2"];g.hands[guests[2].guest_id]=["r1","r4"];
+      await page.locator('[data-hand-card="r3"]').click();
+      await page.getByText("Você conquistou o 1º lugar! Aguarde os próximos vencedores.",{exact:true}).waitFor();
+      assert.equal(mercyRooms.get(code).game.phase,"turn");
+      const next=mercyRooms.get(code).game;
+      mercyRpc("mercy_action",{code,seq:next.seq,action:{type:"play",card:"r2"}},guests[1]);
+      await page.getByRole("heading",{name:"Você venceu!"}).waitFor();
+      assert.deepEqual(mercyRooms.get(code).game.winners,guests.slice(0,2).map(p=>p.guest_id));
+    }finally{await page.close();mercyRooms.delete(code);}
   }
   // Load a completed offline Mercy save and verify the actual authenticated
   // wallet sync, including retry after reload (not just the reward formula).

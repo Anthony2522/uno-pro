@@ -220,3 +220,36 @@ test("A cursed discard is reset when recycled and cannot be empowered twice",()=
   assert.throws(()=>act(g,"a",{type:"curse",card:"rD4~8"},NOW,rng),/INVALID_CARD/);
   g.draw=[];g.discard=["rD4~8","r3"];g=take(g,"a");assert.ok(g.hands.a.includes("rD4"));assert.equal(g.draw.length,0);
 });
+
+test("No Mercy continues until the selected number of winners, with ranked players excluded",()=>{
+  let g=fixture(4);g.winnersTarget=2;g.hands.a=["r3"];g.hands.b=["r2"];g.hands.c=["r1","r4"];g.hands.d=["r5","r6"];
+  g=play(g,"a","r3");assert.equal(g.phase,"turn");assert.deepEqual(g.winners,["a"]);assert.equal(g.turn,"b");assert.equal(publicView(g,"a").legal.length,0);
+  assert.throws(()=>act(g,"a",{type:"draw"},NOW,rng),/NOT_ACTIVE/);
+  g=play(g,"b","r2");assert.equal(g.phase,"finished");assert.deepEqual(g.winners,["a","b"]);assert.deepEqual(g.placement,["a","b","c","d"]);assert.equal(g.winner,"a");
+});
+test("No Mercy surviving player earns the next available place after eliminations",()=>{
+  let g=fixture(3,{coins:false});g.winnersTarget=2;g.hands.a=["r3"];g.hands.b=Array(24).fill("b3");
+  g=play(g,"a","r3");g=take(g,"b");assert.equal(g.phase,"animation");
+  g=tick(g,NOW+8000,rng);assert.equal(g.phase,"finished");assert.deepEqual(g.winners,["a","c"]);assert.deepEqual(g.placement,["a","c","b"]);
+});
+test("No Mercy winner targets clamp to actual participants and cannot be changed mid-match",()=>{
+  const a={guest_id:"mercy-winners-host",nickname:"Host"},b={guest_id:"mercy-winners-peer",nickname:"Peer"};
+  const room=mercyRpc("mercy_create",{name:"Multiple winners",max:6,winners:4},a,false,NOW);
+  try{
+    assert.equal(room.winnersTarget,4);
+    mercyRpc("mercy_join",{code:room.code},b,false,NOW);
+    assert.throws(()=>mercyRpc("mercy_winners",{code:room.code,winners:3},b,false,NOW),/NOT_HOST/);
+    assert.equal(mercyRpc("mercy_winners",{code:room.code,winners:3},a,false,NOW).winnersTarget,3);
+    const running=mercyRpc("mercy_start",{code:room.code},a,false,NOW);assert.equal(running.game.winnersTarget,1);
+    assert.throws(()=>mercyRpc("mercy_winners",{code:room.code,winners:2},a,false,NOW),/NOT_HOST/);
+  }finally{mercyRooms.delete(room.code);}
+});
+
+test("A first place final skip applies to the next player if the match continues",()=>{
+  let g=fixture(4);g.winnersTarget=2;g.hands.a=["rS"];
+  g=play(g,"a","rS");assert.equal(g.phase,"turn");assert.deepEqual(g.winners,["a"]);assert.equal(g.turn,"c");
+});
+test("A first place final attack carries its debt to the remaining players",()=>{
+  let g=fixture(4);g.winnersTarget=2;g.hands.a=["rD4"];
+  g=play(g,"a","rD4");assert.deepEqual(g.winners,["a"]);assert.equal(g.phase,"turn");assert.equal(g.turn,"b");assert.equal(g.debt,4);
+});
