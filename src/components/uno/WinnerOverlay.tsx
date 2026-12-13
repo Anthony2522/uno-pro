@@ -5,12 +5,14 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { UnoCard } from "./UnoCard";
 
 export function WinnerOverlay({
-  open, winnerName, secondWinnerName, secondIsMe, isMe, isHost, busy, canRematch, onRematch, onClose, placements, viewerId, art, themeClass,
+  open, winnerName, secondWinnerName, secondIsMe, isMe, isHost, busy, canRematch, onRematch, onClose, placements, viewerId, art, themeClass,winnerCount,
 }: {
   open: boolean; winnerName: string; secondWinnerName: string; secondIsMe: boolean; isMe: boolean; isHost: boolean; busy: boolean; canRematch: boolean;
   onRematch: () => void; onClose: () => void;
-  placements?: Array<{id:string;name:string;rank:number}>;viewerId?:string; art?:ReactNode; themeClass?:string;
+  placements?: Array<{id:string;name:string;rank:number}>;viewerId?:string; art?:ReactNode; themeClass?:string;winnerCount?:number;
 }) {
+  const myRank=placements?.find(p=>p.id===viewerId)?.rank;
+  const alsoWon=winnerCount!==undefined&&myRank!==undefined&&myRank>1&&myRank<=winnerCount;
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className={"glass-strong overflow-hidden rounded-3xl border-glass-border text-center sm:max-w-md "+(themeClass??"")}>
@@ -22,7 +24,7 @@ export function WinnerOverlay({
         <div className="mx-auto mt-14 flex size-20 items-center justify-center rounded-full bg-gradient-brand shadow-glow animate-pop">
           <Trophy className="size-10 text-primary-foreground" />
         </div>
-        <DialogTitle className="font-display text-3xl font-black">{isMe ? "Você venceu!" : `${winnerName} venceu!`}</DialogTitle>
+        <DialogTitle className="font-display text-3xl font-black">{isMe ? "Você venceu!" : alsoWon?`Você venceu em ${myRank}º lugar!`:`${winnerName} venceu!`}</DialogTitle>
         {!!placements?.length&&<div className="mt-2 flex flex-col items-center gap-1 rounded-xl border border-cyan/20 bg-navy/40 p-3">
           {placements.map(p=><p key={p.id} className="font-display text-sm font-bold">
             {p.rank===1?"🥇":p.rank===2?"🥈":p.rank===3?"🥉":"🏆"} {p.rank}º {p.id===viewerId?"Você":p.name}
@@ -32,7 +34,7 @@ export function WinnerOverlay({
           <p className="font-display text-sm font-bold text-warning">🥇 1º {winnerName}</p>
           <p className="font-display text-sm font-bold text-cyan">🥈 2º {secondIsMe?"Você":secondWinnerName}</p>
         </div>}
-        <DialogDescription>{isMe ? "Mão zerada. Que jogada!" : "Fim da rodada. Revanche?"}</DialogDescription>
+        <DialogDescription>{alsoWon?"Você conquistou uma das vagas de vencedor.":isMe ? (winnerCount===undefined?"Mão zerada. Que jogada!":"Que jogada!") : "Fim da rodada. Revanche?"}</DialogDescription>
         <div className="mt-2 flex flex-col gap-2">
           {isHost ? (
             <Button variant="hero" size="xl" onClick={onRematch} disabled={busy || !canRematch}>
