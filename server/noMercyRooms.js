@@ -18,7 +18,7 @@ export function recordMercyResult(r){
   for(const p of g.players){
     if(p.bot)continue;
     const guest=store.guestsById.get(p.id);if(!guest)continue;
-    guest.online_stats??={};const s=guest.online_stats.mercy??={played:0,wins:0};s.played++;if((g.winners??[g.winner]).includes(p.id))s.wins++;
+    guest.online_stats??={};const s=guest.online_stats.mercy??={played:0,wins:0};s.played++;if((g.winners?.length?g.winners:[g.winner]).includes(p.id))s.wins++;
     const rank=g.placement.indexOf(p.id)+1;
     // Reuse the UNO reward matrix and the same persisted profile wallet.
     // Forfeits are not earned placements; bots and spectators never mint rewards.
