@@ -134,7 +134,12 @@ function play(g,id,a,now,rng){
   g.combo={first:old?.first??c,last:c,mode,step:mode==="sequence"?Math.sign(Number(s)-Number(symbol(old.last))):0,skips:(old?.skips||0)+(s==="S"||(s==="R"&&active(g).length===2)?1:0),replay:s==="X"||!!old?.replay,nines:s==="9"?(old?.nines||0)+1:0,zeroCount:s==="0"?(old?.zeroCount??0)+1:0,sevenCount:s==="7"?(old?.sevenCount??old?.sevenTargets?.length??0)+1:0,locked:!!debtBefore||!!n||["A","WA","W","WS"].includes(s)};
   // Playing never hands off a turn. Ordinary last-card wins remain immediate;
   // a 0/7 or sudden-death card must resolve its end-of-turn effect first.
-  if(g.hands[id].length===0&&s!=="WS"&&(!g.rules.swapHands||!["0","7"].includes(s))){settle(g,now);return;}
+  if(g.hands[id].length===0&&s!=="WS"&&(!g.rules.swapHands||!["0","7"].includes(s))){
+    // The final winning card still resolves its effects if the match continues.
+    if(ranked(g).length+1<winnersFor(g.winnersTarget,g.ids.length)&&active(g).length>2)end(g,now,rng);
+    else settle(g,now);
+    return;
+  }
   g.deadline=now+20000;g.botAt=now+850;
 
 }
