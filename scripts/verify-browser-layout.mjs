@@ -304,6 +304,28 @@ try{
       console.log("Mercy explicit end and delayed seven choices verified");
     }finally{await page.close();}
   }
+  // Repeated draw cards and wilds remain playable after the first card.
+  for(const scenario of [{cards:["rD2","bD2","gD2"],debt:6},{cards:["W","W"],debt:0},{cards:["W6","W6"],debt:12}]){
+    const guest=rpc("register_guest",{p_nickname:"Mercy Repeat"});
+    const players=[{id:guest.guest_id,name:guest.nickname},{id:"repeat-other",name:"Quico"}];
+    const game=mercyStart(players);game.turn=guest.guest_id;game.color="r";game.discard=["r3"];game.hands[guest.guest_id]=[...scenario.cards,"y1"];
+    const page=await pageFor(guest,{width:390,height:844});
+    try{
+      await page.addInitScript(({owner,players,game})=>localStorage.setItem("unopro.mercy.local.v1:"+owner,JSON.stringify({offline:null,sandbox:{players,game,me:owner}})),{owner:guest.guest_id,players,game});
+      await page.goto(origin+"/no-mercy",{waitUntil:"domcontentloaded"});
+      await page.getByRole("button",{name:"Continuar sala Sandbox"}).click();
+      const end=page.getByRole("button",{name:"Acabar a vez",exact:true});
+      for(const card of scenario.cards){
+        const selector=page.locator('[data-hand-card="'+card+'"][aria-disabled="false"]').first();
+        await selector.waitFor({state:"visible"});await selector.click();
+        if(card.startsWith("W"))await page.getByRole("button",{name:"Vermelho",exact:true}).click();
+        await end.waitFor({state:"visible"});
+      }
+      assert.equal(await page.locator("[data-hand-card]").count(),1);
+      if(scenario.debt)assert.equal(await page.locator("[data-draw-total]").textContent(),"+"+scenario.debt);
+      await end.click();await end.waitFor({state:"detached"});
+    }finally{await page.close();}
+  }
   // No Mercy debt stays by the piles and the personal revival question is a large title.
   for(const viewport of [{width:360,height:640},{width:390,height:844},{width:1440,height:900}]){
     const guest=rpc("register_guest",{p_nickname:"Mercy Visual"});

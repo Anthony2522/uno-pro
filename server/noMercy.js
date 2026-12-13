@@ -110,7 +110,10 @@ export function legal(g,id,c,double=false){
   if(g.phase!=="turn"||!alive(g,id)||!g.hands[id].includes(c))return false;
   if(double&&(!g.rules.coins||!g.coins[id].noMercy||!attack(c)||c!==face(c)))return false;
   if(id!==g.turn){return !double&&g.rules.cut&&!g.debt&&!g.combo&&colorOf(c)!==null&&face(c)===face(top(g));}
-  if(g.combo)return !g.combo.locked&&!double&&!!comboMode(g,c)&&!["WS","WA","A"].includes(symbol(c));
+  // Like UNO Pro, an active combo is validated by symbol/sequence, not by
+  // the purchase debt created by its own cards. The first counter must still
+  // satisfy the incoming attack threshold.
+  if(g.combo)return !double&&!!comboMode(g,c);
   if(g.debt)return effectiveAttack(c)*(double?2:1)>=g.minimum;
   return compatible(g,c);
 }
@@ -125,13 +128,12 @@ function play(g,id,a,now,rng){
   if(double)g.coins[id].noMercy=false;
   g.hands[id].splice(g.hands[id].indexOf(c),1);
   g.discard.push(double?face(c)+"~"+n:c);g.color=col||a.color;resetUno(g,id);
-  g.last={type:"play",id,card:top(g),at:now,lightning:n>g.minimum&&g.debt>0,double};
+  g.last={type:"play",id,card:top(g),at:now,lightning:!old&&n>g.minimum&&g.debt>0,double};
   g.cardMoves??=[];g.moveId=(g.moveId||0)+1;g.cardMoves.push({id:g.moveId,by:id,name:g.players.find(p=>p.id===id)?.name??"Jogador",card:top(g),previous_top,cut,lightning:g.last.lightning,at:now});g.cardMoves=g.cardMoves.slice(-50);
-  const debtBefore=g.debt;
-  if(n){g.debt+=n;g.minimum=n;}
+  if(n){g.debt+=n;g.minimum=Math.max(g.minimum,n);}
   if(s==="R"||s==="R2"||s==="WR4")g.direction*=-1;
   if(s==="A"||s==="WA")discardColor(g,id,g.color);
-  g.combo={first:old?.first??c,last:c,mode,step:mode==="sequence"?Math.sign(Number(s)-Number(symbol(old.last))):0,skips:(old?.skips||0)+(s==="S"||(s==="R"&&active(g).length===2)?1:0),replay:s==="X"||!!old?.replay,nines:s==="9"?(old?.nines||0)+1:0,zeroCount:s==="0"?(old?.zeroCount??0)+1:0,sevenCount:s==="7"?(old?.sevenCount??old?.sevenTargets?.length??0)+1:0,locked:!!debtBefore||!!n||["A","WA","W","WS"].includes(s)};
+  g.combo={first:old?.first??c,last:c,mode,step:mode==="sequence"?Math.sign(Number(s)-Number(symbol(old.last))):0,skips:(old?.skips||0)+(s==="S"||(s==="R"&&active(g).length===2)?1:0),replay:s==="X"||!!old?.replay,nines:s==="9"?(old?.nines||0)+1:0,zeroCount:s==="0"?(old?.zeroCount??0)+1:0,sevenCount:s==="7"?(old?.sevenCount??old?.sevenTargets?.length??0)+1:0};
   // Playing never hands off a turn. Ordinary last-card wins remain immediate;
   // a 0/7 or sudden-death card must resolve its end-of-turn effect first.
   if(g.hands[id].length===0&&s!=="WS"&&(!g.rules.swapHands||!["0","7"].includes(s))){
