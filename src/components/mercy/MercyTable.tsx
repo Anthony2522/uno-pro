@@ -27,7 +27,7 @@ export function MercyTable({game,players,me,act,busy,online=false,sandbox=false,
   const {language}=useLanguage(),en=language==="en",t=(pt:string,eng:string)=>en?eng:pt;
   const [now,setNow]=useState(Date.now()),[double,setDouble]=useState(false),[pick,setPick]=useState<Pick|null>(null),[confirm,setConfirm]=useState(false),[swapTargets,setSwapTargets]=useState<string[]>([]);
   useEffect(()=>{const id=window.setInterval(()=>setNow(Date.now()),250);return()=>clearInterval(id)},[]);
-  const mine=game.turn===me&&game.phase==="turn"&&now>=(game.dealEndsAt??0)&&!game.out.includes(me)&&!game.winners.includes(me),alive=game.ids.includes(me)&&!game.out.includes(me);
+  const mine=game.turn===me&&game.phase==="turn"&&now>=(game.dealEndsAt??0)&&!game.out.includes(me)&&!game.winners.includes(me),alive=game.ids.includes(me)&&!game.out.includes(me)&&!game.winners.includes(me);
   const choosingSeven=game.phase==="seven-choice"&&game.turn===me&&game.sevenCount>0;
   useEffect(()=>{if(!choosingSeven)setSwapTargets([]);},[choosingSeven]);
   const curseChoices=game.hand.filter(c=>attack(c)>0&&!c.includes("~"));
