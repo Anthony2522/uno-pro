@@ -26,7 +26,7 @@ export function WaitingRoom({
   onRemoveBot: (id: string) => void;
   onUpdateSettings: (startingCards:number,rules:RuleSettings,cards:CardSettings)=>Promise<void>;
   onUpdateWinners: (number:number)=>Promise<void>;
-  variant?: { settings:ReactNode; invitePath:string };
+  variant?: { settings:ReactNode; invitePath:string; allowWinners?:boolean };
 }) {
   const {language}=useLanguage();
   const en=language==="en";
@@ -68,7 +68,7 @@ export function WaitingRoom({
           {isHost&&<div className="mt-3 flex flex-wrap items-end gap-2">
             <label className="flex min-w-[12rem] flex-col gap-1 text-sm font-semibold">
               Quantidade de vencedores
-              <select disabled={!!variant} value={Math.min(room.winners_target,room.max_players-1)}
+              <select disabled={busy||!!variant&&!variant.allowWinners} value={Math.min(room.winners_target,room.max_players-1)}
                 onChange={e=>void onUpdateWinners(Number(e.target.value))}
                 className="h-11 rounded-xl border border-glass-border bg-navy px-3 text-foreground">
                 {Array.from({length:room.max_players-1},(_,i)=>i+1).map(n=>
