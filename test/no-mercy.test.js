@@ -253,3 +253,40 @@ test("A first place final attack carries its debt to the remaining players",()=>
   let g=fixture(4);g.winnersTarget=2;g.hands.a=["rD4"];
   g=play(g,"a","rD4");assert.deepEqual(g.winners,["a"]);assert.equal(g.phase,"turn");assert.equal(g.turn,"b");assert.equal(g.debt,4);
 });
+
+test("repeated draw cards of the same symbol add together in a single turn",()=>{
+  let g=fixture(4);g.hands.a=["rD2","gD2","bD2","W6","y1"];
+  g=play(g,"a","rD2");assert.equal(g.turn,"a");assert.ok(legal(g,"a","gD2"));assert.ok(!legal(g,"a","W6"));
+  g=play(g,"a","gD2");g=play(g,"a","bD2");
+  assert.equal(g.debt,6);assert.equal(g.minimum,2);assert.equal(g.turn,"a");assert.equal(g.color,"b");
+  assert.ok(g.cardMoves.every(m=>!m.lightning));
+  g=end(g);assert.equal(g.turn,"b");assert.equal(g.debt,6);
+  g.hands.b=["yD2","rD2","y1"];g=play(g,"b","yD2");assert.ok(legal(g,"b","rD2"));
+  g=play(g,"b","rD2");g=end(g);assert.equal(g.debt,10);assert.equal(g.minimum,2);
+});
+test("repeat accepts wilds, attack wilds and distinct discard-all colors",()=>{
+  for(const [cards,total] of [[["W","W","W"],0],[["W6","W6"],12],[["W8","W8"],16],[["W10","W10"],20],[["WR4","WR4"],8],[["rD4","bD4"],8],[["rR2","bR2"],4],[["rA","bA"],0],[["WA","WA"],0]]){
+    let g=fixture(4);g.hands.a=[...cards,"y1"];const oldDirection=g.direction;
+    for(const [i,c] of cards.entries()){assert.ok(legal(g,"a",c),c+" index "+i);g=play(g,"a",c,{color:i%2?"b":"g"});}
+    assert.equal(g.turn,"a");assert.equal(g.debt,total);assert.deepEqual(g.hands.a,["y1"]);
+    assert.equal(g.direction,oldDirection);g=end(g);assert.equal(g.turn,"b");
+  }
+});
+test("first counter must meet threshold but matching repeats can include normal and cursed cards",()=>{
+  let g=fixture();g.debt=10;g.minimum=10;g.hands.a=["W6","W6~12","W6","W8","y1"];
+  assert.ok(!legal(g,"a","W6"));assert.ok(!legal(g,"a","W8"));assert.ok(legal(g,"a","W6~12"));
+  g=play(g,"a","W6~12",{color:"r"});assert.equal(g.minimum,12);assert.ok(legal(g,"a","W6"));assert.ok(!legal(g,"a","W8"));
+  g=play(g,"a","W6",{color:"g"});g=play(g,"a","W6",{color:"b"});
+  assert.equal(g.debt,34);assert.equal(g.minimum,12);assert.deepEqual(g.cardMoves.map(m=>m.lightning),[true,false,false]);
+  g=end(g);assert.equal(g.turn,"b");g.hands.b=["W10","W6~12"];assert.ok(!legal(g,"b","W10"));assert.ok(legal(g,"b","W6~12"));
+});
+test("repeat disabled rejects special repeats, including counter repeats and ordinary wilds",()=>{
+  for(const [first,second] of [["rD2","bD2"],["W","W"],["W6","W6"],["rA","bA"]]){
+    let g=fixture(3,{repeat:false});g.hands.a=[first,second,"y1"];g=play(g,"a",first,{color:"g"});
+    assert.equal(legal(g,"a",second),false);assert.throws(()=>play(g,"a",second,{color:"b"}),/INVALID_CARD/);g=end(g);assert.equal(g.turn,"b");
+  }
+});
+test("bots can use repeated attack cards before ending their turn",()=>{
+  let g=fixture();g.hands.a=["rD2","bD2","g1"];g=play(g,"a","rD2");const a=botAction(g,"a",rng,true);assert.equal(a.type,"play");assert.equal(a.card,"bD2");
+  g=act(g,"a",a,NOW,rng);assert.equal(g.debt,4);assert.equal(botAction(g,"a",rng,true).type,"end");
+});
