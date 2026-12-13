@@ -244,3 +244,12 @@ test("No Mercy winner targets clamp to actual participants and cannot be changed
     assert.throws(()=>mercyRpc("mercy_winners",{code:room.code,winners:2},a,false,NOW),/NOT_HOST/);
   }finally{mercyRooms.delete(room.code);}
 });
+
+test("A first place final skip applies to the next player if the match continues",()=>{
+  let g=fixture(4);g.winnersTarget=2;g.hands.a=["rS"];
+  g=play(g,"a","rS");assert.equal(g.phase,"turn");assert.deepEqual(g.winners,["a"]);assert.equal(g.turn,"c");
+});
+test("A first place final attack carries its debt to the remaining players",()=>{
+  let g=fixture(4);g.winnersTarget=2;g.hands.a=["rD4"];
+  g=play(g,"a","rD4");assert.deepEqual(g.winners,["a"]);assert.equal(g.phase,"turn");assert.equal(g.turn,"b");assert.equal(g.debt,4);
+});
