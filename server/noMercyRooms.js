@@ -3,12 +3,12 @@ import {pickBotName} from "./botNames.js";
 import {randomBytes} from "node:crypto";
 import {RpcError,store} from "./game.js";
 import {publicStats,publicWallet,unoReward} from "./onlineStats.js";
-import {start,beginDeal,act,tick,forfeit,publicView,rulesFor,MAX_PLAYERS} from "./noMercy.js";
+import {start,beginDeal,act,tick,forfeit,publicView,rulesFor,winnersFor,MAX_PLAYERS} from "./noMercy.js";
 export const mercyRooms=new Map();
-export const MERCY_RPC=["mercy_list","mercy_create","mercy_join","mercy_state","mercy_bot","mercy_start","mercy_action","mercy_leave","mercy_delete","mercy_settings","mercy_rematch"];
+export const MERCY_RPC=["mercy_list","mercy_create","mercy_join","mercy_state","mercy_bot","mercy_start","mercy_action","mercy_leave","mercy_delete","mercy_settings","mercy_winners","mercy_rematch"];
 const fail=(code,status=400)=>{throw new RpcError(code,status);};
 const playing=r=>r.game&&r.game.phase!=="finished";
-const row=r=>({code:r.code,name:r.name,host:r.host,public:r.public,max:r.max,status:playing(r)?"playing":"waiting",players:r.players.map(p=>({...p,...(!p.bot?{online_stats:publicStats(store.guestsById.get(p.id)),wallet:publicWallet(store.guestsById.get(p.id))}:{})})),count:r.players.filter(p=>!p.spectator).length,rules:r.rules});
+const row=r=>({code:r.code,name:r.name,host:r.host,public:r.public,max:r.max,status:playing(r)?"playing":"waiting",players:r.players.map(p=>({...p,...(!p.bot?{online_stats:publicStats(store.guestsById.get(p.id)),wallet:publicWallet(store.guestsById.get(p.id))}:{})})),count:r.players.filter(p=>!p.spectator).length,rules:r.rules,winnersTarget:winnersFor(r.winnersTarget,r.max)});
 const view=(r,id)=>{const data=row(r);return {...data,players:[...data.players,...(r.game?.players??[]).filter(p=>!data.players.some(q=>q.id===p.id))],me:id,game:r.game?publicView(r.game,id):null};};
 export function recordMercyResult(r){
   const g=r.game;if(!g||g.phase!=="finished"||g.statsRecorded)return false;
@@ -18,7 +18,7 @@ export function recordMercyResult(r){
   for(const p of g.players){
     if(p.bot)continue;
     const guest=store.guestsById.get(p.id);if(!guest)continue;
-    guest.online_stats??={};const s=guest.online_stats.mercy??={played:0,wins:0};s.played++;if(g.winner===p.id)s.wins++;
+    guest.online_stats??={};const s=guest.online_stats.mercy??={played:0,wins:0};s.played++;if((g.winners??[g.winner]).includes(p.id))s.wins++;
     const rank=g.placement.indexOf(p.id)+1;
     // Reuse the UNO reward matrix and the same persisted profile wallet.
     // Forfeits are not earned placements; bots and spectators never mint rewards.
@@ -63,7 +63,7 @@ export function mercyRpc(fn,args,profile,isDev=false,now=Date.now()){
     const max=Number(args.max);if(!Number.isInteger(max)||max<2||max>MAX_PLAYERS)fail("INVALID_CAPACITY");
     const name=String(args.name??"").trim().replace(/\s+/g," ");if(name.length<2||name.length>32)fail("INVALID_NAME");
     let code;do{code="M"+randomBytes(3).toString("hex").toUpperCase();}while(mercyRooms.has(code));
-    const r={code,name,host:id,public:args.public===true,max,players:[person],game:null,rules:rulesFor(args.rules),updated:now};mercyRooms.set(code,r);return view(r,id);
+    const r={code,name,host:id,public:args.public===true,max,players:[person],game:null,rules:rulesFor(args.rules),winnersTarget:winnersFor(args.winners,max),updated:now};mercyRooms.set(code,r);return view(r,id);
   }
   const r=mercyRooms.get(String(args.code??"").trim().toUpperCase());if(!r)fail("ROOM_NOT_FOUND",404);
   if(fn==="mercy_delete"){if(!isDev||!r.public)fail("DEV_ACCESS_DENIED",403);mercyRooms.delete(r.code);return null;}
@@ -91,6 +91,10 @@ export function mercyRpc(fn,args,profile,isDev=false,now=Date.now()){
     if(typeof args.remove==="string")r.players=r.players.filter(p=>!(p.bot&&p.id===args.remove));
     else{if(r.players.filter(p=>!p.spectator).length>=r.max)fail("ROOM_FULL",409);const name=pickBotName(r.players.map(p=>p.name));r.players.push({id:"mercy-bot-"+randomBytes(8).toString("hex"),name,bot:true,hard:args.hard!==false});}
     r.game=null;
+  }else if(fn==="mercy_winners"){
+    if(r.host!==id||playing(r))fail("NOT_HOST",403);
+    if(!Number.isInteger(args.winners)||args.winners<1||args.winners>=r.max)fail("INVALID_WINNERS");
+    r.winnersTarget=args.winners;
   }else if(fn==="mercy_settings"){
     if(r.host!==id||playing(r))fail("NOT_HOST",403);r.rules=rulesFor(args.rules);r.game=null;
   }else if(fn==="mercy_start"||fn==="mercy_rematch"){
@@ -98,7 +102,7 @@ export function mercyRpc(fn,args,profile,isDev=false,now=Date.now()){
     recordMercyResult(r);
     let seats=r.max-r.players.filter(p=>!p.spectator).length;
     for(const p of r.players.filter(p=>p.spectator)){if(seats<=0)break;p.spectator=false;seats--;}
-    const contestants=r.players.filter(p=>!p.spectator);if(contestants.length<2)fail("NOT_ENOUGH_PLAYERS");r.game=beginDeal(start(contestants,r.rules,now),now);
+    const contestants=r.players.filter(p=>!p.spectator);if(contestants.length<2)fail("NOT_ENOUGH_PLAYERS");r.game=beginDeal(start(contestants,r.rules,now,Math.random,r.winnersTarget??1),now);
   }else if(fn==="mercy_action"){
     if(!playing(r))fail("GAME_NOT_STARTED");
     if(args.seq!==r.game.seq)fail("STALE_STATE",409);
