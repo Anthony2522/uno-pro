@@ -225,7 +225,11 @@ try{
       assert.equal(await page.getByRole("button",{name:/Criar sala Sandbox/}).evaluate(el=>getComputedStyle(el).getPropertyValue("--sandbox-accent").trim()),"#d76672");
       await page.getByRole("button",{name:"Criar sala",exact:true}).first().click();
       const setup=page.getByRole("dialog");
-      await setup.getByText("7 cartas iniciais · 1 vencedor · eliminação com 25 cartas",{exact:true}).waitFor();
+      await setup.getByText("7 cartas iniciais · eliminação com 25 cartas",{exact:true}).waitFor();
+      const winnerSelector=setup.getByLabel("Quantidade de vencedores");
+      assert.equal(await winnerSelector.inputValue(),"1");
+      await winnerSelector.selectOption("2");
+      assert.equal(await winnerSelector.inputValue(),"2");
       await setup.getByRole("button",{name:"Configurações avançadas"}).click();
       assert.equal(await setup.getByRole("checkbox",{name:"Regra do 9"}).isChecked(),false);
       assert.equal(await setup.getByRole("checkbox",{name:"Corte"}).isChecked(),false);
