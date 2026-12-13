@@ -17,7 +17,7 @@ import {MercyRulesFields} from "@/components/mercy/MercyRulesFields";
 import {DEFAULT_RULES as MERCY_DEFAULTS,type MercyRules} from "../../../server/noMercy.js";
 
 export type DosCreateSettings={name:string;max:number;isPublic:boolean;easyBots:number;hardBots:number;offline:boolean};
-export type MercyCreateSettings=DosCreateSettings & {rules:MercyRules};
+export type MercyCreateSettings=DosCreateSettings & {rules:MercyRules;winners:number};
 export function CreateRoomDialog({ open, onOpenChange, offline=false, dosCreate, mercyCreate }: { open: boolean; onOpenChange: (o: boolean) => void; offline?:boolean;dosCreate?:(settings:DosCreateSettings)=>Promise<void>;mercyCreate?:(settings:MercyCreateSettings)=>Promise<void> }) {
   const { guest, resetSession } = useReadyGuest();
   const {language}=useLanguage();
@@ -48,7 +48,7 @@ export function CreateRoomDialog({ open, onOpenChange, offline=false, dosCreate,
       setEasyBots(offline?0:1);
       setHardBots(offline?2:1);
       if(dosCreate&&offline)setHardBots(3);
-      setWinners(2);
+      setWinners(mercyCreate?1:2);
       setCards({...DEFAULT_CARD_SETTINGS});
       setRules({repeat:true,sequence:true,nine:true,cut:true,stack:true});
     }
@@ -72,7 +72,7 @@ export function CreateRoomDialog({ open, onOpenChange, offline=false, dosCreate,
     setBusy(true);
     setError(null);
     try {
-      if(mercyCreate){await mercyCreate({name:clean,max:totalPlayers,isPublic,easyBots,hardBots,offline,rules:mercyRules});onOpenChange(false);return;}
+      if(mercyCreate){await mercyCreate({name:clean,max:totalPlayers,isPublic,easyBots,hardBots,offline,rules:mercyRules,winners});onOpenChange(false);return;}
       if(dosCreate){await dosCreate({name:clean,max:totalPlayers,isPublic,easyBots,hardBots,offline});onOpenChange(false);return;}
       const code=offline ? startLocalSolo(guest.nickname,{name:clean,maxPlayers:totalPlayers,easyBots,hardBots,startingCards,winners,rules,cards}) :
         (await api.createRoom(guest.token, clean, isPublic, max, rules, startingCards, winners, cards)).code;
@@ -202,11 +202,11 @@ export function CreateRoomDialog({ open, onOpenChange, offline=false, dosCreate,
           )}
 
 
-          {mercyCreate&&<><p className="text-sm font-semibold text-muted-foreground">7 cartas iniciais · 1 vencedor · eliminação com 25 cartas</p><div className="rounded-2xl border border-glass-border bg-navy/40 p-3">
+          {mercyCreate&&<><p className="text-sm font-semibold text-muted-foreground">7 cartas iniciais · eliminação com 25 cartas</p><div className="rounded-2xl border border-glass-border bg-navy/40 p-3">
             <button type="button" className="flex w-full items-center justify-between gap-3 rounded-xl px-2 py-2 font-semibold text-cyan" onClick={()=>setAdvanced(v=>!v)} aria-expanded={advanced}><span className="flex items-center gap-2"><SlidersHorizontal className="size-5"/> Configurações avançadas</span>{advanced?<ChevronUp className="size-4"/>:<ChevronDown className="size-4"/>}</button>
             {advanced&&<div className="mt-3 border-t border-glass-border pt-3"><MercyRulesFields rules={mercyRules} onChange={setMercyRules}/></div>}
           </div></>}
-          {!dosCreate&&!mercyCreate&&<><fieldset className="space-y-2">
+          {!dosCreate&&<fieldset className="space-y-2">
             <legend className="text-sm font-medium">Quantidade de vencedores</legend>
             <select value={winners} onChange={e=>setWinners(Number(e.target.value))}
               className="h-11 w-full rounded-xl border border-glass-border bg-navy px-3 text-foreground"
@@ -217,8 +217,8 @@ export function CreateRoomDialog({ open, onOpenChange, offline=false, dosCreate,
             <p className="text-xs text-muted-foreground">
               No início da partida, o limite é ajustado para N − 1, conforme o número de participantes.
             </p>
-          </fieldset>
-          <div className="rounded-2xl border border-glass-border bg-navy/40 p-3">
+          </fieldset>}
+          {!dosCreate&&!mercyCreate&&<><div className="rounded-2xl border border-glass-border bg-navy/40 p-3">
             <button type="button" className="flex w-full items-center justify-between gap-3 rounded-xl px-2 py-2 font-semibold text-cyan" onClick={() => setAdvanced(v => !v)} aria-expanded={advanced}>
               <span className="flex items-center gap-2"><SlidersHorizontal className="size-5" /> Configurações avançadas</span>
               {advanced ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
