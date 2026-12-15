@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
-import { ArrowUpRight, Globe, Lock } from "lucide-react";
+import { ArrowUpRight, Globe } from "lucide-react";
 import { useReadyGuest, guestPortrait } from "@/lib/uno/guest";
 import { useLanguage } from "@/lib/uno/i18n";
 import { PlayerAvatar } from "@/components/uno/PlayerAvatar";
@@ -23,7 +23,7 @@ function trackSpotlight(e:PointerEvent<HTMLElement>){
 }
 
 function GamePicker(){
-  const {guest,isDev}=useReadyGuest();const {language,toggleLanguage}=useLanguage();
+  const {guest}=useReadyGuest();const {language,toggleLanguage}=useLanguage();
   const en=language==="en";const [profile,setProfile]=useState(false);
   return <div className="universe-hall relative isolate min-h-dvh overflow-x-clip bg-[#08080a] text-white">
     <div className="universe-backdrop" aria-hidden="true"><div className="universe-stars"/><img className="universe-black-hole" src="/universe-black-hole.svg" alt="" draggable={false}/></div>
@@ -50,15 +50,9 @@ function GamePicker(){
         <Link to="/uno" aria-label="UNO Pro" className="universe-card universe-rise group" style={cardStyle("124 98 255",280)}>
           <GameCardBody art={<img src="/logo-uno-pro.webp" alt="UNO Pro" className="universe-card-logo" draggable={false}/>}/>
         </Link>
-        {isDev ? (
-          <Link to="/dos" aria-label="DOS Pro" className="universe-card universe-rise group" style={cardStyle("249 115 22",340)}>
-            <DosComingSoon en={en}/>
-          </Link>
-        ) : (
-          <div role="group" aria-label={en?"DOS Pro — Coming soon":"DOS Pro — Em Breve"} data-locked="" className="universe-card universe-rise cursor-not-allowed" style={cardStyle("249 115 22",340)}>
-            <DosComingSoon en={en}/>
-          </div>
-        )}
+        <Link to="/dos" search={{}} aria-label="DOS Pro" className="universe-card universe-rise group" style={cardStyle("249 115 22",340)}>
+          <GameCardBody art={<DosLogo className="universe-card-logo"/>}/>
+        </Link>
         <Link to="/no-mercy" search={{}} aria-label="UNO No Mercy" className="universe-card universe-rise group" style={cardStyle("225 29 72",400)}>
           <GameCardBody art={<img src="/logo-uno-no-mercy.webp" alt="UNO No Mercy" className="universe-card-logo" draggable={false}/>}/>
         </Link>
@@ -79,7 +73,3 @@ function GameCardBody({art,badge,playable=true}:{art:ReactNode;badge?:ReactNode;
   </div>;
 }
 
-function DosComingSoon({en}:{en:boolean}){
-  return <GameCardBody art={<DosLogo className="universe-card-logo"/>} playable={false}
-    badge={<span className="universe-soon"><Lock className="size-3" aria-hidden/>{en?"Coming soon":"Em Breve"}</span>}/>;
-}

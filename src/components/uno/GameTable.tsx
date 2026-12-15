@@ -70,9 +70,24 @@ export type TableVariant = {
   thunderEffect?: (seed:number,card:string)=>ReactNode;
   handFace?: (card:string)=>string;
   overlay?: ReactNode;
+  /** "pro" keeps the classic UNO Pro look (throw flights, deal show, table polish) for a variant. */
+  look?: "pro";
+  /** Replaces the single draw/discard stack; receives the card hidden under a flight in progress. */
+  center?: (cover:{pile?:number|undefined;card:string}|null)=>ReactNode;
+  /** Cards (multiset) temporarily lifted out of the hand, for example into a selection tray. */
+  hidden?: string[];
+  /** Tapping a hand card calls this instead of playing it. */
+  onCard?: (card:string)=>void;
+  turnMs?: number;
+  callLabel?: string;
+  catchLabel?: string;
+  callHint?: string;
+  catchHint?: string;
+  debtHint?: ReactNode;
 };
 export function GameTable({ state, busy, actions, notices, variant }: { state: RoomState; busy: boolean; actions: GameActions; notices?: ReactNode; variant?: TableVariant }) {
   const Face=variant?.Card??UnoCard, Back=variant?.Back??CardBack;
+  const pro=!variant||variant.look==="pro";
   const game = state.game!;
   const {language,tr}=useLanguage();
   const me = state.me;
@@ -85,7 +100,7 @@ export function GameTable({ state, busy, actions, notices, variant }: { state: R
   const dealing=clock<dealEnd;
   // UNO Pro deals in six seconds: shuffle, dealing flights, then the first card is revealed.
   // No Mercy keeps its own eight-second opening.
-  const dealDuration=variant?8000:PRO_DEAL.total;
+  const dealDuration=pro?PRO_DEAL.total:8000;
   const dealElapsed=Math.max(0,dealDuration-(dealEnd-clock));
 
   const lastMoveId=useRef<number|null>(null);
@@ -98,7 +113,7 @@ export function GameTable({ state, busy, actions, notices, variant }: { state: R
   useEffect(()=>{if(!landing)return;const t=setTimeout(()=>setLanding(v=>v===landing?null:v),800);return()=>clearTimeout(t);},[landing]);
   useEffect(()=>{if(!splash)return;const t=setTimeout(()=>setSplash(v=>v===splash?null:v),1550);return()=>clearTimeout(t);},[splash]);
   const [cutFlights,setCutFlights]=useState<Array<{id:number;by:string;name:string;card:string;mirrorAs:string|null|undefined;fromX:number;fromY:number;nearX:number;nearY:number;toX:number;toY:number;size:number;angle:number}>>([]);
-  const [pileCover,setPileCover]=useState<{id:number;card:string}|null>(null);
+  const [pileCover,setPileCover]=useState<{id:number;card:string;pile?:number|undefined}|null>(null);
   const [impact,setImpact]=useState<{id:number;card:string}|null>(null);
   const [storm,setStorm]=useState<{id:number;card:string}|null>(null);
   const hasThunder=!!variant?.thunderEffect;
@@ -117,7 +132,7 @@ export function GameTable({ state, busy, actions, notices, variant }: { state: R
     try{localStorage.setItem("unopro.hand.order",handOrder);localStorage.setItem("unopro.hand.style",handStyle);}catch{/* Private browsing */}
   },[handOrder,handStyle]);
   const handFan=handStyle==="fan";
-  const clockDeadlineMs=20000;
+  const clockDeadlineMs=variant?.turnMs??20000;
   useEffect(()=>{const t=setInterval(()=>setClock(Date.now()),dealing?40:350);return()=>clearInterval(t);},[dealing]);
   useEffect(()=>()=>{for(const timer of motionTimers.current.values())clearTimeout(timer);},[]);
   const byId = useMemo(() => new Map(state.members.map((m) => [m.id, m])), [state.members]);
@@ -134,6 +149,11 @@ export function GameTable({ state, busy, actions, notices, variant }: { state: R
       ?col(a)-col(b)||rank(a)-rank(b)
       :rank(a)-rank(b)||col(a)-col(b));
   },[game.my_hand,handOrder,variant]);
+  const shown=useMemo(()=>{
+    if(!variant?.hidden?.length)return hand;
+    const left=[...variant.hidden];
+    return hand.filter(c=>{const i=left.indexOf(c);if(i<0)return true;left.splice(i,1);return false;});
+  },[hand,variant?.hidden]);
 
   // Opponents in seat order, starting with whoever plays after me.
   const opponents = useMemo(() => {
@@ -151,12 +171,12 @@ export function GameTable({ state, busy, actions, notices, variant }: { state: R
   const seatById=new Map(seats.map(p=>[p.id,p]));
   const dealOrder=game.turn_order;
   const totalDeal=dealOrder.length*state.room.initial_cards;
-  const dealStep=variant?6100/Math.max(1,totalDeal):(PRO_DEAL.dealEnd-PRO_DEAL.dealStart-PRO_DEAL.flight)/Math.max(1,totalDeal);
-  const completed=variant
+  const dealStep=!pro?6100/Math.max(1,totalDeal):(PRO_DEAL.dealEnd-PRO_DEAL.dealStart-PRO_DEAL.flight)/Math.max(1,totalDeal);
+  const completed=!pro
     ?Math.max(0,Math.min(totalDeal,Math.floor((dealElapsed-1000-260)/dealStep)+1))
     :Math.max(0,Math.min(totalDeal,Math.floor((dealElapsed-PRO_DEAL.dealStart-PRO_DEAL.flight)/dealStep)+1));
   const visibleCount=(id:string,full:number)=>!dealing?full:Math.max(0,Math.min(full,Math.ceil((completed-dealOrder.indexOf(id))/Math.max(1,dealOrder.length))));
-  const flightCards=dealing&&variant?Array.from({length:totalDeal},(_,i)=>i).flatMap(i=>{
+  const flightCards=dealing&&!pro?Array.from({length:totalDeal},(_,i)=>i).flatMap(i=>{
     const age=dealElapsed-1000-i*dealStep;
     const target=seatById.get(dealOrder[i%dealOrder.length]??"");
     if(!target||age<0||age>260)return [];
@@ -203,11 +223,11 @@ export function GameTable({ state, busy, actions, notices, variant }: { state: R
     setRecentDraw({card:d.card,nonce:d.nonce,at:new Date(d.at).getTime()});
 
   },[game.last_draw?.nonce]);
-  const freshIndex=recentDraw?hand.lastIndexOf(recentDraw.card):-1;
+  const freshIndex=recentDraw?shown.lastIndexOf(recentDraw.card):-1;
   const replacement=game.machine_gun_new;
   const replacementAt=replacement?new Date(replacement.at).getTime():0;
   const replacementIndex=replacement&&clock-replacementAt<6500&&clock>=replacementAt
-    ?hand.lastIndexOf(replacement.card):-1;
+    ?shown.lastIndexOf(replacement.card):-1;
   const detectiveActive=!!game.detective&&clock<new Date(game.detective.expires_at).getTime()&&!detectiveDismissed;
   const detectiveColorOpen=!!game.detective_pending_color&&!game.detective_pending_target&&
     (!game.detective||clock>=new Date(game.detective.expires_at).getTime()||detectiveDismissed);
@@ -279,7 +299,7 @@ export function GameTable({ state, busy, actions, notices, variant }: { state: R
     const timer=setTimeout(()=>setClock(Date.now()),Math.max(0,placementExpires-(Date.now()-serverOffset))+5);
     return ()=>clearTimeout(timer);
   },[showPlacement,placementExpires,serverOffset]);
-  const remaining=Math.min(20,Math.max(0,Math.ceil((deadline-serverClock)/1000)));
+  const remaining=Math.min(clockDeadlineMs/1000,Math.max(0,Math.ceil((deadline-serverClock)/1000)));
   const hasNoDrawResponse=pending>0&&(game.can_answer_draw===false||
     (game.can_answer_draw===undefined&&!!game.pending_draw_deadline&&
     new Date(game.pending_draw_deadline).getTime()-new Date(game.turn_started_at).getTime()<10000));
@@ -310,8 +330,9 @@ export function GameTable({ state, busy, actions, notices, variant }: { state: R
     if(!arrivals.length)return;
     const discard=document.querySelector<HTMLElement>("[data-discard-pile]");
     if(!discard)return;
-    const d=discard.getBoundingClientRect();
     for(const m of arrivals){
+      const target=m.pile!=null?document.querySelector<HTMLElement>(`[data-discard-pile="${m.pile}"]`)??discard:discard;
+      const d=target.getBoundingClientRect();
       if(m.cut&&animatedCutMoves.current.has(m.id))continue;
       if(m.cut&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches){
         animatedCutMoves.current.add(m.id);
@@ -350,12 +371,12 @@ export function GameTable({ state, busy, actions, notices, variant }: { state: R
         source=Array.from(document.querySelectorAll<HTMLElement>("[data-player-seat]"))
           .find(el=>el.dataset['playerSeat']===m.by)?.querySelector<HTMLElement>("[data-seat-cards]")??null;
       }
-      const r=source?.getBoundingClientRect()??discard.getBoundingClientRect();
+      const r=source?.getBoundingClientRect()??d;
       const item={id:m.id,card:m.card,mirrorAs:m.mirror_as,
         fromX:r.left+r.width/2-35,fromY:r.top+r.height/2-52,
         toX:d.left+d.width/2-35,toY:d.top+d.height/2-52,flip:m.by!==me};
-      setFlights(v=>[...v,item]);
-      setPileCover({id:m.id,card:m.previous_top});
+      const launch=()=>{setFlights(v=>[...v,item]);setPileCover({id:m.id,card:m.previous_top,pile:m.pile});};
+      if(m.delay){const wait=setTimeout(launch,m.delay);motionTimers.current.set(-1e9-m.id,wait);}else launch();
       const timer=setTimeout(()=>{
         setFlights(v=>v.filter(x=>x.id!==m.id));
         if(m.lightning&&hasThunder){setStorm({id:m.id,card:m.card});sfx("thunder");}
@@ -369,7 +390,7 @@ export function GameTable({ state, busy, actions, notices, variant }: { state: R
         }
         setPileCover(v=>v?.id===m.id?null:v);
         motionTimers.current.delete(m.id);
-      },1000);
+      },1000+(m.delay??0));
       motionTimers.current.set(m.id,timer);
     }
   },[game.card_moves,me,serverOffset,hasThunder]);
@@ -404,6 +425,7 @@ export function GameTable({ state, busy, actions, notices, variant }: { state: R
     }
   },[game.draw_moves,me,isSpectator,serverOffset]);
   function onCard(c: string) {
+    if(variant?.onCard){variant.onCard(c);return;}
     if(variant){if(canPlay(c))actions.play(c);else{sfx("error");toast.error(tr("Essa carta não pode ser jogada agora."));}return;}
     if(dealing||game.detective_pending_player||game.wild_color_pending_player)return;
     if(!myTurn&&!isSpectator&&state.room.rules.cut&&!nine&&!busy){
@@ -427,7 +449,7 @@ export function GameTable({ state, busy, actions, notices, variant }: { state: R
   }
 
   return (
-    <main data-my-turn={myTurn?"true":"false"} data-current-color={game.current_color} data-dealing={dealing?"true":"false"} data-deal-phase={dealing&&!variant?(dealElapsed<PRO_DEAL.dealStart?"shuffle":dealElapsed<PRO_DEAL.dealEnd?"deal":"reveal"):undefined} data-power-shake={splash&&["skip","draw4","draw5","bomb"].includes(splash.kind)?"true":"false"} className={cn("uno-game uno-photo-game mx-auto flex w-full min-h-0 flex-1 flex-col overflow-hidden px-2",roundEnding&&"pointer-events-none",variant&&"mercy-photo-game")} data-table-variant={variant?"mercy":"uno"}>
+    <main data-my-turn={myTurn?"true":"false"} data-current-color={game.current_color} data-dealing={dealing?"true":"false"} data-deal-phase={dealing&&pro?(dealElapsed<PRO_DEAL.dealStart?"shuffle":dealElapsed<PRO_DEAL.dealEnd?"deal":"reveal"):undefined} data-power-shake={splash&&["skip","draw4","draw5","bomb"].includes(splash.kind)?"true":"false"} className={cn("uno-game uno-photo-game mx-auto flex w-full min-h-0 flex-1 flex-col overflow-hidden px-2",roundEnding&&"pointer-events-none",!pro&&"mercy-photo-game")} data-table-variant={pro?"uno":"mercy"} data-variant-look={variant?.look}>
       {state.room.sandbox&&<div className="relative z-30 mb-2 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-violet-400/45 bg-violet-500/15 px-3 py-2 text-xs">
         <p className="font-bold text-violet-100">SANDBOX · Você controla {byId.get(me)?.nickname??"Jogador"}.
           <span className="ml-1 font-normal">Toque no status do outro jogador para trocar de mão.</span>
@@ -516,6 +538,7 @@ export function GameTable({ state, busy, actions, notices, variant }: { state: R
           <Ban className="uno-central-skip-icon size-24 animate-pop"/>
         </div>}
         <div className="uno-stack relative z-10 flex items-center gap-4 sm:gap-8">
+          {variant?.center?variant.center(pileCover):<>
           <DeckVortex/>
           {variant&&pending>0&&<div className="mercy-pile-debt" role="status" aria-live="polite">{pending>0&&<div key={pending} data-draw-total className="uno-debt-badge pointer-events-none shrink-0 rounded-xl border px-2.5 py-0.5 font-display text-lg font-black tabular-nums text-white" aria-label={`${pending} cartas de come acumuladas`}>+{pending}</div>}</div>}
           {!variant&&pending>0&&<div className="uno-pile-debt" role="status" aria-live="polite">
@@ -560,6 +583,7 @@ export function GameTable({ state, busy, actions, notices, variant }: { state: R
               <div className="absolute inset-[var(--discard-padding)] z-20"><Face card={pileCover.card} size="lg" className="uno-center-card" /></div>
             )}
           </div>
+          </>}
 
         {/* Reserve this area solely for the end-turn button. No action text or draw shortcut here. */}
         {myTurn&&(!variant||variant.canEnd)&&<div className="uno-turn-controls uno-under-piles">
@@ -571,10 +595,10 @@ export function GameTable({ state, busy, actions, notices, variant }: { state: R
         </div>}
         </div>
       </section>
-      {dealing&&variant&&<div className="uno-deal-flights" aria-hidden="true">
+      {dealing&&!pro&&<div className="uno-deal-flights" aria-hidden="true">
         {flightCards.map(f=><div key={f.i} className="uno-deal-card" style={{left:f.x+"%",top:f.y+"%",transform:`translate(-50%,-50%) rotate(${f.rotation}deg) scale(${f.scale})`}}><Back size="sm"/></div>)}
       </div>}
-      {dealing&&!variant&&<ProDealShow key={dealEnd} dealEnd={dealEnd} total={totalDeal} step={dealStep}
+      {dealing&&pro&&<ProDealShow key={dealEnd} dealEnd={dealEnd} total={totalDeal} step={dealStep}
         targets={Array.from({length:totalDeal},(_,i)=>{const t=seatById.get(dealOrder[i%dealOrder.length]??"");return t?{x:t.x,y:t.y}:{x:50,y:90};})}
         elapsed={dealElapsed} language={language} Back={Back}/>}
       </div>
@@ -594,8 +618,8 @@ export function GameTable({ state, busy, actions, notices, variant }: { state: R
             {!variant?.sandbox&&<p className="mt-1 text-sm text-warning">{language==="en"
               ?`Automatic draw in ${debtRemaining}s if you do not counter.`
               :`Compra automática em ${debtRemaining}s se você não revidar.`}</p>}
-            {variant&&!hasNoDrawResponse&&<p data-mercy-draw-preview data-lethal={myCount+pending>=25} className="mercy-draw-preview">{language==="en"?"After drawing:":"Se comprar:"} <strong>{myCount+pending>=25?(language==="en"?"Death":"Morte"):(myCount+pending)+(language==="en"?" cards":" cartas")}</strong></p>}
-            {variant&&<p className="text-sm font-bold text-warning">{language==="en"?"Counter with +":"Rebata com +"}{variant.minimum}{language==="en"?" or more":" ou mais"}</p>}
+            {variant?.debtHint!==undefined?variant.debtHint:<>{variant&&!hasNoDrawResponse&&<p data-mercy-draw-preview data-lethal={myCount+pending>=25} className="mercy-draw-preview">{language==="en"?"After drawing:":"Se comprar:"} <strong>{myCount+pending>=25?(language==="en"?"Death":"Morte"):(myCount+pending)+(language==="en"?" cards":" cartas")}</strong></p>}
+            {variant&&<p className="text-sm font-bold text-warning">{language==="en"?"Counter with +":"Rebata com +"}{variant.minimum}{language==="en"?" or more":" ou mais"}</p>}</>}
             {lockedDebtColor&&<p className="mt-2 flex items-center justify-center gap-1.5 rounded-lg border border-warning/35 bg-warning/10 px-2 py-2 text-xs font-bold text-warning">
               <LockKeyhole className="size-4 shrink-0"/>
               {game.pending_uncounterable
@@ -701,22 +725,22 @@ export function GameTable({ state, busy, actions, notices, variant }: { state: R
             </button>
           }/>}
           <Button variant="glass" className="h-9 shrink-0 rounded-xl px-2 text-xs sm:px-3"
-            onClick={()=>{if(busy||dealing)return;if(!game.can_catch_uno){toast.info(language==="en"?"DESUNO: you can only catch players who have held one card for at least 4 seconds without calling UNO.":"DESUNO: só é possível denunciar quem está há pelo menos 4 segundos com uma carta sem gritar UNO.");return;}actions.catchUno();}}
-            title="Desuno: denuncie quem está há 4 segundos com uma carta sem gritar UNO."
-            aria-label="Desuno">
-            <ShieldAlert className="size-4 shrink-0"/><span>Desuno</span>
+            onClick={()=>{if(busy||dealing)return;if(!game.can_catch_uno){if(variant?.catchHint){toast.info(variant.catchHint);return;}toast.info(language==="en"?"DESUNO: you can only catch players who have held one card for at least 4 seconds without calling UNO.":"DESUNO: só é possível denunciar quem está há pelo menos 4 segundos com uma carta sem gritar UNO.");return;}actions.catchUno();}}
+            title={variant?.catchHint??"Desuno: denuncie quem está há 4 segundos com uma carta sem gritar UNO."}
+            aria-label={variant?.catchLabel??"Desuno"}>
+            <ShieldAlert className="size-4 shrink-0"/><span>{variant?.catchLabel??"Desuno"}</span>
           </Button>
-          <Button variant="glass" className="h-9 shrink-0 rounded-xl px-2 text-xs sm:px-3" onClick={()=>{if(busy||dealing)return;if(!canUno){toast.info(language==="en"?"UNO: press when you have one card (or two before playing your second-to-last).":"UNO: aperte quando estiver com uma carta (ou duas antes de jogar a penúltima).");return;}actions.uno();}} aria-label="Gritar UNO">
-            <Megaphone className="size-4 shrink-0"/><span>UNO</span>
+          <Button variant="glass" className="h-9 shrink-0 rounded-xl px-2 text-xs sm:px-3" onClick={()=>{if(busy||dealing)return;if(!canUno){if(variant?.callHint){toast.info(variant.callHint);return;}toast.info(language==="en"?"UNO: press when you have one card (or two before playing your second-to-last).":"UNO: aperte quando estiver com uma carta (ou duas antes de jogar a penúltima).");return;}actions.uno();}} aria-label={"Gritar "+(variant?.callLabel??"UNO")}>
+            <Megaphone className="size-4 shrink-0"/><span>{variant?.callLabel??"UNO"}</span>
           </Button>
         </div>
         
         <div ref={handViewportRef} aria-label={variant?(language==="en"?"Hand cards":"Cartas da mão"):undefined} className={cn("uno-hand-scroll mt-1 min-w-0 overflow-y-hidden overflow-x-auto px-1 pb-1 pt-1",handFan?"uno-fan-scroll":"no-scrollbar")}>
           {handFan?
             <div className="uno-hand-fan relative mx-auto h-full w-full" style={{minWidth:`calc(var(--uno-hand-col) * ${Math.max(1,1.35+(myCount-1)*.57)})`}}>
-              {hand.slice(0,visibleCount(me,myCount)).map((c,i)=>{
+              {shown.slice(0,visibleCount(me,shown.length)).map((c,i)=>{
                 const ok=canPlay(c);
-                const count=Math.max(1,hand.length);
+                const count=Math.max(1,shown.length);
                 const angle=(i-(count-1)/2)*Math.min(5.5,68/Math.max(1,count-1));
                 const arc=Math.pow((i-(count-1)/2)/Math.max(1,count/2),2);
                 return <button key={c+"-"+i} data-hand-card={c} type="button"
@@ -732,7 +756,7 @@ export function GameTable({ state, busy, actions, notices, variant }: { state: R
             </div>:
             <div className="uno-hand-grid mx-auto grid w-max grid-flow-row gap-x-1.5 gap-y-1"
               style={{gridTemplateColumns:`repeat(${columnCount}, var(--uno-hand-col))`,gridTemplateRows:`repeat(${handRows}, calc(var(--uno-hand-col) * 1.5))`}}>
-              {hand.slice(0,visibleCount(me,myCount)).map((c,i)=>{
+              {shown.slice(0,visibleCount(me,shown.length)).map((c,i)=>{
                 const ok=canPlay(c);
                 return <button key={c+"-"+i} data-hand-card={c} type="button" onClick={()=>onCard(c)} aria-label={(variant?variant.label(variant.handFace?.(c)??c):cardLabel(c,game.last_wild))+(myTurn&&ok?" — jogável":"")} aria-disabled={!ok}
                   className={cn("uno-hand-button relative shrink-0 rounded-[12%] transition-all hover:z-10 hover:-translate-y-1 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan",myTurn&&played.length===0?(ok?"shadow-glow-cyan":"opacity-65"):"",i===freshIndex&&recentDraw&&clock-recentDraw.at<8000&&"uno-recently-drawn",i===replacementIndex&&"uno-machine-new-card")}>
@@ -746,7 +770,7 @@ export function GameTable({ state, busy, actions, notices, variant }: { state: R
       {flights.length>0&&(
         <div className="pointer-events-none fixed inset-0 z-[60]" aria-hidden>
           {flights.map(f=>(
-            variant?<div key={f.id} className="uno-play-flight" style={{
+            !pro?<div key={f.id} className="uno-play-flight" style={{
               "--start-x":f.fromX+"px","--start-y":f.fromY+"px",
               "--mid-x":(f.fromX+f.toX)/2+"px","--mid-y":((f.fromY+f.toY)/2-52)+"px",
               "--end-x":f.toX+"px","--end-y":f.toY+"px",

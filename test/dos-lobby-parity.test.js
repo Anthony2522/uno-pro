@@ -4,6 +4,6 @@ test("DOS and UNO use the same lobby controls, header, join code and room dialog
  const uno=read("src/routes/uno.tsx"),dos=read("src/routes/dos.tsx"),header=read("src/components/uno/AppHeader.tsx"),create=read("src/components/uno/CreateRoomDialog.tsx");
  for(const source of [uno,dos])for(const c of ["LobbyHero","AppHeader","JoinByCode","CreateRoomDialog"])assert.ok(source.includes("<"+c),c);
  assert.match(dos,/<LobbyRoomList/);assert.match(read("src/components/uno/PublicRooms.tsx"),/<LobbyRoomList/);
- assert.match(header,/game==="dos"/);assert.match(create,/capacity=dosCreate\?4:20/);assert.match(dos,/dosCreate=/);
+ assert.match(header,/game==="dos"/);assert.match(create,/capacity=dosCreate\?10:20/);assert.match(dos,/dosCreate=/);
  assert.match(dos,/<DialogContent className="dos-theme glass-strong/);
 });

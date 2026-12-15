@@ -165,10 +165,10 @@ try{
     const page=await pageFor(identity,{width:390,height:844});
     try{
       await page.goto(origin+"/",{waitUntil:"domcontentloaded"});
-      await page.getByText("Em Breve",{exact:true}).waitFor({state:"visible"});
+      // DOS Pro is finished: every player gets the hub link, without a "Coming soon" badge.
       const dosLink=page.getByRole("link",{name:"DOS Pro",exact:true});
-      if(allowed)await dosLink.waitFor({state:"visible"});
-      else assert.equal(await dosLink.count(),0);
+      await dosLink.waitFor({state:"visible"});
+      assert.equal(await page.getByText("Em Breve",{exact:true}).count(),0);
       const badge=page.getByText("Acesso desenvolvedor",{exact:true});
       assert.equal(await badge.count(),0,"Developer label must not appear in the hub");
       await page.getByRole("button",{name:identity.nickname,exact:true}).click();
@@ -185,16 +185,11 @@ try{
       await profile.waitFor({state:"hidden"});
       assert.equal(await badge.count(),0,"Developer label must disappear when profile closes");
       const response=await page.request.post(origin+"/api/rpc/dos_list",{data:{p_token:identity.token}});
-      assert.equal(response.status(),allowed?200:403);
-      if(!allowed){
-        await page.goto(origin+"/dos?room=D123456",{waitUntil:"domcontentloaded"});
-        await page.getByRole("heading",{name:"DOS Pro — Em Breve"}).waitFor({state:"visible"});
-        assert.equal(await page.getByRole("button",{name:"Criar sala",exact:true}).count(),0);
-      }
+      assert.equal(response.status(),200);
     }finally{await page.close();}
   }
   for(const route of ["/uno","/dos"]){
-    const page=await pageFor(route==="/dos"?developer:guest,{width:390,height:844});
+    const page=await pageFor(guest,{width:390,height:844});
     try{
       await page.goto(origin+route,{waitUntil:"domcontentloaded"});
       const create=page.getByRole("button",{name:"Criar sala",exact:true}).first();

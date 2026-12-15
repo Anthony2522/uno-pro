@@ -15,14 +15,17 @@ import {startLocalSolo} from "@/lib/uno/offlineRuntime";
 import {useLanguage} from "@/lib/uno/i18n";
 import {MercyRulesFields} from "@/components/mercy/MercyRulesFields";
 import {DEFAULT_RULES as MERCY_DEFAULTS,type MercyRules} from "../../../server/noMercy.js";
+import {DosRulesFields} from "@/components/dos/DosRulesFields";
+import {DEFAULT_RULES as DOS_DEFAULTS,type DosRules} from "../../../server/dos.js";
 
-export type DosCreateSettings={name:string;max:number;isPublic:boolean;easyBots:number;hardBots:number;offline:boolean};
-export type MercyCreateSettings=DosCreateSettings & {rules:MercyRules;winners:number};
+type BaseCreateSettings={name:string;max:number;isPublic:boolean;easyBots:number;hardBots:number;offline:boolean};
+export type DosCreateSettings=BaseCreateSettings & {rules:DosRules;winners:number};
+export type MercyCreateSettings=BaseCreateSettings & {rules:MercyRules;winners:number};
 export function CreateRoomDialog({ open, onOpenChange, offline=false, dosCreate, mercyCreate }: { open: boolean; onOpenChange: (o: boolean) => void; offline?:boolean;dosCreate?:(settings:DosCreateSettings)=>Promise<void>;mercyCreate?:(settings:MercyCreateSettings)=>Promise<void> }) {
   const { guest, resetSession } = useReadyGuest();
   const {language}=useLanguage();
   const navigate = useNavigate();
-  const capacity=dosCreate?4:20;
+  const capacity=dosCreate?10:20;
   const [name, setName] = useState("");
   const [isPublic, setIsPublic] = useState(true);
   const [max, setMax] = useState(6);
@@ -33,6 +36,7 @@ export function CreateRoomDialog({ open, onOpenChange, offline=false, dosCreate,
   const [advanced, setAdvanced] = useState(false);
   const [rules, setRules] = useState<RuleSettings>({ repeat:true,sequence:true,nine:true,cut:true,stack:true });
   const [mercyRules,setMercyRules]=useState<MercyRules>({...MERCY_DEFAULTS});
+  const [dosRules,setDosRules]=useState<DosRules>({...DOS_DEFAULTS});
   const [cards,setCards]=useState<CardSettings>({...DEFAULT_CARD_SETTINGS});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -44,6 +48,7 @@ export function CreateRoomDialog({ open, onOpenChange, offline=false, dosCreate,
       setAdvanced(false);
       setStartingCards(mercyCreate?7:8);
       setMercyRules({...MERCY_DEFAULTS});
+      setDosRules({...DOS_DEFAULTS});
       setMax(dosCreate?4:6);
       setEasyBots(offline?0:1);
       setHardBots(offline?2:1);
@@ -73,7 +78,7 @@ export function CreateRoomDialog({ open, onOpenChange, offline=false, dosCreate,
     setError(null);
     try {
       if(mercyCreate){await mercyCreate({name:clean,max:totalPlayers,isPublic,easyBots,hardBots,offline,rules:mercyRules,winners});onOpenChange(false);return;}
-      if(dosCreate){await dosCreate({name:clean,max:totalPlayers,isPublic,easyBots,hardBots,offline});onOpenChange(false);return;}
+      if(dosCreate){await dosCreate({name:clean,max:totalPlayers,isPublic,easyBots,hardBots,offline,rules:dosRules,winners:Math.min(winners,Math.max(1,totalPlayers-1))});onOpenChange(false);return;}
       const code=offline ? startLocalSolo(guest.nickname,{name:clean,maxPlayers:totalPlayers,easyBots,hardBots,startingCards,winners,rules,cards}) :
         (await api.createRoom(guest.token, clean, isPublic, max, rules, startingCards, winners, cards)).code;
       onOpenChange(false);
@@ -206,7 +211,11 @@ export function CreateRoomDialog({ open, onOpenChange, offline=false, dosCreate,
             <button type="button" className="flex w-full items-center justify-between gap-3 rounded-xl px-2 py-2 font-semibold text-cyan" onClick={()=>setAdvanced(v=>!v)} aria-expanded={advanced}><span className="flex items-center gap-2"><SlidersHorizontal className="size-5"/> Configurações avançadas</span>{advanced?<ChevronUp className="size-4"/>:<ChevronDown className="size-4"/>}</button>
             {advanced&&<div className="mt-3 border-t border-glass-border pt-3"><MercyRulesFields rules={mercyRules} onChange={setMercyRules}/></div>}
           </div></>}
-          {!dosCreate&&<fieldset className="space-y-2">
+          {dosCreate&&<div className="rounded-2xl border border-glass-border bg-navy/40 p-3">
+            <button type="button" className="flex w-full items-center justify-between gap-3 rounded-xl px-2 py-2 font-semibold text-cyan" onClick={()=>setAdvanced(v=>!v)} aria-expanded={advanced}><span className="flex items-center gap-2"><SlidersHorizontal className="size-5"/> Configurações avançadas</span>{advanced?<ChevronUp className="size-4"/>:<ChevronDown className="size-4"/>}</button>
+            {advanced&&<div className="mt-3 border-t border-glass-border pt-3"><DosRulesFields rules={dosRules} onChange={setDosRules}/></div>}
+          </div>}
+          {<fieldset className="space-y-2">
             <legend className="text-sm font-medium">Quantidade de vencedores</legend>
             <select value={winners} onChange={e=>setWinners(Number(e.target.value))}
               className="h-11 w-full rounded-xl border border-glass-border bg-navy px-3 text-foreground"
