@@ -12,7 +12,7 @@ export function ProLobbyHero({nickname,art,onCreate,onJoin,onOffline,onSandbox,o
     <div className="pro-hero-bg" aria-hidden/>
     {activeRoom&&<button type="button" onClick={onResume} className="pro-resume">
       <span className="pro-live-dot" aria-hidden/>
-      <span className="min-w-0 truncate">Você ainda está na sala {activeRoom} — voltar</span>
+      <span className="min-w-0 flex-1">Você ainda está na sala {activeRoom} — voltar</span>
       <ArrowRight className="size-4 shrink-0"/>
     </button>}
     <div className="relative grid items-center gap-8 md:grid-cols-[minmax(0,1fr)_minmax(16rem,22rem)] lg:gap-12">

@@ -29,10 +29,10 @@ function GamePicker(){
     <div className="universe-backdrop" aria-hidden="true"><div className="universe-stars"/><img className="universe-black-hole" src="/universe-black-hole.svg" alt="" draggable={false}/></div>
     <header className="universe-header relative z-10">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-5 py-4 sm:px-8 sm:py-5">
-        <div className="flex items-center gap-3"><span className="universe-mark" aria-hidden/><span className="font-display text-[0.78rem] font-bold tracking-[0.28em] sm:text-sm">UNO UNIVERSE</span></div>
+        <div className="flex min-w-0 items-center gap-2.5 sm:gap-3"><span className="universe-mark shrink-0" aria-hidden/><span className="whitespace-nowrap font-display text-[0.72rem] font-bold tracking-[0.24em] sm:text-sm sm:tracking-[0.28em]">UNO UNIVERSE</span></div>
         <div className="flex items-center gap-2">
           <button type="button" onClick={toggleLanguage} className="universe-chip h-10 gap-1.5 px-3 text-xs font-bold tracking-[0.14em]" aria-label={en?"Mudar para português":"Switch to English"}><Globe className="size-3.5 opacity-70" aria-hidden/>{en?"PT":"EN"}</button>
-          <button type="button" onClick={()=>setProfile(true)} className="universe-chip h-10 gap-2 pl-1 pr-3.5"><PlayerAvatar id={guest.guest_id} name={guest.nickname} size="sm" portrait={guestPortrait(guest)}/><span className="max-w-28 truncate text-sm font-semibold sm:max-w-36">{guest.nickname}</span></button>
+          <button type="button" onClick={()=>setProfile(true)} className="universe-chip h-10 shrink-0 gap-2 pl-1 pr-1 sm:pr-3.5"><PlayerAvatar id={guest.guest_id} name={guest.nickname} size="sm" portrait={guestPortrait(guest)}/><span className="sr-only sm:not-sr-only sm:max-w-36 sm:truncate sm:text-sm sm:font-semibold">{guest.nickname}</span></button>
         </div>
       </div>
     </header>
