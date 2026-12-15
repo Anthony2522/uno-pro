@@ -84,6 +84,8 @@ export type TableVariant = {
   callHint?: string;
   catchHint?: string;
   debtHint?: ReactNode;
+  /** Rendered between the table and the hand, for example a selection tray. */
+  aboveHand?: ReactNode;
 };
 export function GameTable({ state, busy, actions, notices, variant }: { state: RoomState; busy: boolean; actions: GameActions; notices?: ReactNode; variant?: TableVariant }) {
   const Face=variant?.Card??UnoCard, Back=variant?.Back??CardBack;
@@ -687,6 +689,7 @@ export function GameTable({ state, busy, actions, notices, variant }: { state: R
           data-urgent={ownTurnSeconds<=5?"true":"false"}>{variant?.sandbox?"∞":<>{ownTurnSeconds}<span>s</span></>}</div>}
       </div>
       {/* Spectators watch the table without a hand or playable controls. */}
+      {!isSpectator&&variant?.aboveHand}
       {isSpectator ? <div className="mx-auto w-full rounded-xl border border-glass-border bg-navy/80 px-4 py-4 text-center text-sm text-muted-foreground">{variant?.spectatorNotice??(language==="en"?"You are watching this match. You can join the next round if a seat opens up.":"Você está assistindo à partida. Sua vez de jogar será na próxima rodada, quando houver vaga.")}</div> : <section data-my-hand aria-label="Sua mão" className={cn("uno-hand shrink-0 z-20 -mx-2 border-t border-glass-border bg-navy/90 px-2 pb-[max(0.3rem,env(safe-area-inset-bottom))] pt-1 backdrop-blur-xl sm:mx-0 sm:rounded-t-3xl sm:border-x",handRows===1?"uno-hand-single":"uno-hand-double",handFan&&"uno-hand-fan-mode")}>
         {myTurn&&<div className="uno-local-flames" aria-hidden="true">{Array.from({length:12},(_,i)=><i key={i} style={{"--flame-i":i,"--flame-delay":`${-(i%5)*.29}s`,"--flame-height":`${34+(i*17)%45}px`} as CSSProperties}/>)}</div>}
         <div className="uno-hand-toolbar grid grid-cols-[auto_auto_minmax(0,1fr)_auto_auto] items-center gap-1 px-1 sm:gap-2">

@@ -24,7 +24,7 @@ export type View={ids:string[];players:DosPlayer[];rules:DosRules;phase:Phase;tu
   winners:string[];winnersTarget:number;placement:string[];winner:string|null;out:string[];
   effects:DosEffect[];cardMoves:CardMove[];drawMoves:Array<{id:number;to:string;n:number;at:number}>;lastTurn:{by:string;cards:Array<{pile:number;cards:string[]}>;at:number}|null;timeouts:Record<string,number>};
 export const COLORS:Color[];
-export const MAX_PLAYERS:number,MIN_CARDS:number,MAX_CARDS:number,TURN_MS:number,DEAL_MS:number,DOS_GRACE_MS:number,ACCOMPLICE_LIMIT:number,ISOLATION_LIMIT:number,TRES_ROUNDS:number;
+export const MAX_PLAYERS:number,MIN_CARDS:number,MAX_CARDS:number,TURN_MS:number,TRES_TURN_MS:number,DEAL_MS:number,DOS_GRACE_MS:number,ACCOMPLICE_LIMIT:number,ISOLATION_LIMIT:number,TRES_ROUNDS:number;
 export const DEFAULT_RULES:Readonly<DosRules>;
 export function deck():string[];
 export function colorOf(c:string):Color|null;
@@ -44,4 +44,5 @@ export function publicView(state:State,id:string):View;
 export function viewState(view:View,id:string):unknown;
 export function evaluatePlay(state:unknown,id:string,pile:number,cards:string[]):PlayResult|string;
 export function checkPlay(state:unknown,id:string,pile:number,cards:string[]):PlayResult;
+export function legalPlays(state:State,id:string,pile:PileView|{id:number;value:number|null},hand:string[]):Array<{pile:number;cards:string[];res:PlayResult}>;
 export function botAction(state:State,id:string,rng?:()=>number,hard?:boolean):Action|null;
