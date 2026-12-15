@@ -32,7 +32,7 @@ function GamePicker(){
         <div className="flex items-center gap-3"><span className="universe-mark" aria-hidden/><span className="font-display text-[0.78rem] font-bold tracking-[0.28em] sm:text-sm">UNO UNIVERSE</span></div>
         <div className="flex items-center gap-2">
           <button type="button" onClick={toggleLanguage} className="universe-chip h-10 gap-1.5 px-3 text-xs font-bold tracking-[0.14em]" aria-label={en?"Mudar para português":"Switch to English"}><Globe className="size-3.5 opacity-70" aria-hidden/>{en?"PT":"EN"}</button>
-          <button type="button" onClick={()=>setProfile(true)} className="universe-chip h-10 gap-2 pl-1 pr-1 sm:pr-3.5" aria-label="Meu perfil"><PlayerAvatar id={guest.guest_id} name={guest.nickname} size="sm" portrait={guestPortrait(guest)}/><span className="hidden max-w-32 truncate text-sm font-semibold sm:inline">{guest.nickname}</span></button>
+          <button type="button" onClick={()=>setProfile(true)} className="universe-chip h-10 gap-2 pl-1 pr-3.5"><PlayerAvatar id={guest.guest_id} name={guest.nickname} size="sm" portrait={guestPortrait(guest)}/><span className="max-w-28 truncate text-sm font-semibold sm:max-w-36">{guest.nickname}</span></button>
         </div>
       </div>
     </header>
@@ -48,7 +48,7 @@ function GamePicker(){
       </div>
       <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6" onPointerMove={trackSpotlight}>
         <Link to="/uno" aria-label="UNO Pro" className="universe-card universe-rise group" style={cardStyle("124 98 255",280)}>
-          <GameCardBody art={<img src="/logo-uno-pro.webp" alt="UNO Pro" className="universe-card-logo" draggable={false}/>} title="UNO Pro" tagline={en?"UNO upgraded with new cards and rules.":"O UNO melhorado, com cartas e regras novas."} tags={["Online","Bots","Sandbox"]} cta={en?"Play":"Jogar"}/>
+          <GameCardBody art={<img src="/logo-uno-pro.webp" alt="UNO Pro" className="universe-card-logo" draggable={false}/>}/>
         </Link>
         {isDev ? (
           <Link to="/dos" aria-label="DOS Pro" className="universe-card universe-rise group" style={cardStyle("249 115 22",340)}>
@@ -60,7 +60,7 @@ function GamePicker(){
           </div>
         )}
         <Link to="/no-mercy" search={{}} aria-label="UNO No Mercy" className="universe-card universe-rise group" style={cardStyle("225 29 72",400)}>
-          <GameCardBody art={<img src="/logo-uno-no-mercy.webp" alt="UNO No Mercy" className="universe-card-logo" draggable={false}/>} title="UNO No Mercy" tagline={en?"Relentless attacks, combos and eliminations.":"Ataques implacáveis, combos e eliminações."} tags={["Online","Bots","Sandbox"]} cta={en?"Play":"Jogar"}/>
+          <GameCardBody art={<img src="/logo-uno-no-mercy.webp" alt="UNO No Mercy" className="universe-card-logo" draggable={false}/>}/>
         </Link>
       </div>
       <p className="mt-14 flex items-center justify-center gap-3 text-center text-[0.68rem] font-semibold uppercase tracking-[0.3em] text-white/40"><span className="h-px w-8 bg-white/15" aria-hidden/>{en?"More games coming":"Mais jogos futuramente"}<span className="h-px w-8 bg-white/15" aria-hidden/></p>
@@ -69,27 +69,17 @@ function GamePicker(){
   </div>;
 }
 
-function GameCardBody({art,title,tagline,tags,cta,badge}:{art:ReactNode;title:string;tagline:string;tags:string[];cta?:string;badge?:ReactNode}){
-  return <>
-    <div className="universe-card-stage">
-      <div className="universe-card-glow" aria-hidden/>
-      {badge}
-      <div className="universe-card-art">{art}</div>
-    </div>
-    <div className="universe-card-meta">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h3 className="font-display text-lg font-bold tracking-[-0.02em]">{title}</h3>
-          <p className="mt-1 text-sm leading-snug text-white/60">{tagline}</p>
-        </div>
-        {cta&&<span className="universe-cta" aria-hidden><span className="universe-cta-label">{cta}</span><ArrowUpRight className="size-4 shrink-0"/></span>}
-      </div>
-      <ul className="mt-4 flex flex-wrap gap-1.5">{tags.map(t=><li key={t} className="universe-tag">{t}</li>)}</ul>
-    </div>
-  </>;
+// Cards show only the game's logo (no text) on a lit stage; the arrow chip invites the click.
+function GameCardBody({art,badge,playable=true}:{art:ReactNode;badge?:ReactNode;playable?:boolean}){
+  return <div className="universe-card-stage">
+    <div className="universe-card-glow" aria-hidden/>
+    {badge}
+    <div className="universe-card-art">{art}</div>
+    {playable&&<span className="universe-cta" aria-hidden><ArrowUpRight className="size-4"/></span>}
+  </div>;
 }
 
 function DosComingSoon({en}:{en:boolean}){
-  return <GameCardBody art={<DosLogo className="universe-card-logo"/>} title="DOS Pro" tagline={en?"Number sums and color bonuses.":"Combinações por soma e bônus de cor."} tags={[en?"2–4 players":"2–4 jogadores"]}
+  return <GameCardBody art={<DosLogo className="universe-card-logo"/>} playable={false}
     badge={<span className="universe-soon"><Lock className="size-3" aria-hidden/>{en?"Coming soon":"Em Breve"}</span>}/>;
 }

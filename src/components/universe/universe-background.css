@@ -55,7 +55,7 @@
   box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 40px 80px -30px rgb(var(--accent) / .45),0 0 0 1px rgb(var(--accent) / .2); }
 .universe-card:hover::before, .universe-card:focus-visible::before { opacity:1; }
 .universe-card:focus-visible { outline:2px solid #fff; outline-offset:3px; }
-.universe-card-stage { position:relative; display:grid; place-items:center; aspect-ratio:16/10; padding:1.25rem 1.75rem; overflow:hidden;
+.universe-card-stage { position:relative; display:grid; place-items:center; aspect-ratio:5/4; padding:1.75rem 2rem; overflow:hidden;
   background:radial-gradient(120% 90% at 50% 110%,rgb(var(--accent) / .38),transparent 60%),linear-gradient(180deg,rgba(10,10,16,.2),rgba(10,10,16,.65)); }
 .universe-card-stage::before { content:""; position:absolute; inset:0; opacity:.35;
   background-image:linear-gradient(rgba(255,255,255,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.06) 1px,transparent 1px);
@@ -64,18 +64,13 @@
   background:rgb(var(--accent) / .45); filter:blur(48px); opacity:.55; transition:opacity .5s,transform .6s; }
 .universe-card:hover .universe-card-glow { opacity:.85; transform:translate(-50%,-50%) scale(1.12); }
 .universe-card-art { position:relative; z-index:1; width:100%; height:100%; display:grid; place-items:center; }
-.universe-card-logo { width:100%; height:100%; max-height:11rem; object-fit:contain; filter:drop-shadow(0 18px 28px rgba(0,0,0,.6));
+.universe-card-logo { width:100%; height:100%; max-height:13rem; object-fit:contain; filter:drop-shadow(0 18px 28px rgba(0,0,0,.6));
   transition:transform .7s cubic-bezier(.2,.8,.2,1); }
 .universe-card:hover .universe-card-logo { transform:translateY(-4px) scale(1.05); }
-.universe-card-meta { position:relative; z-index:3; padding:1.1rem 1.35rem 1.3rem; border-top:1px solid rgba(255,255,255,.07); background:rgba(7,7,11,.6); }
-.universe-tag { padding:.22rem .6rem; border-radius:999px; border:1px solid rgba(255,255,255,.1); background:rgba(255,255,255,.04);
-  font-size:.68rem; font-weight:700; letter-spacing:.06em; color:rgba(255,255,255,.68); }
-.universe-cta { display:inline-flex; align-items:center; justify-content:center; gap:.35rem; height:2.25rem; min-width:2.25rem; padding:0 .6rem; flex-shrink:0;
-  border-radius:999px; border:1px solid rgba(255,255,255,.16); background:rgba(255,255,255,.06); color:#fff;
-  transition:background .35s,border-color .35s,padding .45s cubic-bezier(.2,.8,.2,1); }
-.universe-cta-label { max-width:0; overflow:hidden; white-space:nowrap; font-size:.8rem; font-weight:800; opacity:0; transition:max-width .45s cubic-bezier(.2,.8,.2,1),opacity .3s; }
-.universe-card:hover .universe-cta, .universe-card:focus-visible .universe-cta { background:rgb(var(--accent)); border-color:rgb(var(--accent)); padding:0 .9rem; }
-.universe-card:hover .universe-cta-label, .universe-card:focus-visible .universe-cta-label { max-width:5rem; opacity:1; }
+.universe-cta { position:absolute; right:1rem; bottom:1rem; z-index:3; display:grid; place-items:center; width:2.5rem; height:2.5rem; border-radius:999px;
+  border:1px solid rgba(255,255,255,.16); background:rgba(8,8,12,.55); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); color:#fff;
+  transition:background .35s,border-color .35s,transform .45s cubic-bezier(.2,.8,.2,1); }
+.universe-card:hover .universe-cta, .universe-card:focus-visible .universe-cta { background:rgb(var(--accent)); border-color:rgb(var(--accent)); transform:rotate(45deg) scale(1.06); }
 .universe-soon { position:absolute; left:1rem; top:1rem; z-index:4; display:inline-flex; align-items:center; gap:.4rem; padding:.35rem .7rem; border-radius:999px;
   border:1px solid rgba(255,255,255,.18); background:rgba(0,0,0,.55); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
   font-size:.66rem; font-weight:800; letter-spacing:.2em; text-transform:uppercase; color:#fff; }
@@ -86,12 +81,8 @@
 @media(max-width:639px) {
   .universe-black-hole { width:760px; right:auto; left:50%; top:-45px; transform:translateX(-50%); opacity:.72; animation:none; }
   .universe-backdrop::after { background:linear-gradient(180deg,rgba(4,4,7,.25),rgba(4,4,7,.56) 30%,#040407 78%); }
-  .universe-card-stage { aspect-ratio:16/9; }
-  .universe-card-logo { max-height:9rem; }
-}
-@media(hover:none) {
-  .universe-cta { background:rgb(var(--accent)); border-color:rgb(var(--accent)); padding:0 .9rem; }
-  .universe-cta-label { max-width:5rem; opacity:1; }
+  .universe-card-stage { aspect-ratio:16/10; padding:1.25rem 1.5rem; }
+  .universe-card-logo { max-height:10rem; }
 }
 @media(prefers-reduced-motion:reduce) {
   .universe-hall a, .universe-card, .universe-card * { transition:none; }
