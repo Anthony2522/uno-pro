@@ -204,6 +204,27 @@ try{
       console.log("Shared lobby and create dialog verified",route);
     }finally{await page.close();}
   }
+  // TEMP: print screenshots to the log for review, then stop.
+  for(const viewport of [{width:390,height:844},{width:1440,height:900}]){
+    for(const route of ["/","/uno"]){
+      const page=await pageFor(guest,viewport);
+      await page.goto(origin+route,{waitUntil:"domcontentloaded"});
+      await page.waitForTimeout(2500);
+      const buf=await page.screenshot({type:"jpeg",quality:62,fullPage:true});
+      const b=buf.toString("base64");const tag=route.replace(/\//g,"_")+"-"+viewport.width;
+      for(let i=0;i<b.length;i+=6000)console.log("SHOT "+tag+" "+String(i/6000).padStart(4,"0")+" "+b.slice(i,i+6000));
+      await page.close();
+    }
+  }
+  if(process.env.TEMP_HOVER!=="0"){
+    const page=await pageFor(guest,{width:1440,height:900});
+    await page.goto(origin+"/",{waitUntil:"domcontentloaded"});await page.waitForTimeout(2000);
+    await page.getByRole("link",{name:"UNO Pro",exact:true}).hover();await page.waitForTimeout(900);
+    const b=(await page.screenshot({type:"jpeg",quality:62})).toString("base64");
+    for(let i=0;i<b.length;i+=6000)console.log("SHOT hover-1440 "+String(i/6000).padStart(4,"0")+" "+b.slice(i,i+6000));
+    await page.close();
+  }
+  await browser.close();server.close();process.exit(0);
   // Verify actual browser integration of the third game, not just its engine.
   {
     const page=await pageFor(guest,{width:390,height:844});
