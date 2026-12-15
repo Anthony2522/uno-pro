@@ -37,3 +37,12 @@ test("old first-edition DOS snapshots are discarded safely",()=>{
   assert.equal(dosRooms.get("DABCDEF").game,null);
   dosRooms.clear();
 });
+test("DOS Pro host can delete their own room, others cannot",()=>{
+  dosRooms.clear();
+  const room=dosRpc("dos_create",{name:"Minha DOS",public:false,max:4},a,false,0);
+  dosRpc("dos_join",{code:room.code},b);
+  assert.throws(()=>dosRpc("dos_delete",{code:room.code},b),/DEV_ACCESS_DENIED/);
+  dosRpc("dos_delete",{code:room.code},a);
+  assert.equal(dosRooms.has(room.code),false);
+  dosRooms.clear();
+});

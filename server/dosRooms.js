@@ -51,7 +51,7 @@ export function dosRpc(fn,args,profile,isDev=false,now=Date.now()){
     dosRooms.set(code,r);return view(r,id);
   }
   const r=dosRooms.get(cleanCode(args.code));if(!r)fail("ROOM_NOT_FOUND",404);
-  if(fn==="dos_delete"){if(!isDev||!r.public)fail("DEV_ACCESS_DENIED",403);dosRooms.delete(r.code);return null;}
+  if(fn==="dos_delete"){if(r.host!==id&&(!isDev||!r.public))fail("DEV_ACCESS_DENIED",403);dosRooms.delete(r.code);return null;}
   let member=r.players.find(p=>p.id===id);
   if(fn==="dos_join"){
     if(!member){
