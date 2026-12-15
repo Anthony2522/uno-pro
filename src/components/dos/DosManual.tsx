@@ -1,3 +1,4 @@
+import type {ReactNode} from "react";
 import {BookOpen} from "lucide-react";
 import {Button} from "@/components/ui/button";
 import {Dialog,DialogTrigger,DialogContent,DialogHeader,DialogTitle,DialogDescription} from "@/components/ui/dialog";
@@ -17,6 +18,14 @@ const CARDS:Array<[string,string,string]>=[
   ["B","Bomba: cada adversário compra duas cartas.","Bomb: every opponent draws two cards."],
   ["N","Negação: cancela uma dívida, um bloqueio ou uma restrição contra você. Gasta sua vez.","Negation: cancels a debt, a block or a restriction against you. It uses your turn."],
   ["Q","Espelho: copia o último coringa jogado.","Mirror: copies the last wild played."],
+];
+const BASIC:Array<[string,string,string]>=[
+  ["rD","+2: o próximo jogador compra duas cartas ou rebate.","+2: the next player draws two or answers."],
+  ["gD4","+4 colorido: o próximo compra quatro ou rebate.","Colored +4: the next player draws four or answers."],
+  ["bS","Bloqueio: o próximo jogador perde a vez.","Block: the next player loses the turn."],
+  ["yR","Inversão: inverte o sentido do jogo.","Reverse: changes the direction of play."],
+  ["W","Coringa: escolha a cor deste descarte.","Wild: choose this pile's color."],
+  ["W4","Coringa +4: escolha a cor; o próximo compra quatro ou rebate.","Wild +4: choose the color; the next player draws four or answers."],
 ];
 export function DosManual({en}:{en:boolean}){
   const t=(pt:string,eng:string)=>en?eng:pt;
@@ -46,6 +55,23 @@ export function DosManual({en}:{en:boolean}){
         <section className="space-y-3"><h3 className="font-display text-base font-bold text-foreground">{t("Cartas","Cards")}</h3>
           {CARDS.map(([card,pt,eng])=><div key={card} className="flex items-center gap-3"><DosCard card={card} size="sm"/><p className={p}>{en?eng:pt}</p></div>)}
           <p className={p}>{t("Também valem Bloqueio, Inversão, +2, +4 colorido, Coringa e Coringa +4. Com dois descartes bloqueados para você, você perde a vez.","Block, Reverse, +2, colored +4, Wild and Wild +4 are also in the deck. If both piles are closed to you, you lose the turn.")}</p></section>
+      </div>
+    </DialogContent>
+  </Dialog>;
+}
+/** Card meanings for the special cards currently in the hand (UNO Pro hand toolbar). */
+export function DosHandGuide({cards,trigger,en}:{cards:string[];trigger:ReactNode;en:boolean}){
+  const t=(pt:string,eng:string)=>en?eng:pt;
+  const sym=(c:string)=>/^[rygb]/.test(c)?c.slice(1):c;
+  const have=new Set(cards.map(sym));
+  const list=[...CARDS,...BASIC].filter(([card])=>have.has(sym(card)));
+  return <Dialog>
+    <DialogTrigger asChild>{trigger}</DialogTrigger>
+    <DialogContent className="dos-theme glass-strong flex max-h-[85dvh] flex-col overflow-hidden rounded-3xl border-glass-border sm:max-w-md">
+      <DialogHeader className="shrink-0"><DialogTitle>{t("O que minhas cartas fazem?","What do my cards do?")}</DialogTitle><DialogDescription>{t("Só as cartas especiais da sua mão.","Only the special cards in your hand.")}</DialogDescription></DialogHeader>
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1 text-sm text-muted-foreground">
+        {list.length?list.map(([card,pt,eng])=><div key={card} className="flex items-center gap-3"><DosCard card={card} size="sm"/><p className="leading-relaxed">{en?eng:pt}</p></div>)
+          :<p>{t("Sem cartas especiais agora. Números combinam por cor ou número, e podem formar somas, sequências e repetições.","No special cards right now. Numbers match by color or number and can form sums, sequences and repeats.")}</p>}
       </div>
     </DialogContent>
   </Dialog>;

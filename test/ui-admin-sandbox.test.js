@@ -335,7 +335,7 @@ test("seat names stay in their own fixed label and scroll only when the actual t
 
 test("opponent ring always displays the standard 20-second window, regardless of real debt deadline",()=>{
   const board=read("src/components/uno/GameTable.tsx");
-  assert.match(board,/const clockDeadlineMs=20000;/);
+  assert.match(board,/const clockDeadlineMs=variant\?\.turnMs\?\?20000;/);
   assert.match(board,/const normalDeadline=new Date\(game\.turn_started_at\)\.getTime\(\)\+clockDeadlineMs;/);
   assert.match(board,/const visualTurnProgress=Math\.max\(0,Math\.min\(100,\(normalDeadline-serverClock\)\/clockDeadlineMs\*100\)\);/);
   assert.match(board,/const ownTurnSeconds=pending>0&&game\.pending_draw_deadline&&played\.length===0\?debtRemaining:remaining;/);
@@ -395,7 +395,7 @@ test("a cut animation is consumed once per public card-move ID",()=>{
 
 test("procedural arena keeps vortex with both piles and avoids pointer interception",()=>{
   const board=read("src/components/uno/GameTable.tsx"),css=read("src/styles.css");
-  assert.match(board,/<ArenaStars\/>/);assert.match(board,/uno-stack[^\n]*\n\s*<DeckVortex\/>/);
+  assert.match(board,/<ArenaStars\/>/);assert.match(board,/uno-stack[^\n]*\n[^\n]*variant\?\.center\?[^\n]*<>\n\s*<DeckVortex\/>/);
   assert.doesNotMatch(css,/url\('\/game-table(?:-hd)?\.webp'\)/);
   assert.match(css,/uno-deck-vortex\{[^}]*pointer-events:none/);
   assert.match(css,/uno-star-heading 150s linear infinite/);
