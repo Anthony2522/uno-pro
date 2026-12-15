@@ -1391,10 +1391,10 @@ export function proRpc(fn,args={}){
     const result=originalRpc(fn,args),g=r.game;
     r.winners_target=Math.min(r.winners_target??2,g.turn_order.length-1);
     Object.assign(g,{turn_cards:[],turn_mode:null,turn_step:0,pending_draw:0,pending_draw_deadline:null,pending_uncounterable:false,pending_source:null,nine:null,effects:[],event_seq:0,last_draw_by_id:{},draw_nonce:0,bot_cut:null,bot_move:null,visual_until:0,offline_since:null,card_moves:[],card_move_seq:0,draw_moves:[],draw_move_seq:0,public_history:{},turn_start_color:g.current_color,winners_target:r.winners_target,placement_notice:null,round_ends_at:null,timeout_counts:{},private_notices:{},private_notice_seq:0,powerless_target:null,powerless_remaining:[],last_wild:null,mirror_played_as:null,roach_chains:{},lock_target:null,lock_color:null,lock_remaining:[],shields:{},swords:{},turn_sword_bonus:0,pending_sword_bonus:0,pending_sword_source:null,solo_paused_at:null,solo_recovery_until:null,solo_force_pause:false,beer_remaining:[],beer_resolving:false,beer_due:null,vortex_queue:null,wild_pending_color:null,wild_pending_since:null,detective_pending_color:null,detective_pending_target:null,detective_target_since:null,machine_gun_hits:[],machine_gun_new_by_id:{},machine_gun_seq:0,skip_reaction:null,skip_carry:0});
-    // New game clients opt into a synchronized eight-second opening. Legacy engine
+    // New game clients opt into a synchronized six-second opening. Legacy engine
     // callers retain immediate starts for backwards compatibility.
     if(args.p_deal_animation===true){
-      g.deal_ends_at=clock()+8000;
+      g.deal_ends_at=clock()+6000;
       g.turn_started_at=g.deal_ends_at;
       g.cut_open_at=g.deal_ends_at+CUT_DELAY_MS;
     }

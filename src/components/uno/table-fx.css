@@ -85,7 +85,7 @@
 .uno-power-reverse svg{width:100%;height:100%;overflow:visible;}
 .uno-power-splash[data-kind=draw2back] .uno-power-reverse{width:clamp(190px,58vw,270px);opacity:.85;}
 .uno-power-wheel{width:clamp(140px,44vw,210px);aspect-ratio:1;border-radius:50%;background:conic-gradient(#ff4d4d 0 25%,#ffd23f 0 50%,#2fd67a 0 75%,#3d8bff 0);border:4px solid #fff;box-shadow:0 0 0 6px rgba(10,14,40,.7),0 0 40px rgba(192,132,252,.8);animation:uno-power-wheel 1.5s cubic-bezier(.2,.8,.25,1) both;}
-.uno-power-splash[data-kind=draw4] .uno-power-wheel,.uno-power-splash[data-kind=draw5] .uno-power-wheel{width:clamp(220px,72vw,300px);opacity:.92;-webkit-mask:radial-gradient(circle,transparent 64%,#000 65%);mask:radial-gradient(circle,transparent 64%,#000 65%);}
+.uno-power-splash[data-kind=draw4] .uno-power-wheel,.uno-power-splash[data-kind=draw5] .uno-power-wheel,.uno-power-splash[data-kind=double] .uno-power-wheel{width:clamp(220px,72vw,300px);opacity:.92;-webkit-mask:radial-gradient(circle,transparent 64%,#000 65%);mask:radial-gradient(circle,transparent 64%,#000 65%);}
 .uno-power-caption{display:flex;flex-direction:column;align-items:center;gap:3px;translate:-50% 0;top:clamp(78px,24vw,118px)!important;white-space:nowrap;animation:uno-power-caption 1.5s ease-out both;}
 .uno-power-caption strong{font:1000 clamp(20px,6.6vw,30px)/1 var(--font-display,system-ui);letter-spacing:.02em;color:#fff;padding:6px 16px 7px;border-radius:999px;background:linear-gradient(135deg,rgba(12,16,48,.95),rgba(28,20,70,.95));border:2px solid var(--fx-main);box-shadow:0 0 22px var(--fx-glow),0 6px 18px rgba(0,0,0,.55);text-shadow:0 0 12px var(--fx-glow);}
 .uno-power-caption span{font-size:12px;font-weight:700;color:#e8ecff;padding:3px 10px;border-radius:999px;background:rgba(8,12,36,.82);max-width:86vw;overflow:hidden;text-overflow:ellipsis;}
@@ -101,6 +101,37 @@
 @keyframes uno-power-wheel{0%{transform:rotate(-540deg) scale(.5)}60%{transform:rotate(10deg) scale(1)}100%{transform:rotate(0) scale(1.08)}}
 @keyframes uno-power-caption{0%,10%{opacity:0;transform:translateY(14px) scale(.9)}22%{opacity:1;transform:translateY(0) scale(1.04)}30%,80%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-6px)}}
 
+/* Each power has its own motion inside the badge. */
+.uno-power-icon>*{animation:var(--icon-motion,none);}
+.uno-power-splash[data-kind=lock]{--icon-motion:uno-icon-lock 1.5s cubic-bezier(.3,1.4,.4,1) both;}
+.uno-power-splash[data-kind=lock] .uno-power-icon{animation:uno-icon-lock-ring 1.5s ease-out both;}
+.uno-power-splash[data-kind=bomb]{--icon-motion:uno-icon-bomb 1.5s ease-in-out both;}
+.uno-power-splash[data-kind=detective]{--icon-motion:uno-icon-scan 1.5s ease-in-out both;}
+.uno-power-splash[data-kind=powerless]{--icon-motion:uno-icon-flicker 1.5s steps(1,end) both;}
+.uno-power-splash[data-kind=machinegun]{--icon-motion:uno-icon-recoil 1.5s linear both;}
+.uno-power-splash[data-kind=vortex]{--icon-motion:uno-icon-spin 1.5s cubic-bezier(.3,.6,.3,1) both;}
+.uno-power-splash[data-kind=beer]{--icon-motion:uno-icon-wobble 1.5s ease-in-out both;}
+.uno-power-splash[data-kind=shield]{--icon-motion:uno-icon-shield 1.5s ease-out both;}
+.uno-power-splash[data-kind=sword]{--icon-motion:uno-icon-slash 1.5s cubic-bezier(.3,1.3,.4,1) both;}
+.uno-power-splash[data-kind=negation]{--icon-motion:uno-icon-negate 1.5s ease-out both;}
+.uno-power-splash[data-kind=roach]{--icon-motion:uno-icon-scuttle 1.5s steps(8,end) both;}
+.uno-power-splash[data-kind=mirror]{--icon-motion:uno-icon-mirror 1.5s ease-in-out both;}
+.uno-power-splash[data-kind=lock] .uno-power-icon,.uno-power-splash[data-kind=negation] .uno-power-icon,.uno-power-splash[data-kind=mirror] .uno-power-icon{overflow:hidden;}
+@keyframes uno-icon-lock{0%,18%{transform:translateY(-38%) rotate(-12deg)}34%{transform:translateY(4%) rotate(0)}40%{transform:translateY(-3%)}46%,100%{transform:none}}
+@keyframes uno-icon-lock-ring{0%,32%{box-shadow:0 0 0 6px rgba(10,14,40,.7),0 0 34px var(--fx-glow)}38%{box-shadow:0 0 0 6px rgba(10,14,40,.7),0 0 0 16px var(--fx-soft),0 0 60px var(--fx-glow)}60%,100%{box-shadow:0 0 0 6px rgba(10,14,40,.7),0 0 34px var(--fx-glow)}}
+@keyframes uno-icon-bomb{0%,20%{transform:scale(1)}30%{transform:scale(1.12) rotate(-6deg)}40%{transform:scale(.95) rotate(6deg)}50%{transform:scale(1.18) rotate(-4deg)}60%{transform:scale(1.35);filter:brightness(2.2)}70%,100%{transform:scale(1);filter:none}}
+@keyframes uno-icon-scan{0%,15%{transform:translateX(0)}30%{transform:translateX(-18%)}50%{transform:translateX(18%)}70%{transform:translateX(-10%)}85%,100%{transform:none}}
+@keyframes uno-icon-flicker{0%,20%{opacity:1}24%{opacity:.15}28%{opacity:1}34%{opacity:.25}38%,100%{opacity:1}}
+@keyframes uno-icon-recoil{0%,15%{transform:none}20%,30%,40%,50%,60%{transform:translateX(-7%)}25%,35%,45%,55%,65%,100%{transform:none}}
+@keyframes uno-icon-spin{0%{transform:rotate(-540deg) scale(.4)}60%,100%{transform:rotate(0) scale(1)}}
+@keyframes uno-icon-wobble{0%,15%{transform:none}30%{transform:rotate(-14deg)}45%{transform:rotate(11deg)}60%{transform:rotate(-7deg)}75%,100%{transform:none}}
+@keyframes uno-icon-shield{0%,15%{transform:scale(.7)}30%{transform:scale(1.15);filter:drop-shadow(0 0 14px #fff)}50%,100%{transform:none}}
+@keyframes uno-icon-slash{0%,15%{transform:rotate(-80deg) scale(.8)}32%{transform:rotate(20deg) scale(1.15)}45%,100%{transform:none}}
+@keyframes uno-icon-negate{0%,15%{transform:scale(1.6);opacity:0}30%{transform:scale(.9);opacity:1}40%,100%{transform:none}}
+@keyframes uno-icon-scuttle{0%{transform:translateX(-30%) rotate(-8deg)}25%{transform:translateX(20%) rotate(8deg)}50%{transform:translateX(-10%) rotate(-6deg)}75%,100%{transform:none}}
+@keyframes uno-icon-mirror{0%,15%{transform:scaleX(1)}35%{transform:scaleX(-1)}55%,100%{transform:scaleX(1)}}
+@media(prefers-reduced-motion:reduce){.uno-power-icon>*,.uno-power-splash[data-kind=lock] .uno-power-icon{animation:none;}}
+
 /* Heavier hits shake the table. */
 .uno-game[data-power-shake=true] .uno-photo-arena{animation:uno-arena-shake .5s ease-out both;}
 @keyframes uno-arena-shake{0%,100%{translate:0 0}15%{translate:-6px 3px}30%{translate:6px -3px}45%{translate:-4px 2px}60%{translate:3px -1px}80%{translate:-1px 0}}
@@ -114,7 +145,7 @@
 
 /* ---------- Layout polish (UNO Pro table only) ---------- */
 /* Discard pile: a soft halo in the current color, so the active color reads at a glance. */
-[data-table-variant=uno] .uno-discard-frame{box-shadow:0 0 0 1px rgba(255,255,255,.25),0 0 26px var(--uno-fx-shadow),0 0 70px color-mix(in srgb,var(--uno-fx-main) 35%,transparent),0 10px 24px rgba(0,0,0,.55);transition:box-shadow .5s ease;}
+[data-table-variant=uno] .uno-discard-frame{background:var(--uno-fx-main);outline-color:color-mix(in srgb,var(--uno-fx-main) 55%,white);transition:background .45s ease,box-shadow .5s ease,outline-color .45s ease;box-shadow:0 0 0 4px var(--uno-fx-main),0 0 26px var(--uno-fx-shadow),0 0 70px color-mix(in srgb,var(--uno-fx-main) 35%,transparent),0 10px 24px rgba(0,0,0,.55);}
 [data-table-variant=uno] .uno-discard-frame::before{content:"";position:absolute;inset:-34%;z-index:-1;border-radius:50%;pointer-events:none;background:radial-gradient(circle,color-mix(in srgb,var(--uno-fx-main) 38%,transparent),transparent 65%);animation:uno-color-breathe 3.2s ease-in-out infinite;}
 @keyframes uno-color-breathe{0%,100%{opacity:.55;transform:scale(.94)}50%{opacity:.95;transform:scale(1.04)}}
 [data-table-variant=uno] .uno-purchase-pile .uno-center-card{filter:drop-shadow(0 8px 14px rgba(0,0,0,.55));}
@@ -148,4 +179,65 @@
 @keyframes uno-clock-urgent{0%,100%{transform:scale(1)}50%{transform:scale(1.08);box-shadow:0 0 18px #ff4d4d}}
 @media(prefers-reduced-motion:reduce){
   [data-table-variant=uno] .uno-discard-frame::before,[data-table-variant=uno] .uno-turn-clock[data-urgent=true],[data-table-variant=uno][data-my-turn=true] [data-draw-pile]:not(:disabled) .uno-center-card.relative{animation:none;}
+}
+
+/* ---------- Draw-battle counter above the piles ---------- */
+/* One compact row; drawn above the seat ring so an active top seat never hides it. */
+[data-table-variant=uno] .uno-table:has(.uno-pile-debt){z-index:5;}
+.uno-pile-debt{position:absolute;left:50%;bottom:calc(100% + 8px);translate:-50% 0;z-index:16;pointer-events:none;display:flex;align-items:center;gap:6px;white-space:nowrap;padding:3px 4px 3px 10px;border-radius:999px;background:rgba(8,10,36,.9);border:1px solid rgba(255,140,140,.45);box-shadow:0 4px 14px rgba(0,0,0,.55);}
+.uno-pile-debt-label{font-size:9px;font-weight:900;letter-spacing:.12em;line-height:1.05;color:#ffe3e3;white-space:normal;width:min-content;text-align:right;}
+.uno-pile-debt .uno-debt-badge{min-width:58px;text-align:center;font-size:clamp(22px,7vw,30px)!important;line-height:1.05;padding:1px 12px 3px!important;border-radius:999px;border-width:2px;animation:uno-debt-bump .55s cubic-bezier(.2,.9,.3,1.4) both,uno-debt-heat 1.4s ease-in-out .55s infinite;}
+@keyframes uno-debt-bump{0%{transform:scale(1.9);filter:brightness(2);opacity:.2}55%{transform:scale(.92);opacity:1}100%{transform:scale(1);filter:none}}
+@keyframes uno-debt-heat{0%,100%{box-shadow:0 0 18px var(--uno-fx-shadow),inset 0 0 12px rgba(0,0,0,.25)}50%{box-shadow:0 0 34px var(--uno-fx-shadow),0 0 60px var(--uno-fx-shadow),inset 0 0 12px rgba(0,0,0,.25)}}
+@media(max-height:620px){.uno-pile-debt .uno-debt-badge{font-size:20px!important}}
+@media(prefers-reduced-motion:reduce){.uno-pile-debt .uno-debt-badge{animation:none}}
+
+/* ---------- UNO Pro opening deal (6 s) ---------- */
+.uno-pro-deal{position:absolute;inset:0;z-index:12;pointer-events:none;overflow:visible;}
+.uno-pro-deal-halo{position:absolute;left:var(--deck-x);top:var(--deck-y);width:min(60vw,260px);aspect-ratio:1;translate:-50% -50%;border-radius:50%;
+  background:radial-gradient(circle,rgba(168,85,247,.45),rgba(34,211,238,.18) 45%,transparent 70%);animation:uno-deal-halo 6s ease-in-out both;}
+@keyframes uno-deal-halo{0%{opacity:0;scale:.4}12%{opacity:1;scale:1}80%{opacity:.8;scale:1.05}100%{opacity:0;scale:1.3}}
+.uno-pro-deal-shuffle{position:absolute;left:var(--deck-x);top:var(--deck-y);width:0;height:0;animation:uno-deal-shuffle-out 1.25s ease-in both;}
+@keyframes uno-deal-shuffle-out{0%,85%{opacity:1}100%{opacity:0}}
+.uno-pro-deal-half{position:absolute;left:0;top:0;translate:-50% -50%;filter:drop-shadow(0 4px 8px rgba(0,0,0,.6));}
+.uno-pro-deal-half>*{width:clamp(30px,9vw,48px)!important;}
+.uno-pro-deal-left{animation:uno-deal-riffle-l 1.1s cubic-bezier(.4,0,.2,1) both;}
+.uno-pro-deal-right{animation:uno-deal-riffle-r 1.1s cubic-bezier(.4,0,.2,1) both;}
+@keyframes uno-deal-riffle-l{
+  0%{transform:translateY(-40px) scale(.4) rotate(-20deg);opacity:0}
+  15%{transform:none;opacity:1}
+  35%{transform:translateX(-34px) rotate(calc(-14deg + var(--k) * 4deg)) translateY(calc(var(--k) * -3px))}
+  55%{transform:translateX(-6px) rotate(-3deg) translateY(calc(var(--k) * -2px))}
+  72%{transform:translateX(-30px) rotate(calc(-12deg + var(--k) * 4deg))}
+  92%,100%{transform:translateY(calc(var(--k) * -1.5px));opacity:1}}
+@keyframes uno-deal-riffle-r{
+  0%{transform:translateY(-40px) scale(.4) rotate(20deg);opacity:0}
+  15%{transform:none;opacity:1}
+  35%{transform:translateX(34px) rotate(calc(14deg - var(--k) * 4deg)) translateY(calc(var(--k) * -3px))}
+  55%{transform:translateX(6px) rotate(3deg) translateY(calc(var(--k) * -2px))}
+  72%{transform:translateX(30px) rotate(calc(12deg - var(--k) * 4deg))}
+  92%,100%{transform:translateY(calc(var(--k) * -1.5px + 1px));opacity:1}}
+.uno-pro-deal-card{position:absolute;left:var(--deck-x);top:var(--deck-y);translate:-50% -50%;opacity:0;will-change:left,top,transform;
+  filter:drop-shadow(0 0 6px rgba(34,211,238,.7)) drop-shadow(0 4px 6px rgba(0,0,0,.55));
+  animation:uno-deal-fly .52s cubic-bezier(.33,.0,.2,1) both;}
+.uno-pro-deal-card>*{width:clamp(26px,8vw,44px)!important;}
+@keyframes uno-deal-fly{
+  0%{left:var(--deck-x);top:var(--deck-y);transform:rotate(0) scale(1);opacity:1}
+  50%{left:var(--mid-x);top:var(--mid-y);transform:rotate(calc(var(--spin) * .6)) scale(1.12);opacity:1}
+  88%{opacity:1}
+  100%{left:var(--to-x);top:var(--to-y);transform:rotate(var(--spin)) scale(.55);opacity:0}}
+.uno-pro-deal-caption{position:absolute;left:50%;top:calc(var(--deck-y,50%) + clamp(52px,9dvh,80px));translate:-50% 0;padding:5px 14px;border-radius:999px;white-space:nowrap;
+  font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#dbeafe;background:rgba(10,14,44,.85);border:1px solid rgba(165,243,252,.35);box-shadow:0 0 18px rgba(168,85,247,.35);}
+.uno-pro-deal-caption b{color:#a5f3fc;font-variant-numeric:tabular-nums;margin-left:4px;}
+.uno-pro-deal[data-phase=reveal] .uno-pro-deal-caption{padding:6px 20px;background:linear-gradient(135deg,#6d28d9,#0e7490);border-color:#fff;animation:uno-deal-go .9s cubic-bezier(.2,.9,.3,1.3) both;}
+.uno-pro-deal-caption strong{font:1000 clamp(20px,6vw,28px)/1 var(--font-display,system-ui);letter-spacing:.04em;color:#fff;text-shadow:0 0 14px rgba(165,243,252,.9);}
+@keyframes uno-deal-go{0%{transform:scale(.4);opacity:0}60%{transform:scale(1.1);opacity:1}100%{transform:none}}
+/* The first discard flips over at the end of the deal. */
+[data-table-variant=uno][data-deal-phase=reveal] [data-discard-pile]{visibility:visible!important;animation:uno-deal-reveal .8s cubic-bezier(.2,.9,.3,1.2) both;}
+@keyframes uno-deal-reveal{0%{transform:perspective(500px) rotateY(180deg) scale(.6);opacity:0}45%{opacity:1}100%{transform:perspective(500px) rotateY(0) scale(1)}}
+.uno-deal-count-pop{display:inline-block;animation:uno-deal-count .35s cubic-bezier(.2,.9,.3,1.5) both;}
+@keyframes uno-deal-count{0%{transform:scale(1.8);color:#a5f3fc}100%{transform:none}}
+@media(prefers-reduced-motion:reduce){
+  .uno-pro-deal-card,.uno-pro-deal-half,.uno-pro-deal-halo{display:none}
+  [data-table-variant=uno][data-deal-phase=reveal] [data-discard-pile],.uno-deal-count-pop{animation:none}
 }

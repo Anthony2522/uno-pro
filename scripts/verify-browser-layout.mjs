@@ -96,7 +96,13 @@ try{
         });
       });
       assert.equal(overlap,false,"debt panel must not cover opponents");
-      assert.equal(await page.locator(".uno-turn-clock-slot [data-draw-total]").textContent(),"+6");
+      assert.equal(await page.locator(".uno-stack [data-draw-total]").textContent(),"+6");
+      assert.equal(await page.locator("[data-draw-total]").count(),1);
+      const debtGeo=await page.locator(".uno-stack [data-draw-total]").evaluate(el=>{
+        const b=el.closest(".uno-pile-debt").getBoundingClientRect(),s=el.closest(".uno-stack").getBoundingClientRect();
+        return {dx:Math.abs((b.left+b.right-s.left-s.right)/2),above:b.bottom<=s.top+1,visible:b.top>=0};
+      });
+      assert.ok(debtGeo.dx<2&&debtGeo.above&&debtGeo.visible,"UNO Pro debt must stay centered above the piles "+JSON.stringify(debtGeo));
       await page.screenshot({path:"layout-screenshots/debt-dock.png"});
       game.pending_draw=0;game.pending_draw_deadline=null;
       game.placement_notice={id:active,name:"Jogador vencedor",rank:1,at:Date.now()};game.seq++;
