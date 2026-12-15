@@ -67,3 +67,10 @@
 .pro-fan-card:nth-child(3) > * { animation-delay:1s; }
 .pro-fan-card:nth-child(4) > * { animation-delay:1.5s; }
 .pro-fan-card:nth-child(5) > * { animation-delay:2s; }
+
+/* Room list on phones: room details on the first line, actions full width below, so nothing scrolls sideways. */
+@media(max-width:639px) {
+  .pro-rooms li { flex-wrap:wrap; }
+  .pro-rooms li > .min-w-0 { flex-basis:100%; }
+  .pro-rooms li > :last-child { flex:1 1 auto; }
+}
