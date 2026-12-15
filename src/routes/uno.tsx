@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 import { AppHeader } from "@/components/uno/AppHeader";
@@ -26,6 +26,9 @@ export const Route = createFileRoute("/uno")({
   component: Home,
 });
 
+// Fanned hand shown on the start screen stage (back to front).
+const HERO_FAN=["y9","gD","W4","bR","r7"];
+
 function Home() {
   const { guest } = useReadyGuest();
   const {language}=useLanguage();
@@ -48,10 +51,11 @@ function Home() {
   return (
     <div className="min-h-dvh">
       <AppHeader />
-      <main className="mx-auto max-w-6xl px-4 pb-16 pt-8 sm:px-6 sm:pt-12">
-        <Link to="/" className="mb-4 inline-flex min-h-11 items-center gap-2 rounded-xl border border-glass-border bg-white/5 px-4 py-2.5 text-sm font-semibold transition hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-cyan"><ArrowLeft className="size-4" aria-hidden />{language==="en"?"Choose another game":"Escolher outro jogo"}</Link>
+      <main className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-6 sm:pt-10">
+        <Link to="/" className="group mb-5 inline-flex min-h-11 items-center gap-2.5 rounded-full py-1 pr-3 text-sm font-semibold text-white/70 transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan"><span className="grid size-8 place-items-center rounded-full border border-white/15 bg-white/5 transition group-hover:-translate-x-0.5 group-hover:border-white/30" aria-hidden><ArrowLeft className="size-4"/></span>{language==="en"?"Choose another game":"Escolher outro jogo"}</Link>
         <LobbyHero nickname={guest.nickname}
-          art={<><UnoCard card="W4" size="lg" rotate={-16} className="absolute left-0 top-6 animate-float [--rot:-16deg]"/><UnoCard card="bR" size="lg" rotate={2} className="absolute left-20 top-0 animate-float [--rot:2deg] [animation-delay:0.8s]"/><UnoCard card="r7" size="lg" rotate={18} className="absolute left-40 top-8 animate-float [--rot:18deg] [animation-delay:1.6s]"/></>}
+          variant="pro"
+          art={<>{HERO_FAN.map((card,i)=><div key={card} className="pro-fan-card" style={{"--i":i-2} as CSSProperties}><UnoCard card={card} size="lg" className="animate-float" rotate={0}/></div>)}</>}
           onCreate={()=>setCreateOpen(true)} onJoin={()=>{roomsRef.current?.scrollIntoView({behavior:"smooth",block:"start"});setTimeout(()=>codeRef.current?.focus({preventScroll:true}),350);}}
           offlineSaved={!!localMatch?.playing} sandboxSaved={!!sandbox?.playing} sandboxDeletable={!!sandbox}
           onOffline={()=>{if(localMatch?.playing)void navigate({to:"/sala/$code",params:{code:localMatch.code}});else setOfflineCreateOpen(true);}}
@@ -62,8 +66,8 @@ function Home() {
 
 
 
-        <div ref={roomsRef} className="mt-8 grid scroll-mt-24 gap-6 lg:grid-cols-[1fr_22rem]">
-          <PublicRooms onCreate={() => setCreateOpen(true)} />
+        <div ref={roomsRef} className="pro-rooms mt-6 grid scroll-mt-24 grid-cols-1 gap-6 sm:mt-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
+          <div className="min-w-0"><PublicRooms onCreate={() => setCreateOpen(true)} /></div>
           <div className="lg:sticky lg:top-24 lg:self-start">
             <JoinByCode ref={codeRef} />
           </div>

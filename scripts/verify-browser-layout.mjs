@@ -204,6 +204,25 @@ try{
       console.log("Shared lobby and create dialog verified",route);
     }finally{await page.close();}
   }
+  // Game library hub and UNO Pro start screen fit phone and desktop widths without sideways scrolling.
+  for(const viewport of [{width:360,height:640},{width:390,height:844},{width:1440,height:900}]){
+    const page=await pageFor(guest,viewport);
+    try{
+      const id=viewport.width+"x"+viewport.height;
+      await page.goto(origin+"/",{waitUntil:"domcontentloaded"});
+      await page.getByRole("link",{name:"UNO Pro",exact:true}).waitFor({state:"visible"});
+      await page.waitForTimeout(1200);
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"Hub must not overflow horizontally at "+id);
+      await page.screenshot({path:"layout-screenshots/hub-"+id+".png"});
+      await page.goto(origin+"/uno",{waitUntil:"domcontentloaded"});
+      await page.getByRole("button",{name:"Criar sala",exact:true}).first().waitFor({state:"visible"});
+      await page.getByRole("button",{name:"Criar sala offline com bots"}).waitFor({state:"visible"});
+      await page.waitForTimeout(1200);
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"UNO Pro start screen must not overflow horizontally at "+id);
+      await page.screenshot({path:"layout-screenshots/uno-start-"+id+".png"});
+      console.log("Hub and UNO Pro start screen verified",id);
+    }finally{await page.close();}
+  }
   // Verify actual browser integration of the third game, not just its engine.
   {
     const page=await pageFor(guest,{width:390,height:844});

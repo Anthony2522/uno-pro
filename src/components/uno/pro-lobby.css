@@ -1,0 +1,77 @@
+/* UNO Pro start screen — refined night-party stage. Uses the existing brand tokens. */
+.pro-hero { position:relative; isolation:isolate; overflow:hidden; border-radius:2rem; padding:1.75rem 1.25rem 1.5rem;
+  border:1px solid oklch(0.85 0.06 270 / 0.16);
+  background:linear-gradient(160deg,oklch(0.24 0.09 275 / 0.92) 0%,oklch(0.17 0.06 270 / 0.94) 55%,oklch(0.14 0.05 265 / 0.96) 100%);
+  box-shadow:inset 0 1px 0 oklch(1 0 0 / 0.08),0 40px 90px -40px oklch(0.4 0.2 287 / 0.55),0 24px 60px -30px oklch(0 0 0 / 0.8); }
+@media(min-width:640px) { .pro-hero { padding:2.75rem 2.5rem 2rem; } }
+@media(min-width:1024px) { .pro-hero { padding:3.25rem 3.25rem 2.25rem; } }
+.pro-hero-bg { position:absolute; inset:0; z-index:-1; pointer-events:none;
+  background:
+    radial-gradient(38rem 26rem at 85% 20%,oklch(0.554 0.243 287.7 / 0.38),transparent 65%),
+    radial-gradient(30rem 22rem at 100% 100%,oklch(0.789 0.133 230.6 / 0.16),transparent 65%),
+    radial-gradient(26rem 18rem at 0% 0%,oklch(0.606 0.219 292.7 / 0.16),transparent 70%); }
+.pro-hero-bg::after { content:""; position:absolute; inset:0; opacity:.5;
+  background-image:linear-gradient(oklch(1 0 0 / 0.05) 1px,transparent 1px),linear-gradient(90deg,oklch(1 0 0 / 0.05) 1px,transparent 1px);
+  background-size:36px 36px;
+  -webkit-mask:radial-gradient(60% 80% at 80% 40%,#000,transparent 75%); mask:radial-gradient(60% 80% at 80% 40%,#000,transparent 75%); }
+
+.pro-eyebrow { display:inline-flex; align-items:center; gap:.55rem; padding:.4rem .85rem .4rem .65rem; border-radius:999px;
+  border:1px solid oklch(0.789 0.133 230.6 / 0.3); background:oklch(0.789 0.133 230.6 / 0.08);
+  font-size:.68rem; font-weight:800; letter-spacing:.22em; text-transform:uppercase; color:var(--cyan-soft); }
+.pro-live-dot { width:7px; height:7px; flex-shrink:0; border-radius:999px; background:var(--cyan); animation:pro-live 2s ease-out infinite; }
+@keyframes pro-live { 0% { box-shadow:0 0 0 0 oklch(0.789 0.133 230.6 / 0.55); } 100% { box-shadow:0 0 0 6px oklch(0.789 0.133 230.6 / 0); } }
+.pro-name { background:var(--gradient-text); -webkit-background-clip:text; background-clip:text; color:transparent; }
+
+.pro-primary { height:3.6rem; border-radius:1.1rem; font-size:1rem; box-shadow:inset 0 1px 0 oklch(1 0 0 / 0.25),0 14px 34px -10px oklch(0.554 0.243 287.7 / 0.75),0 0 0 1px oklch(0.606 0.219 292.7 / 0.5); }
+.pro-primary:hover { transform:translateY(-1px); }
+.pro-secondary { height:3.6rem; border-radius:1.1rem; font-size:1rem; font-weight:700; background:oklch(1 0 0 / 0.05); border-color:oklch(1 0 0 / 0.14); box-shadow:inset 0 1px 0 oklch(1 0 0 / 0.08); }
+.pro-secondary:hover { background:oklch(1 0 0 / 0.1); }
+
+.pro-resume { position:relative; z-index:1; display:flex; width:100%; align-items:center; gap:.7rem; margin-bottom:1.5rem; padding:.75rem 1rem;
+  border-radius:1rem; border:1px solid oklch(0.789 0.133 230.6 / 0.4); background:oklch(0.789 0.133 230.6 / 0.1);
+  color:var(--cyan-soft); font-size:.9rem; font-weight:700; text-align:left; cursor:pointer; transition:background .25s; }
+.pro-resume:hover { background:oklch(0.789 0.133 230.6 / 0.18); }
+.pro-resume:focus-visible { outline:2px solid var(--cyan); outline-offset:2px; }
+
+/* Card stage: a soft halo ring, a floor shadow and the fanned cards. */
+.pro-stage { position:relative; height:19rem; }
+.pro-stage-ring { position:absolute; left:50%; top:46%; width:17rem; aspect-ratio:1; transform:translate(-50%,-50%); border-radius:999px;
+  background:conic-gradient(from 0deg,var(--uno-r),var(--uno-y),var(--uno-g),var(--uno-b),var(--uno-r)); opacity:.32; filter:blur(38px);
+  animation:spin-slow 22s linear infinite; }
+.pro-stage-ring::after { content:""; position:absolute; inset:18%; border-radius:inherit; background:oklch(0.17 0.06 270); }
+.pro-stage-floor { position:absolute; left:50%; bottom:.5rem; width:78%; height:2.5rem; transform:translateX(-50%); border-radius:50%;
+  background:radial-gradient(closest-side,oklch(0 0 0 / 0.55),transparent); filter:blur(4px); }
+.pro-stage-cards { position:absolute; inset:0; }
+.pro-fan-card { position:absolute; left:50%; bottom:2.5rem; transform-origin:50% 150%; transform:translateX(calc(-50% + var(--i) * 1.1rem)) rotate(calc(var(--i) * 15deg)); }
+.pro-fan-card > * { filter:drop-shadow(0 14px 18px oklch(0 0 0 / 0.45)); }
+
+/* Local modes */
+.pro-mode { --tone:var(--cyan); display:flex; gap:.5rem; min-width:0; }
+.pro-mode[data-tone="violet"] { --tone:var(--brand-soft); }
+.pro-mode-main { display:flex; flex:1; min-width:0; min-height:4.25rem; align-items:center; gap:.85rem; padding:.85rem 1rem; cursor:pointer;
+  border-radius:1.1rem; border:1px solid oklch(1 0 0 / 0.1); background:oklch(1 0 0 / 0.035); color:var(--foreground);
+  transition:border-color .25s,background .25s,transform .25s; }
+.pro-mode-main:hover { border-color:color-mix(in oklch,var(--tone) 55%,transparent); background:color-mix(in oklch,var(--tone) 9%,transparent); transform:translateY(-1px); }
+.pro-mode-main:focus-visible, .pro-mode-delete:focus-visible { outline:2px solid var(--tone); outline-offset:2px; }
+.pro-mode-icon { display:grid; place-items:center; width:2.6rem; height:2.6rem; flex-shrink:0; border-radius:.85rem; color:var(--tone);
+  background:color-mix(in oklch,var(--tone) 14%,transparent); box-shadow:inset 0 0 0 1px color-mix(in oklch,var(--tone) 35%,transparent); }
+.pro-mode-icon svg { width:1.2rem; height:1.2rem; }
+.pro-mode-chevron { width:1.1rem; height:1.1rem; flex-shrink:0; color:oklch(1 0 0 / 0.4); transition:transform .25s,color .25s; }
+.pro-mode-main:hover .pro-mode-chevron { transform:translateX(3px); color:var(--tone); }
+.pro-mode-delete { display:grid; place-items:center; width:3rem; flex-shrink:0; border-radius:1.1rem; cursor:pointer;
+  border:1px solid color-mix(in oklch,var(--destructive) 35%,transparent); background:color-mix(in oklch,var(--destructive) 8%,transparent); color:var(--destructive);
+  transition:background .25s; }
+.pro-mode-delete:hover { background:color-mix(in oklch,var(--destructive) 18%,transparent); }
+
+@media(prefers-reduced-motion:reduce) { .pro-stage-ring, .pro-live-dot { animation:none; } }
+.pro-fan-card:nth-child(2) > * { animation-delay:.5s; }
+.pro-fan-card:nth-child(3) > * { animation-delay:1s; }
+.pro-fan-card:nth-child(4) > * { animation-delay:1.5s; }
+.pro-fan-card:nth-child(5) > * { animation-delay:2s; }
+
+/* Room list on phones: room details on the first line, actions full width below, so nothing scrolls sideways. */
+@media(max-width:639px) {
+  .pro-rooms li { flex-wrap:wrap; }
+  .pro-rooms li > .min-w-0 { flex-basis:100%; }
+  .pro-rooms li > :last-child { flex:1 1 auto; }
+}
