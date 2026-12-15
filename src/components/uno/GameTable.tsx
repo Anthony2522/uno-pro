@@ -519,7 +519,6 @@ export function GameTable({ state, busy, actions, notices, variant }: { state: R
           <DeckVortex/>
           {variant&&pending>0&&<div className="mercy-pile-debt" role="status" aria-live="polite">{pending>0&&<div key={pending} data-draw-total className="uno-debt-badge pointer-events-none shrink-0 rounded-xl border px-2.5 py-0.5 font-display text-lg font-black tabular-nums text-white" aria-label={`${pending} cartas de come acumuladas`}>+{pending}</div>}</div>}
           {!variant&&pending>0&&<div className="uno-pile-debt" role="status" aria-live="polite">
-            <span className="uno-pile-debt-label">{language==="en"?"DRAW DEBT":"DÍVIDA DE COMES"}</span>
             <div key={pending} data-draw-total className="uno-debt-badge pointer-events-none shrink-0 rounded-xl border px-2.5 py-0.5 font-display text-lg font-black tabular-nums text-white" aria-label={`${pending} cartas de come acumuladas`}>+{pending}</div>
           </div>}
           <div className="uno-purchase-pile relative">
