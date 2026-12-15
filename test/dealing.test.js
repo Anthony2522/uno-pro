@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {proRpc,proSweep} from "../server/pro.js";
 import {store} from "../server/game.js";
-test("eight-second dealing freezes turns and protects the first full turn",()=>{
+test("six-second dealing freezes turns and protects the first full turn",()=>{
   const a=proRpc("register_guest",{p_nickname:"Dealer"});
   const b=proRpc("register_guest",{p_nickname:"Player"});
   const {code}=proRpc("create_room",{p_token:a.token,p_name:"Deal test",p_max_players:2});
@@ -10,7 +10,7 @@ test("eight-second dealing freezes turns and protects the first full turn",()=>{
   const before=Date.now();
   proRpc("start_game",{p_token:a.token,p_code:code,p_deal_animation:true});
   const r=store.roomsByCode.get(code),g=r.game;
-  assert.ok(g.deal_ends_at>=before+8000);
+  assert.ok(g.deal_ends_at>=before+6000);
   assert.equal(g.turn_started_at,g.deal_ends_at);
   const seq=g.seq;
   proSweep();assert.equal(g.seq,seq);

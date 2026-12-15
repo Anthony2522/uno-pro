@@ -17,7 +17,7 @@ import { CardBack, UnoCard } from "./UnoCard";
 import {SandboxCardPicker} from "./SandboxCardPicker";
 import {ArenaStars, DeckVortex} from "./ArenaSpace";
 import {SeatName,arenaSeats,arenaSeatStyle,arenaSeatTop} from "./SharedArena";
-import {DiscardImpact,PowerSplash,powerKind,fxColor,type Splash} from "./PlayFx";
+import {DiscardImpact,PowerSplash,powerKind,fxColor,type Splash,PRO_DEAL,ProDealShow} from "./PlayFx";
 
 const RING: Record<string, string> = { r: "ring-uno-r", y: "ring-uno-y", g: "ring-uno-g", b: "ring-uno-b" };
 const DOT: Record<string, string> = { r: "bg-uno-r", y: "bg-uno-y", g: "bg-uno-g", b: "bg-uno-b" };
@@ -83,7 +83,10 @@ export function GameTable({ state, busy, actions, notices, variant }: { state: R
   const [detectiveDismissed,setDetectiveDismissed]=useState(false);
   const [clock,setClock] = useState(Date.now());
   const dealing=clock<dealEnd;
-  const dealElapsed=Math.max(0,8000-(dealEnd-clock));
+  // UNO Pro deals in six seconds: shuffle, dealing flights, then the first card is revealed.
+  // No Mercy keeps its own eight-second opening.
+  const dealDuration=variant?8000:PRO_DEAL.total;
+  const dealElapsed=Math.max(0,dealDuration-(dealEnd-clock));
 
   const lastMoveId=useRef<number|null>(null);
   const animatedCutMoves=useRef(new Set<number>());
@@ -148,10 +151,12 @@ export function GameTable({ state, busy, actions, notices, variant }: { state: R
   const seatById=new Map(seats.map(p=>[p.id,p]));
   const dealOrder=game.turn_order;
   const totalDeal=dealOrder.length*state.room.initial_cards;
-  const dealStep=6100/Math.max(1,totalDeal);
-  const completed=Math.max(0,Math.min(totalDeal,Math.floor((dealElapsed-1000-260)/dealStep)+1));
+  const dealStep=variant?6100/Math.max(1,totalDeal):(PRO_DEAL.dealEnd-PRO_DEAL.dealStart-PRO_DEAL.flight)/Math.max(1,totalDeal);
+  const completed=variant
+    ?Math.max(0,Math.min(totalDeal,Math.floor((dealElapsed-1000-260)/dealStep)+1))
+    :Math.max(0,Math.min(totalDeal,Math.floor((dealElapsed-PRO_DEAL.dealStart-PRO_DEAL.flight)/dealStep)+1));
   const visibleCount=(id:string,full:number)=>!dealing?full:Math.max(0,Math.min(full,Math.ceil((completed-dealOrder.indexOf(id))/Math.max(1,dealOrder.length))));
-  const flightCards=dealing?Array.from({length:totalDeal},(_,i)=>i).flatMap(i=>{
+  const flightCards=dealing&&variant?Array.from({length:totalDeal},(_,i)=>i).flatMap(i=>{
     const age=dealElapsed-1000-i*dealStep;
     const target=seatById.get(dealOrder[i%dealOrder.length]??"");
     if(!target||age<0||age>260)return [];
@@ -422,7 +427,7 @@ export function GameTable({ state, busy, actions, notices, variant }: { state: R
   }
 
   return (
-    <main data-my-turn={myTurn?"true":"false"} data-current-color={game.current_color} data-dealing={dealing?"true":"false"} data-power-shake={splash&&["skip","draw4","draw5","bomb"].includes(splash.kind)?"true":"false"} className={cn("uno-game uno-photo-game mx-auto flex w-full min-h-0 flex-1 flex-col overflow-hidden px-2",roundEnding&&"pointer-events-none",variant&&"mercy-photo-game")} data-table-variant={variant?"mercy":"uno"}>
+    <main data-my-turn={myTurn?"true":"false"} data-current-color={game.current_color} data-dealing={dealing?"true":"false"} data-deal-phase={dealing&&!variant?(dealElapsed<PRO_DEAL.dealStart?"shuffle":dealElapsed<PRO_DEAL.dealEnd?"deal":"reveal"):undefined} data-power-shake={splash&&["skip","draw4","draw5","bomb"].includes(splash.kind)?"true":"false"} className={cn("uno-game uno-photo-game mx-auto flex w-full min-h-0 flex-1 flex-col overflow-hidden px-2",roundEnding&&"pointer-events-none",variant&&"mercy-photo-game")} data-table-variant={variant?"mercy":"uno"}>
       {state.room.sandbox&&<div className="relative z-30 mb-2 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-violet-400/45 bg-violet-500/15 px-3 py-2 text-xs">
         <p className="font-bold text-violet-100">SANDBOX · Você controla {byId.get(me)?.nickname??"Jogador"}.
           <span className="ml-1 font-normal">Toque no status do outro jogador para trocar de mão.</span>
@@ -470,7 +475,7 @@ export function GameTable({ state, busy, actions, notices, variant }: { state: R
               <SeatName name={p.nickname}/>
               <div data-seat-cards className="flex items-center justify-center gap-1" aria-label={`${p.card_count} ${language==="en"?"cards":"cartas"}`}>
                 <span className="relative flex h-4 w-3 items-center"><Back size="xs" className="!absolute !h-4 !w-2.5 !rounded-[2px] shadow-sm"/></span>
-                <span className="text-xs font-black tabular-nums text-white">{visibleCount(p.id,p.card_count)}</span>
+                <span key={dealing?visibleCount(p.id,p.card_count):"n"} className={cn("text-xs font-black tabular-nums text-white",dealing&&!variant&&"uno-deal-count-pop")}>{visibleCount(p.id,p.card_count)}</span>
                 {(game.shields?.[p.id]||0)>0&&<Shield className="size-3 text-cyan" aria-label="Escudo ativo"/>}
                 {(game.swords?.[p.id]||0)>0&&<Sword className="size-3 text-amber-300" aria-label="Espada ativa"/>}
                 {!p.online&&<WifiOff className="size-3 text-white/50"/>}{variant?.seatExtra(p.id)}
@@ -506,12 +511,17 @@ export function GameTable({ state, busy, actions, notices, variant }: { state: R
           </div>
           </div>,document.body
         )}
-        {activeSkips.length>0&&splash?.kind!=="skip"&&<div className="uno-central-skip pointer-events-none absolute inset-0 z-30 flex items-center justify-center" aria-hidden>
+        {/* UNO Pro shows the skip with its own splash; seats still get the blocked badge. */}
+        {variant&&activeSkips.length>0&&<div className="uno-central-skip pointer-events-none absolute inset-0 z-30 flex items-center justify-center" aria-hidden>
           <Ban className="uno-central-skip-icon size-24 animate-pop"/>
         </div>}
         <div className="uno-stack relative z-10 flex items-center gap-4 sm:gap-8">
           <DeckVortex/>
           {variant&&pending>0&&<div className="mercy-pile-debt" role="status" aria-live="polite">{pending>0&&<div key={pending} data-draw-total className="uno-debt-badge pointer-events-none shrink-0 rounded-xl border px-2.5 py-0.5 font-display text-lg font-black tabular-nums text-white" aria-label={`${pending} cartas de come acumuladas`}>+{pending}</div>}</div>}
+          {!variant&&pending>0&&<div className="uno-pile-debt" role="status" aria-live="polite">
+            <span className="uno-pile-debt-label">{language==="en"?"DRAW DEBT":"DÍVIDA DE COMES"}</span>
+            <div key={pending} data-draw-total className="uno-debt-badge pointer-events-none shrink-0 rounded-xl border px-2.5 py-0.5 font-display text-lg font-black tabular-nums text-white" aria-label={`${pending} cartas de come acumuladas`}>+{pending}</div>
+          </div>}
           <div className="uno-purchase-pile relative">
           {showNormalDraw&&<Button variant="hero" className="uno-buy-shortcut h-8 rounded-xl px-3 text-xs" onClick={actions.draw} disabled={busy}>{language==="en"?"Draw":"Comprar"}</Button>}
           <button
@@ -562,9 +572,12 @@ export function GameTable({ state, busy, actions, notices, variant }: { state: R
         </div>}
         </div>
       </section>
-      {dealing&&<div className="uno-deal-flights" aria-hidden="true">
+      {dealing&&variant&&<div className="uno-deal-flights" aria-hidden="true">
         {flightCards.map(f=><div key={f.i} className="uno-deal-card" style={{left:f.x+"%",top:f.y+"%",transform:`translate(-50%,-50%) rotate(${f.rotation}deg) scale(${f.scale})`}}><Back size="sm"/></div>)}
       </div>}
+      {dealing&&!variant&&<ProDealShow key={dealEnd} dealEnd={dealEnd} total={totalDeal} step={dealStep}
+        targets={Array.from({length:totalDeal},(_,i)=>{const t=seatById.get(dealOrder[i%dealOrder.length]??"");return t?{x:t.x,y:t.y}:{x:50,y:90};})}
+        elapsed={dealElapsed} language={language} Back={Back}/>}
       </div>
 
       {(notices||forcedByBeer||game.vortex_pending||(myTurn&&!forcedByBeer&&!!pending&&played.length===0&&!nine)||reactingToSkip||game.skip_reaction||(myTurn&&!forcedByBeer&&lockedColor&&pending===0)||(myTurn&&!forcedByBeer&&game.powerless_target===me))&&
@@ -640,7 +653,6 @@ export function GameTable({ state, busy, actions, notices, variant }: { state: R
       {/* Reserved space outside the hand: no clock or countdown for opponents. */}
       <div className="uno-turn-clock-slot">
         {variant?.powerControls}
-{!variant&&pending>0&&<div key={pending} data-draw-total className="uno-debt-badge pointer-events-none shrink-0 rounded-xl border px-2.5 py-0.5 font-display text-lg font-black tabular-nums text-white" aria-label={`${pending} cartas de come acumuladas`}>+{pending}</div>}
         {showPlacement&&placementNotice&&<button type="button" data-placement-notice
           className="uno-placement-notice" onClick={()=>setDismissedPlacement(placementKey)}
           aria-label={language==="en"?"Dismiss victory announcement":"Fechar anúncio de vitória"}>
