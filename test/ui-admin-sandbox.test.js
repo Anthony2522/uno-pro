@@ -21,7 +21,7 @@ test("manual e opções avançadas renderizam fotos vetoriais estáveis sem CSS 
   assert.ok(!preview.includes("cqw"));
   assert.ok(!preview.includes("<img"));
   assert.ok(preview.includes("width,height")&&preview.includes("background"));
-  for(const icon of ["Shield","Sword","Ban","Beer","LockKeyhole","CockroachIcon","Bomb","Scan"]){
+  for(const icon of ["Shield","Sword","Ban","Beer","LockChainIcon","CockroachIcon","Bomb","Scan"]){
     assert.ok(preview.includes(icon),icon);
   }
 });

@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { AlertTriangle, Ban, Bomb, Loader2, Megaphone, Shield, ShieldAlert, ShieldOff, ZapOff, Crosshair, Beer, LockKeyhole, Sword, WifiOff } from "lucide-react";
+import { AlertTriangle, Ban, Bomb, Loader2, Megaphone, Shield, ShieldAlert, ShieldOff, ZapOff, Crosshair, Beer, Sword, WifiOff } from "lucide-react";
 import { toast } from "sonner";
 import { AppHeader } from "@/components/uno/AppHeader";
 import { GameTable, type GameActions } from "@/components/uno/GameTable";
 import { PenaltyFlight } from "@/components/uno/PenaltyFlight";
 import { UnoCard } from "@/components/uno/UnoCard";
+import { LockChainIcon } from "@/components/uno/LockChainIcon";
 import {CockroachIcon} from "@/components/uno/CockroachIcon";
 import {RoachTransferAnimation,ROACH_TOTAL_MS} from "@/components/uno/RoachTransferAnimation";
 import {COLOR_NAMES,type CardColor} from "@/lib/uno/cards";
@@ -350,7 +351,7 @@ function RoomPage() {
                  e.type==="vortex"?<img src="/vortice.svg" alt="" className="h-6 w-6 object-contain brightness-0 invert"/>:
                  e.type==="roach"||e.type==="roach_end"?<CockroachIcon className="size-7 text-cyan"/>:
                  e.type==="beer"||e.type==="beer_forced"?<Beer className="size-6"/>:
-                 e.type==="lock"?<LockKeyhole className="size-6"/>:
+                 e.type==="lock"?<LockChainIcon className="size-6"/>:
                  e.type==="sword_armed"||e.type==="sword_boost"||e.type==="sword_strike"?<Sword className="size-6"/>:
                  e.type==="shield_armed"||e.type==="shield_defense"?<Shield className="size-6"/>:
                  e.type==="uno"?<Megaphone className="size-6"/>:

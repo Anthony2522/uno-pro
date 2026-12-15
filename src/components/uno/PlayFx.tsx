@@ -1,7 +1,8 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
-import { Ban, Beer, Bomb, Crosshair, Eye, FlipHorizontal2, LockKeyhole, Shield, ShieldOff, Sword, ZapOff } from "lucide-react";
+import { Ban, Beer, Bomb, Crosshair, Eye, FlipHorizontal2, Shield, ShieldOff, Sword, ZapOff } from "lucide-react";
 import { cardValue, isRoach, isWild } from "@/lib/uno/cards";
 import { CockroachIcon } from "./CockroachIcon";
+import { LockChainIcon } from "./LockChainIcon";
 import "./table-fx.css";
 
 /** Visual palette for a played card: the card color, or a four-color mix for wilds. */
@@ -73,7 +74,7 @@ const ICONS: Partial<Record<PowerKind, ReactNode>> = {
   skip: <Ban strokeWidth={2.6} />,
   bomb: <Bomb strokeWidth={2.4} />,
   detective: <Eye strokeWidth={2.4} />,
-  lock: <LockKeyhole strokeWidth={2.4} />,
+  lock: <LockChainIcon />,
   powerless: <ZapOff strokeWidth={2.4} />,
   machinegun: <Crosshair strokeWidth={2.4} />,
   vortex: <img src="/vortice.svg" alt="" draggable={false} />,

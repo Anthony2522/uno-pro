@@ -2,7 +2,8 @@
 // Fixed SVG dimensions and inline colors avoid intermittent blank previews caused
 // by container query sizing or stale responsive CSS on mobile/offline devices.
 import type {CSSProperties,ReactNode} from "react";
-import {Ban,Repeat2,Eye,Bomb,Shield,ShieldOff,ZapOff,Crosshair,Beer,LockKeyhole,Sword,Scan,Orbit} from "lucide-react";
+import {Ban,Repeat2,Eye,Bomb,Shield,ShieldOff,ZapOff,Crosshair,Beer,Sword,Scan,Orbit} from "lucide-react"
+import {LockChainIcon} from "./LockChainIcon";
 import {cardLabel,cardValue,isWild} from "@/lib/uno/cards";
 import {CockroachIcon} from "./CockroachIcon";
 
@@ -13,9 +14,10 @@ const ink="#17233c";
 function PreviewSymbol({card}:{card:string}):ReactNode{
   const v=cardValue(card);
   const icons:Record<string,typeof Shield>={
-    S:Ban,R:Repeat2,H:Shield,E:Sword,L:LockKeyhole,V:Orbit,C:Beer,
+    S:Ban,R:Repeat2,H:Shield,E:Sword,V:Orbit,C:Beer,
     X:Eye,B:Bomb,N:ShieldOff,P:ZapOff,M:Crosshair,Q:Scan,
   };
+  if(v==="L")return <LockChainIcon width={33} height={33}/>;
   if(v==="A")return <CockroachIcon width={33} height={38} style={{color:ink,"--cockroach-wing-line":"#e9f3fd"} as CSSProperties}/>;
   if(v==="T")return <span style={{display:"flex",alignItems:"center",flexDirection:"column",lineHeight:1}}><Repeat2 width={25} height={23} strokeWidth={3}/><span style={{fontSize:18,fontWeight:900}}>+2</span></span>;
   const Icon=icons[v];
