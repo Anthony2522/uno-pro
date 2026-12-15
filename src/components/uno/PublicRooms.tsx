@@ -1,6 +1,6 @@
-import { useEffect,useState } from "react";
+import { useEffect,useRef,useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Crown, RefreshCw, Users, WifiOff, Trash2, RotateCcw, Timer } from "lucide-react";
+import { Crown, RefreshCw, Users, WifiOff, Trash2, RotateCcw, Timer, X } from "lucide-react";
 import { toast } from "sonner";
 import { api,type RejoinableRoom,type PublicRoom } from "@/lib/uno/api";
 import { useReadyGuest } from "@/lib/uno/guest";
@@ -8,33 +8,47 @@ import { useLanguage } from "@/lib/uno/i18n";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLobby } from "@/lib/uno/useLobby";
+import { discardOfflineMatch, discardSandboxMatch, discardSoloServerBackup } from "@/lib/uno/offlineRuntime";
 import { CardBack } from "./UnoCard";
 import { cn } from "@/lib/utils";
 
-export function PublicRooms({ onCreate }: { onCreate: () => void }) {
-  const { rooms, offline, refresh } = useLobby();
+export function PublicRooms({ onCreate, onChanged }: { onCreate: () => void; onChanged?: (deletedCode:string) => void }) {
   const {guest,isDev}=useReadyGuest();
+  const { rooms, offline, refresh } = useLobby(guest.localOnly?undefined:guest.token);
   const {tr}=useLanguage();
   const [recoverable,setRecoverable]=useState<RejoinableRoom[]>([]);
   const [tick,setTick]=useState(Date.now());
+  const fetchRef=useRef<()=>Promise<void>>(async()=>{});
   useEffect(()=>{
     let active=true;
+    fetchRef.current=()=>api.listRejoinableRooms(guest.token).then(data=>{if(active)setRecoverable(data)}).catch(()=>{});
     const fetchRooms=()=>api.listRejoinableRooms(guest.token).then(data=>{if(active)setRecoverable(data)}).catch(()=>{});
     void fetchRooms();
     const poll=setInterval(fetchRooms,5000);
     const ticker=setInterval(()=>setTick(Date.now()),1000);
     return()=>{active=false;clearInterval(poll);clearInterval(ticker)};
   },[guest.token]);
-  const deletePublic=async(code:string,name:string)=>{
-    if(!window.confirm(tr("Excluir esta sala pública?")+" "+name))return;
-    try{await api.devDeletePublicRoom(guest.token,code);toast.success(tr("Sala excluída"));void refresh()}
-    catch(e){toast.error(String((e as Error).message))}
+  const deleteRoom=async(code:string,name:string)=>{
+    const mine=rooms?.find(r=>r.code===code)?.mine||recoverable.find(r=>r.code===code)?.mine;
+    if(!window.confirm((mine?tr("Excluir sua sala?"):tr("Excluir esta sala pública?"))+" "+name))return;
+    try{
+      if(mine)await api.deleteOwnRoom(guest.token,code);else await api.devDeletePublicRoom(guest.token,code);
+      toast.success(tr("Sala excluída"));setRecoverable(list=>list.filter(r=>r.code!==code));
+      void refresh();void fetchRef.current();onChanged?.(code);
+    }catch(e){toast.error(String((e as Error).message))}
+  };
+  const deleteRecoverable=(room:RejoinableRoom)=>{
+    if(!room.local_only)return void deleteRoom(room.code,room.name);
+    if(!window.confirm(tr("Excluir sua partida offline salva neste aparelho? Esta ação não pode ser desfeita.")))return;
+    const ok=room.local_kind==="sandbox"?discardSandboxMatch():room.local_kind==="backup"?discardSoloServerBackup():discardOfflineMatch();
+    if(!ok)return void toast.error(tr("Não foi possível excluir a sala."));
+    toast.success(tr("Sala excluída"));setRecoverable(list=>list.filter(r=>r.code!==room.code));onChanged?.(room.code);
   };
 
-  return <LobbyRoomList rooms={rooms} offline={offline} refresh={refresh} recoverable={recoverable} tick={tick} onCreate={onCreate} onDelete={isDev?deletePublic:undefined} allowFullJoin={isDev}/>;
+  return <LobbyRoomList rooms={rooms} offline={offline} refresh={refresh} recoverable={recoverable} tick={tick} onCreate={onCreate} onDelete={deleteRoom} deleteAll={isDev} onDeleteRecoverable={deleteRecoverable} allowFullJoin={isDev}/>;
 }
 
-export function LobbyRoomList({rooms,offline,refresh,recoverable=[],tick=Date.now(),onCreate,onDelete,onJoin,onlineDisabled=false,allowFullJoin=false,art}:{rooms:PublicRoom[]|null;offline:boolean;refresh:()=>void|Promise<void>;recoverable?:RejoinableRoom[];tick?:number;onCreate:()=>void;onDelete?:((code:string,name:string)=>void|Promise<void>)|undefined;onJoin?:(code:string)=>void;onlineDisabled?:boolean;allowFullJoin?:boolean;art?:React.ReactNode}){
+export function LobbyRoomList({rooms,offline,refresh,recoverable=[],tick=Date.now(),onCreate,onDelete,deleteAll=true,onDeleteRecoverable,onJoin,onlineDisabled=false,allowFullJoin=false,art}:{rooms:PublicRoom[]|null;offline:boolean;refresh:()=>void|Promise<void>;recoverable?:RejoinableRoom[];tick?:number;onCreate:()=>void;onDelete?:((code:string,name:string)=>void|Promise<void>)|undefined;deleteAll?:boolean;onDeleteRecoverable?:((room:RejoinableRoom)=>void|Promise<void>)|undefined;onJoin?:(code:string)=>void;onlineDisabled?:boolean;allowFullJoin?:boolean;art?:React.ReactNode}){
   const {language}=useLanguage();
   return (
     <section aria-labelledby="public-rooms-title" className="glass rounded-3xl p-4 sm:p-6">
@@ -60,9 +74,14 @@ export function LobbyRoomList({rooms,offline,refresh,recoverable=[],tick=Date.no
                   {r.recovery_until&&<span className="ml-1 inline-flex items-center gap-1"><Timer className="size-3"/>{Math.ceil((new Date(r.recovery_until).getTime()-tick)/1000)}s</span>}
                 </p>
               </div>
+              <div className="flex items-center gap-2">
+              {onDeleteRecoverable&&(r.local_only||r.mine)&&<Button variant="glass" size="icon" aria-label={(language==="en"?"Delete room ":"Excluir sala ")+r.name}
+                title={language==="en"?"Delete room":"Excluir sala"} onClick={()=>void onDeleteRecoverable(r)}
+                className="size-10 shrink-0 rounded-xl text-destructive hover:bg-destructive/15"><X className="size-4"/></Button>}
               {onJoin?<Button variant="cyan" className="h-10 rounded-xl" disabled={onlineDisabled} onClick={()=>onJoin(r.code)}>{language==="en"?"Resume match":"Retomar partida"}</Button>:<Button asChild variant="cyan" className="h-10 rounded-xl">
                 <Link to="/sala/$code" params={{code:r.code}}>{r.local_only?(language==="en"?"Play offline":"Jogar offline"):(language==="en"?"Resume match":"Retomar partida")}</Link>
               </Button>}
+              </div>
             </div>
           ))}
         </div>
@@ -120,9 +139,9 @@ export function LobbyRoomList({rooms,offline,refresh,recoverable=[],tick=Date.no
                     </span>
                   </p>
                 </div>
-                {onDelete&&<Button variant="glass" size="icon" aria-label={`Excluir sala ${r.name}`}
-                  title="Excluir sala" onClick={()=>void onDelete(r.code,r.name)}
-                  className="shrink-0 text-destructive hover:bg-destructive/15"><Trash2 className="size-4"/></Button>}
+                {onDelete&&(deleteAll||r.mine)&&<Button variant="glass" size="icon" aria-label={language==="en"?`Delete room ${r.name}`:`Excluir sala ${r.name}`}
+                  title={language==="en"?"Delete room":"Excluir sala"} onClick={()=>void onDelete(r.code,r.name)}
+                  className="shrink-0 text-destructive hover:bg-destructive/15">{r.mine?<X className="size-4"/>:<Trash2 className="size-4"/>}</Button>}
                 {!playing && full && !allowFullJoin ? (
                   <Button variant="soft" disabled className="h-11 rounded-xl">Cheia</Button>
                 ) : onJoin ? (

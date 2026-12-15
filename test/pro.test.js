@@ -2946,3 +2946,25 @@ test("bot que corta com bloqueio continua as repetidas sem novos cortes",()=>{
   assert.deepEqual(g.card_moves.filter(m=>m.by===bot).map(m=>[m.card,m.cut]),[["bS",true],["bS",false],["rS",false]]);
   assert.equal(g.effects.filter(e=>e.type==="cut"&&e.by===bot).length,1);
 });
+
+test("host can delete their own room and sees it marked as theirs", () => {
+  const host=call("register_guest",{p_nickname:"Dona"}),other=call("register_guest",{p_nickname:"Visita"});
+  const {code}=call("create_room",{p_token:host.token,p_name:"Minha sala",p_is_public:true,p_max_players:4});
+  call("join_room",{p_token:other.token,p_code:code});
+  assert.equal(call("list_public_rooms",{p_token:host.token}).find(r=>r.code===code)?.mine,true);
+  assert.equal(call("list_public_rooms",{p_token:other.token}).find(r=>r.code===code)?.mine,false);
+  assert.equal(call("list_public_rooms",{}).find(r=>r.code===code)?.mine,false);
+  assert.throws(()=>call("delete_own_room",{p_token:other.token,p_code:code}),/NOT_HOST/);
+  assert.deepEqual(call("delete_own_room",{p_token:host.token,p_code:code}),{ok:true});
+  assert.equal(store.roomsByCode.has(code),false);
+});
+
+test("host can delete their own private match in progress", () => {
+  const host=call("register_guest",{p_nickname:"Dona"});
+  const {code}=call("create_room",{p_token:host.token,p_name:"Privada",p_is_public:false,p_max_players:4});
+  call("add_bot",{p_token:host.token,p_code:code,p_difficulty:"easy"});
+  call("start_game",{p_token:host.token,p_code:code});
+  assert.equal(call("list_rejoinable_rooms",{p_token:host.token}).find(r=>r.code===code)?.mine,true);
+  call("delete_own_room",{p_token:host.token,p_code:code});
+  assert.equal(call("list_rejoinable_rooms",{p_token:host.token}).some(r=>r.code===code),false);
+});

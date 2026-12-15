@@ -64,6 +64,10 @@ function MercyPage(){
     }catch(e){const message=e instanceof Error?e.message:"NETWORK";if(message!=="STALE_STATE")setError(message);return false;}
     finally{busyRef.current=false;setBusy(false);}
   },[token,roomCode,navigate,refresh]);
+  const deleteRoom=async(code:string,name:string)=>{
+    const mine=[...lists.rooms,...lists.mine].some(r=>r.code===code&&r.host===guest.guest_id);
+    if(window.confirm((mine?t("Excluir sua sala?","Delete your room?"):t("Excluir esta sala pública?","Delete this public room?"))+" "+name))await call("delete",{code});
+  };
   useEffect(()=>{
     if(guest.localOnly||mode)return;
     let stopped=false,running=false;
@@ -117,7 +121,7 @@ function MercyPage(){
         <Link to="/" className="mb-4 inline-flex min-h-11 items-center gap-2 rounded-xl border border-glass-border bg-white/5 px-4 py-2.5 text-sm font-semibold transition hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-cyan"><ArrowLeft className="size-4"/>{t("Escolher outro jogo","Choose another game")}</Link>
         <LobbyHero nickname={guest.nickname} art={art} onCreate={()=>setCreating(true)} onJoin={()=>{roomsRef.current?.scrollIntoView({behavior:"smooth",block:"start"});setTimeout(()=>joinRef.current?.focus({preventScroll:true}),350);}} onOffline={()=>saves.offline?setMode("offline"):setOfflineCreate(true)} onSandbox={()=>saves.sandbox?setMode("sandbox"):newLocal("sandbox")} offlineSaved={!!saves.offline} sandboxSaved={!!saves.sandbox} onDeleteOffline={()=>save("offline",null)} onDeleteSandbox={()=>save("sandbox",null)} activeRoom={lists.mine[0]?.code??null} onResume={()=>{const r=lists.mine[0];if(r)void navigate({search:{room:r.code}})}} onlineDisabled={!!guest.localOnly}/>
         <div ref={roomsRef} className="mt-8 grid scroll-mt-24 gap-6 lg:grid-cols-[1fr_22rem]">
-          <LobbyRoomList rooms={lists.rooms.map(r=>({code:r.code,name:r.name,status:r.status,max_players:r.max,player_count:r.count,host_name:r.players.find(p=>p.id===r.host)?.name??"—"}))} recoverable={lists.mine.map(r=>({code:r.code,name:r.name,solo:r.players.filter(p=>!p.bot).length===1,recovery_until:null,player_count:r.count}))} offline={!!guest.localOnly||error==="NETWORK"} refresh={refresh} onCreate={()=>setCreating(true)} onlineDisabled={busy||!!guest.localOnly} allowFullJoin={isDev} onJoin={code=>void call("join",{code})} onDelete={isDev?async(code,name)=>{if(window.confirm(t("Excluir esta sala pública?","Delete this public room?")+" "+name))await call("delete",{code});}:undefined}/>
+          <LobbyRoomList rooms={lists.rooms.map(r=>({code:r.code,name:r.name,status:r.status,max_players:r.max,player_count:r.count,host_name:r.players.find(p=>p.id===r.host)?.name??"—",mine:r.host===guest.guest_id}))} recoverable={lists.mine.map(r=>({code:r.code,name:r.name,solo:r.players.filter(p=>!p.bot).length===1,recovery_until:null,player_count:r.count,mine:r.host===guest.guest_id}))} offline={!!guest.localOnly||error==="NETWORK"} refresh={refresh} onCreate={()=>setCreating(true)} onlineDisabled={busy||!!guest.localOnly} allowFullJoin={isDev} onJoin={code=>void call("join",{code})} onDelete={deleteRoom} deleteAll={isDev} onDeleteRecoverable={r=>deleteRoom(r.code,r.name)}/>
           <div className="lg:sticky lg:top-24 lg:self-start"><JoinByCode ref={joinRef} mercy disabled={busy||!!guest.localOnly} onJoin={code=>void call("join",{code})}/></div>
         </div>
       </>}

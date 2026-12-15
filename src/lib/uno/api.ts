@@ -134,7 +134,7 @@ export type RoomState = {
   game: GameState | null;
 };
 
-export type RejoinableRoom = {code:string;name:string;solo:boolean;recovery_until:string|null;player_count:number;local_only?:boolean};
+export type RejoinableRoom = {code:string;name:string;solo:boolean;recovery_until:string|null;player_count:number;local_only?:boolean;local_kind?:"match"|"sandbox"|"backup";mine?:boolean};
 
 export type PublicRoom = {
   code: string;
@@ -143,6 +143,8 @@ export type PublicRoom = {
   max_players: number;
   host_name: string;
   player_count: number;
+  /** True when the signed-in guest hosts this room and may delete it. */
+  mine?: boolean;
 };
 
 /** POSTs to the Node server (server.js). Errors carry the same codes the original backend raised. */
@@ -205,7 +207,8 @@ export const api = {
     p_image: changes.photo?.split(",")[1],
   }),
   logout: (token: string) => call<{ok: boolean}>("logout", { p_token: token }),
-  listPublicRooms: () => call<PublicRoom[]>("list_public_rooms"),
+  listPublicRooms: (token?:string) => call<PublicRoom[]>("list_public_rooms",token?{p_token:token}:{}),
+  deleteOwnRoom: (token:string,code:string)=>call<{ok:boolean}>("delete_own_room",{p_token:token,p_code:code}),
   listRejoinableRooms: async (token:string) => {
     let online:RejoinableRoom[]=[];
     try{online=await call<RejoinableRoom[]>("list_rejoinable_rooms",{p_token:token})}catch{/* offline matches remain visible without a backend */}
@@ -214,12 +217,12 @@ export const api = {
     const backup=getSoloServerBackup();
     const localRows:RejoinableRoom[]=[];
     if(local&&local.playing)localRows.push({code:local.code,name:local.name,solo:true,
-      recovery_until:null,player_count:3,local_only:true});
+      recovery_until:null,player_count:3,local_only:true,local_kind:"match"});
     if(sandbox?.playing)localRows.push({code:sandbox.code,name:sandbox.name,solo:true,
-      recovery_until:null,player_count:2,local_only:true});
+      recovery_until:null,player_count:2,local_only:true,local_kind:"sandbox"});
     if(backup&&!localRows.some(r=>r.code===backup.code)&&!online.some(r=>r.code===backup.code))
       localRows.push({code:backup.code,name:backup.name,solo:true,recovery_until:null,
-        player_count:3,local_only:true});
+        player_count:3,local_only:true,local_kind:"backup"});
     return [...localRows,...online.filter(r=>!localRows.some(local=>local.code===r.code))];
   },
   devStatus: (token:string)=>call<{is_dev:boolean}>("dev_status",{p_token:token}),
