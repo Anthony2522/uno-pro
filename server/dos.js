@@ -5,7 +5,7 @@
 // Trava, Interdição, Hashtag, Par, TRES and Dobro cards.
 export const COLORS=["r","y","g","b"];
 export const MAX_PLAYERS=10, MIN_CARDS=2, MAX_CARDS=30;
-export const TURN_MS=35_000, DEAL_MS=6_000, DOS_GRACE_MS=4_000, NINE_MS=9_200, REACTION_MS=9_000, ACCOMPLICE_MS=15_000, DETECTIVE_MS=10_000;
+export const TURN_MS=35_000, TRES_TURN_MS=50_000, DEAL_MS=6_000, DOS_GRACE_MS=4_000, NINE_MS=9_200, REACTION_MS=9_000, ACCOMPLICE_MS=15_000, DETECTIVE_MS=10_000;
 export const ACCOMPLICE_LIMIT=40, MAX_DEBT=100, ISOLATION_LIMIT=3, TRES_ROUNDS=3;
 export const DEFAULT_RULES=Object.freeze({initialCards:12,repeat:true,sequence:true,sum:true,stack:true,nine:true,isolation:true});
 // Physical deck from section 7 of the rulebook (245 cards).
@@ -165,7 +165,7 @@ const canAnswerDebt=(g,id)=>g.hands[id].some(c=>c==="N")||(g.rules.stack&&g.pile
 // ---------- turn flow ----------
 function botDelay(g,id,rng){return 1200+Math.round(rng()*900);}
 function beginTurn(g,id,now,rng){
-  g.turn=id;g.phase="turn";g.turnLog=[];g.drawn=false;g.deadline=now+TURN_MS;g.botAt=now+botDelay(g,id,rng);g.debtDeadline=null;g.turnStartedAt=now;
+  g.turn=id;g.phase="turn";g.turnLog=[];g.drawn=false;g.deadline=now+(g.tres?TRES_TURN_MS:TURN_MS);g.botAt=now+botDelay(g,id,rng);g.debtDeadline=null;g.turnStartedAt=now;
   if(g.debt>0&&!canAnswerDebt(g,id))g.debtDeadline=now+4000+Math.round(rng()*3000);
   // Both piles closed for this player: they lose the turn (Negação can still answer).
   if(!g.debt&&g.piles.every(p=>!pileOpen(g,id,p))&&!g.hands[id].includes("N")){
@@ -537,5 +537,5 @@ export function publicView(g,id){
 // A minimal state for client-side hints, built from a public view.
 export function viewState(v,id){return {...v,hands:{[id]:v.hand},turnLog:v.turnLog,piles:v.piles.map(p=>({...p,cards:[p.top]}))};}
 // ---------- bots ----------
-import {botAction,botReaction} from "./dosBot.js";
-export {botAction,botReaction};
+import {botAction,botReaction,legalPlays} from "./dosBot.js";
+export {botAction,botReaction,legalPlays};

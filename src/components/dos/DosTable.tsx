@@ -1,4 +1,5 @@
 import {useEffect,useMemo,useRef,useState,type CSSProperties,type ReactNode} from "react";
+import {createPortal} from "react-dom";
 import {toast} from "sonner";
 import {Flame,Link2,LockKeyhole,OctagonX,ShieldOff,Eye} from "lucide-react";
 import {Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle} from "@/components/ui/dialog";
@@ -9,7 +10,7 @@ import {cn} from "@/lib/utils";
 import type {OnlineStats,RoomState,Wallet} from "@/lib/uno/api";
 import {DEFAULT_CARD_SETTINGS} from "@/lib/uno/cardSettings";
 import {preferredAvatar} from "../../../server/avatars.js";
-import {COLORS,evaluatePlay,viewState,TURN_MS,DOS_GRACE_MS,ISOLATION_LIMIT,TRES_ROUNDS,type Action,type Color,type View,type PileView,type DosPlayer,type DosEffect} from "../../../server/dos.js";
+import {COLORS,evaluatePlay,legalPlays,viewState,TURN_MS,TRES_TURN_MS,DOS_GRACE_MS,ISOLATION_LIMIT,TRES_ROUNDS,type Action,type Color,type View,type PileView,type DosPlayer,type DosEffect} from "../../../server/dos.js";
 import {DosCard,DosBack,dosCardName,dosColor,dosSymbol} from "./DosCard";
 import {DosHandGuide} from "./DosManual";
 import "./dos.css";
@@ -76,22 +77,29 @@ export function DosTable({game,players,me,act,busy,sandbox=false,sandboxControls
   const canCallDos=alive&&!!dosState&&!dosState.called;
   const callWord=game.tres?"TRES":"DOS";
   const catchable=alive?game.ids.filter(id=>id!==me&&game.dos[id]&&!game.dos[id]!.called&&now-game.dos[id]!.since>=DOS_GRACE_MS&&!game.winners.includes(id)&&!game.out.includes(id)):[];
-  // A card glows in the hand when it can be played alone on some open pile.
+  // A card stays lit when it is part of any legal play (alone, sum, sequence or
+  // repeat) on a pile still open this turn; only cards that cannot be used dim.
   const playable=useMemo(()=>{
     const out=new Map<string,{ok:boolean;counter:boolean}>();
     if(!mine)return out;
-    for(const c of new Set(game.hand)){
-      let ok=false,counter=false;
-      for(const p of game.piles){const r=evaluatePlay(sim,me,p.id,[c]);if(typeof r!=="string"){ok=true;counter||=r.counter;}}
-      out.set(c,{ok,counter});
+    for(const p of (sim as unknown as {piles:PileView[]}).piles){
+      for(const play of legalPlays(sim as never,me,p,game.hand)){
+        for(const c of play.cards){const prev=out.get(c);out.set(c,{ok:true,counter:(prev?.counter??false)||play.res.counter});}
+      }
     }
     return out;
-  },[mine,game.hand,game.piles,sim,me]);
+  },[mine,game.hand,sim,me]);
   const canAnswer=[...playable.values()].some(v=>v.counter);
   // Effects become short notices (announcements are aggregated by the engine per turn).
   const seen=useRef<number>(game.effects.at(-1)?.id??0);
+  const [tresFx,setTresFx]=useState<{id:number;renewed:boolean;card:string}|null>(null);
+  useEffect(()=>{if(!tresFx)return;const id=window.setTimeout(()=>setTresFx(v=>v===tresFx?null:v),4200);return()=>clearTimeout(id);},[tresFx]);
   useEffect(()=>{
-    for(const e of game.effects){if(e.id<=seen.current)continue;seen.current=e.id;const m=describe(e);if(m)toast(m,{duration:e.type==="tres"?4200:2600,className:"dos-toast"});}
+    for(const e of game.effects){
+      if(e.id<=seen.current)continue;seen.current=e.id;
+      if(e.type==="tres"&&Date.now()-e.at<6000){const extra=game.piles.find(p=>p.extra);setTresFx({id:e.id,renewed:!!e.renewed,card:extra?.top??"W3"});continue;}
+      const m=describe(e);if(m)toast(m,{duration:2600,className:"dos-toast"});
+    }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[game.effects]);
   function describe(e:DosEffect):string|null{
@@ -154,6 +162,7 @@ export function DosTable({game,players,me,act,busy,sandbox=false,sandboxControls
   const liveIds=game.ids.filter(id=>!game.winners.includes(id)&&!game.out.includes(id));
   const tresLeft=game.tres?Math.max(0,TRES_ROUNDS-Math.min(...liveIds.map(id=>game.tres!.turns[id]??0))):0;
   const drawSize=game.tres?3:2;
+  const turnMs=game.tres?TRES_TURN_MS:TURN_MS;
   const lastColor=game.cardMoves.at(-1)?.color??game.piles[0]?.color??"r";
 
   // Adapt the authoritative DOS view to the UNO Pro table.
@@ -165,7 +174,7 @@ export function DosTable({game,players,me,act,busy,sandbox=false,sandboxControls
       spectator:!liveIds.includes(p.id)||(p.id===me&&spectating),...(p.online_stats?{online_stats:p.online_stats}:{}),...(p.wallet?{wallet:p.wallet}:{})})),
     game:{status:game.phase==="finished"?"finished":"playing",top_card:game.piles[0]?.top??"W",current_color:lastColor,direction:game.direction===-1?-1:1,
       current_player:game.phase==="turn"?game.turn:null,turn_order:liveIds,draw_count:game.deckCount,discard_count:game.piles.length,has_drawn:game.drawn,drawn_card:null,
-      winner_id:game.winner,last_action:null,round:1,seq:game.seq,turn_started_at:new Date(game.deadline-TURN_MS).toISOString(),
+      winner_id:game.winner,last_action:null,round:1,seq:game.seq,turn_started_at:new Date(game.deadline-turnMs).toISOString(),
       deal_ends_at:game.dealEndsAt?new Date(game.dealEndsAt).toISOString():null,my_hand:alive?game.hand:[],pending_uncounterable:game.debtFive,
       effects:game.effects.filter(e=>(e.type==="skip"||e.type==="blocked")&&e.target).map(e=>({id:e.id,type:"skip" as const,by:e.by,name:e.name,card:null,color:null,at:e.at,show_at:e.at,targets:[e.target!]})),
       last_draw:null,turn_cards:game.turnLog.flatMap(x=>x.cards),pending_draw:battle?game.debt:0,pending_draw_deadline:battle?new Date(game.deadline).toISOString():null,
@@ -179,10 +188,6 @@ export function DosTable({game,players,me,act,busy,sandbox=false,sandboxControls
     uno:()=>act({type:"dos"}),catchUno:()=>{if(catchable[0])act({type:"catch",target:catchable[0]});},negate:noop,chooseDetectiveTarget:noop,resolveDetective:noop,resolveWildColor:noop,acceptSkip:noop,sandboxSwitch};
 
   const center=(cover:{pile?:number|undefined;card:string}|null)=><div className="dos-center flex flex-col items-center">
-    <div ref={trayRef} data-tray={tray.length?"full":"empty"} className="dos-tray" onPointerMove={trayMove} onPointerUp={trayUp} aria-label={t("Cartas selecionadas","Selected cards")}>
-      {tray.length?tray.map((c,i)=><button key={i+":"+c} data-tray-card data-hand-card={c} type="button" className="touch-none" onPointerDown={e=>trayDown(e,i)} aria-label={t("Devolver ","Return ")+dosCardName(c,en)}><DosCard card={c} size="sm" mirrorAs={game.lastWild} en={en} className="dos-tray-card"/></button>)
-        :<span className="dos-tray-hint">{mine?(battle?t(`Rebata o +${game.debt}${game.debtFive?" (só +5)":""} ou coma`,`Answer +${game.debt}${game.debtFive?" (+5 only)":""} or take them`):t("Toque nas cartas e depois no descarte","Tap cards, then a pile")):dealing?"":t("Selecione cartas para a sua vez","Pick cards for your turn")}</span>}
-    </div>
     <div className="dos-piles-row">
       <div className="uno-purchase-pile dos-draw relative">
         {game.debt>0&&<div key={game.debt} data-draw-total className="uno-debt-badge dos-debt-badge pointer-events-none rounded-xl border px-2.5 py-0.5 font-display text-lg font-black tabular-nums text-white" role="status" aria-label={`${game.debt} ${t("cartas de come acumuladas","stacked draw cards")}`}>+{game.debt}</div>}
@@ -221,6 +226,12 @@ export function DosTable({game,players,me,act,busy,sandbox=false,sandboxControls
     </div>
   </div>;
 
+  const trayArea=alive?<div className="dos-tray-dock">
+    <div ref={trayRef} data-tray={tray.length?"full":"empty"} className="dos-tray" onPointerMove={trayMove} onPointerUp={trayUp} aria-label={t("Cartas selecionadas","Selected cards")}>
+        {tray.length?tray.map((c,i)=><button key={i+":"+c} data-tray-card data-hand-card={c} type="button" className="touch-none" onPointerDown={e=>trayDown(e,i)} aria-label={t("Devolver ","Return ")+dosCardName(c,en)}><DosCard card={c} size="sm" mirrorAs={game.lastWild} en={en} className="dos-tray-card"/></button>)
+          :<span className="dos-tray-hint">{mine?(battle?t(`Rebata o +${game.debt}${game.debtFive?" (só +5)":""} ou coma`,`Answer +${game.debt}${game.debtFive?" (+5 only)":""} or take them`):t("Toque nas cartas e depois no descarte","Tap cards, then a pile")):dealing?"":t("Selecione cartas para a sua vez","Pick cards for your turn")}</span>}
+      </div>
+  </div>:null;
   const variant:TableVariant={
     look:"pro",Card:Face as TableVariant["Card"],Back:Back as TableVariant["Back"],label:c=>dosCardName(c,en),rank,
     canPlay:c=>!!playable.get(c)?.ok,canDraw:canDraw||(mine&&battle),canEnd,canUno:canCallDos,counter:c=>!!playable.get(c)?.counter,
@@ -230,7 +241,7 @@ export function DosTable({game,players,me,act,busy,sandbox=false,sandboxControls
     powerControls:game.tres?<span className="dos-tres-badge rounded-full px-3 py-0.5 text-xs font-black tracking-widest">TRES · {tresLeft} {t(tresLeft===1?"rodada":"rodadas",tresLeft===1?"round":"rounds")}</span>:null,
     sandboxControls,minimum:0,frozen:game.phase!=="turn"||!alive,sandbox,
     spectatorNotice:game.winners.includes(me)?t(`Você terminou em ${game.winners.indexOf(me)+1}º lugar! Acompanhe o restante da partida.`,`You finished in place ${game.winners.indexOf(me)+1}! Watch the rest of the match.`):t("Você está assistindo a esta partida.","You are watching this match."),
-    center,hidden:tray,onCard:pickCard,turnMs:TURN_MS,
+    center,aboveHand:trayArea,hidden:tray,onCard:pickCard,turnMs,
     callLabel:callWord,catchLabel:t(`Sem ${callWord}`,`No ${callWord}`),
     callHint:t(`${callWord}: aperte quando estiver com ${game.tres?3:2} cartas.`,`${callWord}: press when you have ${game.tres?3:2} cards.`),
     catchHint:t(`Sem ${callWord}: só é possível denunciar quem está há 4 segundos com ${game.tres?3:2} cartas sem gritar.`,`No ${callWord}: you can only catch players who have held ${game.tres?3:2} cards for 4 seconds without calling.`),
@@ -266,6 +277,7 @@ export function DosTable({game,players,me,act,busy,sandbox=false,sandboxControls
           <div className="grid gap-2">{liveIds.filter(id=>id!==me).map(id=><button key={id} className={btn+" justify-start"} disabled={busy} onClick={()=>act({type:"accomplice",target:id})}><PlayerAvatar id={id} name={nameOf(id)} size="sm" portrait={portrait(players.find(p=>p.id===id),id)}/>{nameOf(id)} · {game.counts[id]}</button>)}</div>
         </DialogContent>
       </Dialog>
+      {tresFx&&typeof document!=="undefined"&&createPortal(<DosTresIntro key={tresFx.id} renewed={tresFx.renewed} card={tresFx.card} en={en}/>,document.body)}
       {game.detective&&now<game.detective.until&&<div className="fixed inset-x-2 top-20 z-[65] mx-auto max-w-lg rounded-2xl border border-orange-300/50 bg-[#1a0907]/95 p-3 shadow-2xl backdrop-blur-xl">
         <p className="mb-2 flex items-center gap-2 text-sm font-bold text-orange-200"><Eye className="size-4"/>{t(`Detetive · ${nameOf(game.detective.target)}`,`Detective · ${nameOf(game.detective.target)}`)} · {Math.ceil((game.detective.until-now)/1000)}s</p>
         <div className="flex flex-wrap justify-center gap-1">{game.detective.cards.map((c,i)=><DosCard key={i} card={c} size="sm" mirrorAs={game.lastWild}/>)}</div>
@@ -276,5 +288,16 @@ export function DosTable({game,players,me,act,busy,sandbox=false,sandboxControls
     :mine&&!battle&&canNegate?<div role="status" className="relative z-20 rounded-xl border border-orange-300/40 bg-[#1a0907]/95 px-3 py-2 text-center text-xs font-bold text-orange-200">{t("Há uma restrição contra você.","A restriction is against you.")}<button type="button" className="ml-2 rounded-lg border border-white/20 px-2 py-1" disabled={busy} onClick={negate}>{t("Usar Negação","Use Negation")}</button></div>:undefined;
   return <div className={cn("dos-table flex min-h-0 flex-1 flex-col",game.tres&&"dos-tres")} data-tres={game.tres?"true":undefined}>
     <GameTable state={state} busy={busy} actions={actions} variant={variant} notices={notices}/>
+  </div>;
+}
+
+/** Full-screen TRES opening: everything catches fire, the third pile rises from the flames, then the table returns. */
+function DosTresIntro({renewed,card,en}:{renewed:boolean;card:string;en:boolean}){
+  return <div className="dos-tres-intro" role="status" aria-live="assertive" aria-label={en?"TRES mode activated":"Modo TRES ativado"}>
+    <div className="dos-tres-glow" aria-hidden/>
+    <div className="dos-tres-flames" aria-hidden>{Array.from({length:26},(_,i)=><i key={i} style={{"--f":i,"--h":`${45+(i*37)%55}%`,"--d":`${-((i*7)%10)/10}s`} as CSSProperties}/>)}</div>
+    <div className="dos-tres-embers" aria-hidden>{Array.from({length:18},(_,i)=><b key={i} style={{"--x":`${(i*53)%100}%`,"--d":`${(i%6)*.22}s`} as CSSProperties}/>)}</div>
+    <div className="dos-tres-rise" aria-hidden><div className="dos-tres-deck"><DosBack size="lg" className="dos-tres-back"/><DosCard card={card} size="lg" className="dos-tres-face"/></div></div>
+    <div className="dos-tres-title"><strong>TRES!</strong><span>{renewed?(en?"TRES mode renewed":"Modo TRES renovado"):(en?"TRES mode activated":"Modo TRES ativado")}</span><small>{en?"3 plays · draw 3 · call TRES":"3 jogadas · compra 3 · grite TRES"}</small></div>
   </div>;
 }

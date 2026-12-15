@@ -234,3 +234,10 @@ test("bot answers a draw battle and uses both piles when it can",()=>{
   const first=botAction(b,"p0",seeded(2),true);
   assert.equal(first.type,"play");
 });
+
+test("TRES mode turns last 50 seconds, normal turns 35",()=>{
+  const g0=table(2,[["W3","r1","r2"],["b1","b2","b3"]]);
+  const g1=act(g0,"p0",{type:"play",pile:0,cards:["W3"],color:"r"},1000);
+  const g2=act(g1,"p0",{type:"end"},1100);
+  assert.ok(g2.tres);assert.equal(g2.turn,"p1");assert.equal(g2.deadline-1100,50_000);
+});
