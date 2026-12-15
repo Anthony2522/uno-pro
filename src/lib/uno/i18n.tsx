@@ -410,6 +410,8 @@ const dictionary:Record<string,string>={
   "Senha de desenvolvedor": "Developer password",
   "Excluir sala": "Delete room",
   "Excluir esta sala pública?": "Delete this public room?",
+  "Excluir sua sala?": "Delete your room?",
+  "Não foi possível excluir a sala.": "Could not delete the room.",
   "Cancelar": "Cancel",
   "Confirmar": "Confirm",
   "Autenticar": "Authenticate",

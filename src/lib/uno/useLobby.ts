@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type PublicRoom } from "./api";
 
-export function useLobby() {
+export function useLobby(token?: string) {
   const [rooms, setRooms] = useState<PublicRoom[] | null>(null);
   const [offline, setOffline] = useState(false);
   const [updatedAt, setUpdatedAt] = useState<number | null>(null);
@@ -15,7 +15,7 @@ export function useLobby() {
     }
     inflight.current = true;
     try {
-      const r = await api.listPublicRooms();
+      const r = await api.listPublicRooms(token);
       setRooms(r);
       setOffline(false);
       setUpdatedAt(Date.now());
@@ -28,7 +28,7 @@ export function useLobby() {
         void refresh();
       }
     }
-  }, []);
+  }, [token]);
 
   useEffect(() => {
     void refresh();

@@ -67,7 +67,7 @@ function Home() {
 
 
         <div ref={roomsRef} className="pro-rooms mt-6 grid scroll-mt-24 grid-cols-1 gap-6 sm:mt-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
-          <div className="min-w-0"><PublicRooms onCreate={() => setCreateOpen(true)} /></div>
+          <div className="min-w-0"><PublicRooms onCreate={() => setCreateOpen(true)} onChanged={code=>{refreshOffline(n=>n+1);setActiveRoom(r=>r===code?null:r);}} /></div>
           <div className="lg:sticky lg:top-24 lg:self-start">
             <JoinByCode ref={codeRef} />
           </div>

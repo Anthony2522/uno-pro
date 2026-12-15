@@ -1243,7 +1243,7 @@ export function proSweep(){LIMITS.autoPassMs=20_000;const time=clock();
   }
   if(time-lastBasicSweep>=3000){lastBasicSweep=time;basicSweep();}
 }
-export const RPC_NAMES=[...new Set([...basicNames,"auth_config","google_challenge","google_login","logout","end_turn","accept_draw","press_nine","add_bot","remove_bot","dev_status","dev_delete_public_room","admin_list_rooms","admin_delete_room","update_room_settings","update_winners","negate_effect","accept_skip","resolve_detective","choose_detective_target","resolve_wild_color","export_solo_snapshot"])];
+export const RPC_NAMES=[...new Set([...basicNames,"auth_config","google_challenge","google_login","logout","end_turn","accept_draw","press_nine","add_bot","remove_bot","dev_status","dev_delete_public_room","admin_list_rooms","admin_delete_room","delete_own_room","update_room_settings","update_winners","negate_effect","accept_skip","resolve_detective","choose_detective_target","resolve_wild_color","export_solo_snapshot"])];
 export function proRpc(fn,args={}){
   if(["play_card","end_turn","pass_turn","draw_card","accept_draw","call_uno","catch_uno","press_nine","negate_effect","resolve_detective","choose_detective_target","resolve_wild_color","accept_skip"].includes(fn)){
     const {r}=guard(args);
@@ -1291,6 +1291,15 @@ export function proRpc(fn,args={}){
     const r=find(args.p_code);
     // Developer moderation is restricted to public rooms, even through legacy RPCs.
     if(!r.is_public)fail("DEV_ACCESS_DENIED",403);
+    store.rooms.delete(r.id);store.roomsByCode.delete(r.code);
+    bump(r,true);
+    return {ok:true};
+  }
+  if(fn==="delete_own_room"){
+    // A host may delete the room they run, public or private, waiting or in progress.
+    const me=authenticate(args.p_token);
+    const r=find(args.p_code);
+    if(r.host_id!==me.id)fail("NOT_HOST",403);
     store.rooms.delete(r.id);store.roomsByCode.delete(r.code);
     bump(r,true);
     return {ok:true};

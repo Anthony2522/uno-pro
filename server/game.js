@@ -389,11 +389,14 @@ const handlers = {
       .sort((a,b)=>b.created_at-a.created_at)
       .map(r=>({code:r.code,name:r.name,solo:isSoloHumanBotMatch(r),
         recovery_until:r.game.solo_recovery_until?iso(r.game.solo_recovery_until):null,
-        player_count:r.game.turn_order.length}));
+        player_count:r.game.turn_order.length,mine:r.host_id===me.id}));
   },
 
-  list_public_rooms() {
+  list_public_rooms({ p_token } = {}) {
     const t = now();
+    // The token is optional: it only marks the rooms this guest hosts so the lobby can offer deletion.
+    let meId = null;
+    if (typeof p_token === "string" && p_token) { try { meId = auth(p_token).id; } catch { /* anonymous listing */ } }
     const rows = [];
     for (const r of store.rooms.values()) {
       if (!r.is_public) continue;
@@ -409,6 +412,7 @@ const handlers = {
       max_players: r.max_players,
       host_name: nick(r.host_id),
       player_count: r.members.filter(m=>!m.spectator).length,
+      mine: !!meId && r.host_id === meId,
     }));
   },
 

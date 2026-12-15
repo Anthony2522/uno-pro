@@ -113,6 +113,9 @@ test("rooms use isolated map, hide opponent hands, authenticate host operations,
     assert.deepEqual(store.guestsById.get(a.guest_id).wallet,{coins:40,diamonds:4});
     assert.throws(()=>mercyRpc("mercy_delete",{code:room.code},b,false,NOW),/DEV_ACCESS_DENIED/);
     mercyRpc("mercy_delete",{code:room.code},a,true,NOW);assert.equal(mercyRooms.has(room.code),false);
+    const own=mercyRpc("mercy_create",{name:"Sala do Bruno",max:4,public:false},b,false,NOW);
+    assert.throws(()=>mercyRpc("mercy_delete",{code:own.code},c,false,NOW),/DEV_ACCESS_DENIED/);
+    mercyRpc("mercy_delete",{code:own.code},b,false,NOW);assert.equal(mercyRooms.has(own.code),false);
   }finally{mercyRooms.clear();store.guestsById.delete(a.guest_id);store.guestsById.delete(b.guest_id);store.guestsById.delete(c.guest_id)}
 });
 

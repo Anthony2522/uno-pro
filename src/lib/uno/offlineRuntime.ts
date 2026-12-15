@@ -350,6 +350,15 @@ export function discardOfflineMatch(){
   }
   return true;
 }
+/** Remove only the rescued copy of a solo online match from this device. */
+export function discardSoloServerBackup(){
+  try{localStorage.removeItem(BACKUP_KEY);}catch{storageError=true;return false;}
+  if(active?.source==="rescued"){
+    active=null;store.rooms.clear();store.roomsByCode.clear();
+    store.guestsById.clear();store.guestsByHash.clear();lastSaveVersion=-1;
+  }
+  return true;
+}
 /** Remove only the private Sandbox save on this device. */
 export function discardSandboxMatch(){
   const saved=read(SANDBOX_KEY);

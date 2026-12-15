@@ -66,7 +66,7 @@ export function mercyRpc(fn,args,profile,isDev=false,now=Date.now()){
     const r={code,name,host:id,public:args.public===true,max,players:[person],game:null,rules:rulesFor(args.rules),winnersTarget:winnersFor(args.winners,max),updated:now};mercyRooms.set(code,r);return view(r,id);
   }
   const r=mercyRooms.get(String(args.code??"").trim().toUpperCase());if(!r)fail("ROOM_NOT_FOUND",404);
-  if(fn==="mercy_delete"){if(!isDev||!r.public)fail("DEV_ACCESS_DENIED",403);mercyRooms.delete(r.code);return null;}
+  if(fn==="mercy_delete"){if(r.host!==id&&(!isDev||!r.public))fail("DEV_ACCESS_DENIED",403);mercyRooms.delete(r.code);return null;}
   let member=r.players.find(p=>p.id===id);
   if(fn==="mercy_join"){
     if(!member){
