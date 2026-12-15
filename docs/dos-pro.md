@@ -1,7 +1,14 @@
-# DOS Pro — 05/12/2026
+# DOS Pro — 15/12/2026
 
-First edition, Mattel FRM36 (2018): https://service.mattel.com/instruction_sheets/FRM36-Eng.pdf
+Implements "DOS PRO — Regras e mecânicas". Independent engine in `server/dos.js` (shared by the server, offline mode and Sandbox), bots in `server/dosBot.js`, rooms in `server/dosRooms.js`, table in `src/components/dos/`.
 
-Separate engine, 108 cards, 2–4 players, 7 initial cards, numerical matching and sums, color bonuses, W2 and #, DOS penalty, score to 200. No UNO Pro optional rules. Shared login and profile; routes / (picker), /uno (existing lobby), /dos (DOS lobby and game). Invitations use /dos?room=Dxxxxxx. Server validates actions and filters private hands. DOS snapshots use the same persistence backend, separate room index. Offline save per profile; sandbox two local players. No changes to UNO deck/rules.
+- 245-card deck from section 7; 12 starting cards (2–30); 2–10 players; placements as in UNO Pro (default 2 winners).
+- Two permanent discard piles; one play per pile per turn; the turn ends by itself after the last available pile. 35 s per turn.
+- Sum rule, UNO Pro repeats and sequences (each a single play), Hashtag as 1–10 of its color.
+- Draw 2 (3 in TRES) when unable to play, then you may still play. No jump-in, no UNO call; DOS call at 2 cards (TRES at 3) with a 4 s grace before "Sem DOS" (+2).
+- Unified draw battle; Ataque Duplo combines every power played in the turn (block + draw = next player eats without answering). +5 only answered by +5; Dobro is +1 when opening, doubles and passes when answering. Debt capped at 100.
+- Trava, Coringa Interdição, Cadeado (only its pile), Coringa Par, Coringa TRES, Detetive, Bomba, Negação (debts, restrictions and blocks), Espelho.
+- Isolation counters (0/3 → 3/3) start TRES mode: a third pile with a random number appears, up to 3 plays, draw 3, call TRES; lasts until everyone had 3 turns, then the same pile disappears (after an ongoing draw battle) and counters rest for 3 rounds.
+- Regra do 9 on by default; Cumplicidade from 40 cards with 3+ players.
 
-Pending validation: CI, responsive browser and live multiplayer tests; exact original logo asset; full visual parity, spectators, admin, advanced reconnection and sandbox tooling. DOS has no additional rule toggles. Digital adaptation: reuse discarded cards when draw pile empties; if a drawn card is not matched, place one card from the hand in center. Official manual does not specify exhausted stock or declining a possible match after drawing. No claim of deployment.
+Bots plan the whole turn (one play per pile) with public information only. Weights were tuned by self-play: `node scripts/dos-train.mjs --iterations=24 --games=160` (trained vs base: 60.6%); `node scripts/dos-train.mjs --benchmark --games=400` compares trained, base and easy bots.

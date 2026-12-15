@@ -1,0 +1,42 @@
+/* DOS Pro table: fire and embers. */
+.dos-table{background:radial-gradient(ellipse at 50% 30%,#5a1c11 0%,#24100d 55%,#120808 100%);}
+.dos-tres{background:radial-gradient(ellipse at 50% 40%,#8a2a0c 0%,#3a120a 50%,#140806 100%);}
+.dos-felt{background:radial-gradient(ellipse at center,rgba(150,48,24,.55) 0%,rgba(70,20,14,.35) 60%,transparent 85%);box-shadow:inset 0 0 60px rgba(0,0,0,.45);}
+.dos-tres .dos-felt{box-shadow:inset 0 0 80px rgba(255,90,20,.25),inset 0 0 30px rgba(0,0,0,.5);}
+.dos-wild-bg{background:linear-gradient(135deg,#1c0a07,#3b0f08 45%,#1c0a07);}
+.dos-hot-button{background:linear-gradient(90deg,#dc2626,#f97316);box-shadow:0 0 18px rgba(249,115,22,.45);}
+.dos-pile{min-width:6.2rem;}
+@media (min-width:640px){.dos-pile{min-width:8rem;}}
+.dos-pile-ring{opacity:.28;filter:blur(10px);transition:opacity .3s;}
+.dos-pile[data-valid="yes"] .dos-pile-ring{opacity:.75;}
+.dos-pile[data-valid="yes"]{outline:2px solid rgba(110,231,183,.8);outline-offset:2px;}
+.dos-pile[data-valid="no"]{outline:2px dashed rgba(255,255,255,.18);outline-offset:2px;}
+.dos-pile-tag{display:inline-flex;align-items:center;gap:2px;z-index:20;max-width:6.5rem;overflow:hidden;white-space:nowrap;border-radius:999px;background:rgba(0,0,0,.8);border:1px solid rgba(255,200,160,.35);padding:1px 6px;font-size:10px;font-weight:700;}
+/* Isolation heat: embers at 1/3, flicker at 2/3, full fire while burning (TRES). */
+.dos-pile[data-heat="1"]{box-shadow:0 0 18px rgba(255,120,40,.25);}
+.dos-pile[data-heat="2"]{box-shadow:0 0 30px rgba(255,110,30,.5);animation:dos-flicker 1.3s ease-in-out infinite;}
+.dos-pile[data-heat="3"],.dos-pile[data-burning]{box-shadow:0 0 45px rgba(255,90,20,.75),0 -12px 40px rgba(255,170,40,.5);}
+.dos-pile[data-burning]::before,.dos-pile[data-heat="2"]::before{content:"";position:absolute;inset:-14px -6px auto;height:60%;z-index:-1;border-radius:50% 50% 40% 40%;background:radial-gradient(ellipse at 50% 100%,rgba(255,200,60,.9),rgba(255,90,20,.6) 40%,transparent 70%);filter:blur(6px);animation:dos-flame 0.9s ease-in-out infinite alternate;transform-origin:50% 100%;}
+.dos-pile[data-heat="2"]::before{opacity:.45;}
+.dos-pile-extra{animation:dos-ignite .9s cubic-bezier(.2,.9,.3,1.2) both;}
+.dos-ember{animation:dos-ember 1.4s ease-in-out infinite;}
+.dos-card-in{animation:dos-card-in .45s cubic-bezier(.2,.9,.3,1.2) both;}
+.dos-hash-morph{animation:dos-hash 1.1s ease-out both;}
+.dos-tray-card{animation:dos-rise .25s ease-out both;}
+.dos-debt{background:linear-gradient(90deg,rgba(220,38,38,.85),rgba(249,115,22,.85));box-shadow:0 0 30px rgba(249,115,22,.5);animation:dos-pulse 1.2s ease-in-out infinite;}
+.dos-tres-badge{background:linear-gradient(90deg,#b91c1c,#f97316,#facc15);color:#1a0703;box-shadow:0 0 20px rgba(249,115,22,.6);}
+.dos-nine{background:radial-gradient(circle,#fb923c,#b91c1c);box-shadow:0 0 60px rgba(249,115,22,.8);animation:dos-pulse .6s ease-in-out infinite;}
+.dos-deal{animation:dos-rise .5s ease-out both;}
+.dos-warning{animation:dos-rise .2s ease-out both;}
+.dos-spin{animation:spin 6s linear infinite;}
+.dos-spin-rev{animation:spin 6s linear infinite reverse;}
+.dos-toast{background:#2a0f0a!important;color:#fff7f2!important;border:1px solid rgba(255,170,100,.35)!important;}
+@keyframes dos-card-in{from{transform:translateY(-60px) scale(.8) rotate(-8deg);opacity:0}to{transform:none;opacity:1}}
+@keyframes dos-hash{0%{opacity:0;transform:scale(.4) rotate(-30deg)}55%{opacity:0;transform:scale(.4) rotate(-30deg)}80%{opacity:1;transform:scale(1.15)}100%{opacity:1;transform:none}}
+@keyframes dos-rise{from{transform:translateY(12px);opacity:0}to{transform:none;opacity:1}}
+@keyframes dos-flicker{0%,100%{filter:brightness(1)}50%{filter:brightness(1.18)}}
+@keyframes dos-flame{from{transform:scaleY(.85) skewX(-3deg)}to{transform:scaleY(1.12) skewX(3deg)}}
+@keyframes dos-ember{0%,100%{opacity:.7;transform:translateY(0)}50%{opacity:1;transform:translateY(-1px)}}
+@keyframes dos-ignite{from{transform:scale(.3);opacity:0;filter:brightness(3)}to{transform:none;opacity:1;filter:none}}
+@keyframes dos-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+@media (prefers-reduced-motion:reduce){.dos-pile,.dos-pile::before,.dos-card-in,.dos-hash-morph,.dos-debt,.dos-nine,.dos-ember,.dos-spin,.dos-spin-rev{animation:none!important}}

@@ -116,12 +116,12 @@ function recordResults(rooms) {
   for (const room of rooms) if (recordFinished(room, store.guestsById)) changed = true;
   if (changed) scheduleSave();
 }
-function trackedRpc(fn, args, profile) {
+function trackedRpc(fn, args, profile, isDev = false) {
   const dos = DOS_RPC.includes(fn);
   const rooms = dos ? dosRooms : store.roomsByCode;
   const before = [...rooms.values()].filter(r => r.online_stats_match && !r.online_stats_match.recorded);
-  const data = dos ? dosRpc(fn, args, profile) : rpc(fn, args);
-  if (fn === "start_game" || fn === "dos_start") {
+  const data = dos ? dosRpc(fn, args, profile, isDev) : rpc(fn, args);
+  if (fn === "start_game" || fn === "dos_start" || fn === "dos_rematch") {
     const room = rooms.get(String(dos ? args.code : args.p_code).trim().toUpperCase());
     if (startTracking(room, dos ? "dos" : "uno", store.guestsById)) scheduleSave();
   }
@@ -216,11 +216,6 @@ async function handleRpc(req, res, url) {
       scheduleSave();await flushState();
       return json(res,200,{data:result});
     }
-    // DOS remains in development; enforce the same authenticated developer permission as the hub.
-    if (DOS_RPC.includes(fn)) {
-      const { is_dev } = await rpc("dev_status", { p_token: args.p_token });
-      if (!is_dev) throw new RpcError("DEV_ACCESS_DENIED", 403);
-    }
     if (MERCY_RPC.includes(fn)) {
       const profile = await rpc("whoami",{p_token:args.p_token});
       const {is_dev} = await rpc("dev_status",{p_token:args.p_token});
@@ -228,7 +223,7 @@ async function handleRpc(req, res, url) {
       if(!["mercy_list","mercy_state"].includes(fn))scheduleSave();
       return json(res,200,{data});
     }
-    const data = DOS_RPC.includes(fn) ? trackedRpc(fn,args,await rpc("whoami",{p_token:args.p_token})) : await (fn === "update_profile" ? saveProfile(args) : trackedRpc(fn, args));
+    const data = DOS_RPC.includes(fn) ? trackedRpc(fn,args,await rpc("whoami",{p_token:args.p_token}),(await rpc("dev_status",{p_token:args.p_token})).is_dev) : await (fn === "update_profile" ? saveProfile(args) : trackedRpc(fn, args));
     if (DOS_RPC.includes(fn) && !["dos_state","dos_list"].includes(fn)) scheduleSave();
     if (fn === "auth_config") data.profile_photos_configured = photosEnabled();
     if (["register_guest", "google_login", "logout"].includes(fn)) scheduleSave();
