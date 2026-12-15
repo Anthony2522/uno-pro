@@ -17,6 +17,7 @@ import { CardBack, UnoCard } from "./UnoCard";
 import {SandboxCardPicker} from "./SandboxCardPicker";
 import {ArenaStars, DeckVortex} from "./ArenaSpace";
 import {SeatName,arenaSeats,arenaSeatStyle,arenaSeatTop} from "./SharedArena";
+import {DiscardImpact,PowerSplash,powerKind,fxColor,type Splash} from "./PlayFx";
 
 const RING: Record<string, string> = { r: "ring-uno-r", y: "ring-uno-y", g: "ring-uno-g", b: "ring-uno-b" };
 const DOT: Record<string, string> = { r: "bg-uno-r", y: "bg-uno-y", g: "bg-uno-g", b: "bg-uno-b" };
@@ -87,7 +88,12 @@ export function GameTable({ state, busy, actions, notices, variant }: { state: R
   const lastMoveId=useRef<number|null>(null);
   const animatedCutMoves=useRef(new Set<number>());
   const motionTimers=useRef(new Map<number,ReturnType<typeof setTimeout>>());
-  const [flights,setFlights]=useState<Array<{id:number;card:string;mirrorAs:string|null|undefined;fromX:number;fromY:number;toX:number;toY:number}>>([]);
+  const [flights,setFlights]=useState<Array<{id:number;card:string;mirrorAs:string|null|undefined;fromX:number;fromY:number;toX:number;toY:number;flip:boolean}>>([]);
+  // Classic table only: landing impact on the discard pile and the special-card announcement.
+  const [landing,setLanding]=useState<{id:number;card:string;special:boolean}|null>(null);
+  const [splash,setSplash]=useState<Splash|null>(null);
+  useEffect(()=>{if(!landing)return;const t=setTimeout(()=>setLanding(v=>v===landing?null:v),800);return()=>clearTimeout(t);},[landing]);
+  useEffect(()=>{if(!splash)return;const t=setTimeout(()=>setSplash(v=>v===splash?null:v),1550);return()=>clearTimeout(t);},[splash]);
   const [cutFlights,setCutFlights]=useState<Array<{id:number;by:string;name:string;card:string;mirrorAs:string|null|undefined;fromX:number;fromY:number;nearX:number;nearY:number;toX:number;toY:number;size:number;angle:number}>>([]);
   const [pileCover,setPileCover]=useState<{id:number;card:string}|null>(null);
   const [impact,setImpact]=useState<{id:number;card:string}|null>(null);
@@ -342,13 +348,20 @@ export function GameTable({ state, busy, actions, notices, variant }: { state: R
       const r=source?.getBoundingClientRect()??discard.getBoundingClientRect();
       const item={id:m.id,card:m.card,mirrorAs:m.mirror_as,
         fromX:r.left+r.width/2-35,fromY:r.top+r.height/2-52,
-        toX:d.left+d.width/2-35,toY:d.top+d.height/2-52};
+        toX:d.left+d.width/2-35,toY:d.top+d.height/2-52,flip:m.by!==me};
       setFlights(v=>[...v,item]);
       setPileCover({id:m.id,card:m.previous_top});
       const timer=setTimeout(()=>{
         setFlights(v=>v.filter(x=>x.id!==m.id));
         if(m.lightning&&hasThunder){setStorm({id:m.id,card:m.card});sfx("thunder");}
         if((m.lightning&&!hasThunder)||(variant&&m.card.includes("~")))setImpact({id:m.id,card:m.card});
+        if(!variant){
+          const kind=powerKind(m.card,m.mirror_as);
+          setLanding({id:m.id,card:m.mirror_as&&m.card==="Q"?m.mirror_as:m.card,special:!!kind});
+          const pile=document.querySelector<HTMLElement>("[data-discard-pile]")?.getBoundingClientRect();
+          if(kind&&pile&&Date.now()-serverOffset-m.at<4000)
+            setSplash({id:m.id,card:m.card==="Q"&&m.mirror_as?m.mirror_as:m.card,kind,name:m.name,mine:m.by===me,x:pile.left+pile.width/2,y:pile.top+pile.height/2});
+        }
         setPileCover(v=>v?.id===m.id?null:v);
         motionTimers.current.delete(m.id);
       },1000);
@@ -409,7 +422,7 @@ export function GameTable({ state, busy, actions, notices, variant }: { state: R
   }
 
   return (
-    <main data-my-turn={myTurn?"true":"false"} data-current-color={game.current_color} data-dealing={dealing?"true":"false"} className={cn("uno-game uno-photo-game mx-auto flex w-full min-h-0 flex-1 flex-col overflow-hidden px-2",roundEnding&&"pointer-events-none",variant&&"mercy-photo-game")} data-table-variant={variant?"mercy":"uno"}>
+    <main data-my-turn={myTurn?"true":"false"} data-current-color={game.current_color} data-dealing={dealing?"true":"false"} data-power-shake={splash&&["skip","draw4","draw5","bomb"].includes(splash.kind)?"true":"false"} className={cn("uno-game uno-photo-game mx-auto flex w-full min-h-0 flex-1 flex-col overflow-hidden px-2",roundEnding&&"pointer-events-none",variant&&"mercy-photo-game")} data-table-variant={variant?"mercy":"uno"}>
       {state.room.sandbox&&<div className="relative z-30 mb-2 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-violet-400/45 bg-violet-500/15 px-3 py-2 text-xs">
         <p className="font-bold text-violet-100">SANDBOX · Você controla {byId.get(me)?.nickname??"Jogador"}.
           <span className="ml-1 font-normal">Toque no status do outro jogador para trocar de mão.</span>
@@ -493,7 +506,7 @@ export function GameTable({ state, busy, actions, notices, variant }: { state: R
           </div>
           </div>,document.body
         )}
-        {activeSkips.length>0&&<div className="uno-central-skip pointer-events-none absolute inset-0 z-30 flex items-center justify-center" aria-hidden>
+        {activeSkips.length>0&&splash?.kind!=="skip"&&<div className="uno-central-skip pointer-events-none absolute inset-0 z-30 flex items-center justify-center" aria-hidden>
           <Ban className="uno-central-skip-icon size-24 animate-pop"/>
         </div>}
         <div className="uno-stack relative z-10 flex items-center gap-4 sm:gap-8">
@@ -518,7 +531,7 @@ export function GameTable({ state, busy, actions, notices, variant }: { state: R
           </button>
           </div>
 
-          <div data-discard-pile className={cn("uno-discard-frame relative rounded-[14%] ring-4 ring-offset-0 uno-discard-outline transition-all", RING[game.current_color])}>
+          <div data-discard-pile key={landing?.special?`shake-${landing.id}`:"discard"} className={cn("uno-discard-frame relative rounded-[14%] ring-4 ring-offset-0 uno-discard-outline transition-all", RING[game.current_color],landing?.special&&"uno-frame-shake")}>
             {game.turn_order.length>2&&<div key={`${game.direction}-${game.current_color}`} className={cn("uno-direction-orbit pointer-events-none absolute z-0",game.direction===1?"uno-direction-cw":"uno-direction-ccw")}
                role="img" aria-label={game.direction===1?"Sentido horário":"Sentido anti-horário"}>
                <svg viewBox="0 0 160 160" className="h-full w-full" aria-hidden="true">
@@ -531,7 +544,8 @@ export function GameTable({ state, busy, actions, notices, variant }: { state: R
                  </g>
                </svg>
              </div>}
-             <Face key={game.seq + game.top_card} card={game.top_card} mirrorAs={game.top_card==="Q"?(game.mirror_played_as||game.last_wild):undefined} size="lg" className="uno-center-card relative z-10" rotate={0} />
+             <Face key={game.seq + game.top_card + (landing?`-${landing.id}`:"")} card={game.top_card} mirrorAs={game.top_card==="Q"?(game.mirror_played_as||game.last_wild):undefined} size="lg" className={cn("uno-center-card relative z-10",landing&&"uno-discard-slam")} rotate={0} />
+            {landing&&!variant&&<DiscardImpact key={landing.id} card={landing.card} special={landing.special}/>}
             {impact&&variant?.discardEffect&&<span key={impact.id} onAnimationEnd={e=>{if(e.animationName==="mercy-discharge"||e.animationName==="mercy-curse-release")setImpact(v=>v?.id===impact.id?null:v);}}>{variant.discardEffect(impact.card)}</span>}
             {pileCover&&(
               <div className="absolute inset-[var(--discard-padding)] z-20"><Face card={pileCover.card} size="lg" className="uno-center-card" /></div>
@@ -721,16 +735,28 @@ export function GameTable({ state, busy, actions, notices, variant }: { state: R
       {flights.length>0&&(
         <div className="pointer-events-none fixed inset-0 z-[60]" aria-hidden>
           {flights.map(f=>(
-            <div key={f.id} className="uno-play-flight" style={{
+            variant?<div key={f.id} className="uno-play-flight" style={{
               "--start-x":f.fromX+"px","--start-y":f.fromY+"px",
               "--mid-x":(f.fromX+f.toX)/2+"px","--mid-y":((f.fromY+f.toY)/2-52)+"px",
               "--end-x":f.toX+"px","--end-y":f.toY+"px",
             } as CSSProperties}>
               <Face card={f.card} mirrorAs={f.mirrorAs||game.last_wild} size="md" className="!w-[70px] shadow-glow-cyan"/>
             </div>
+            :<div key={f.id} className="uno-play-flight uno-throw" data-flip={f.flip?"true":"false"} data-color={fxColor(f.card==="Q"&&f.mirrorAs?f.mirrorAs:f.card)} style={{
+              "--start-x":f.fromX+"px","--start-y":f.fromY+"px",
+              "--mid-x":(f.fromX+f.toX)/2+(f.toX>=f.fromX?-1:1)*40+"px","--mid-y":(Math.min(f.fromY,f.toY)-Math.max(30,Math.abs(f.toY-f.fromY)*.2))+"px",
+              "--end-x":f.toX+"px","--end-y":f.toY+"px",
+            } as CSSProperties}>
+              <span className="uno-throw-shadow"/>
+              <div className="uno-throw-spin">
+                <div className="uno-throw-face"><Face card={f.card} mirrorAs={f.mirrorAs||game.last_wild} size="md" className="!w-[70px]"/></div>
+                {f.flip&&<div className="uno-throw-back"><Back size="md" className="!w-[70px]"/></div>}
+              </div>
+            </div>
           ))}
         </div>
       )}
+      {splash&&!variant&&typeof document!=="undefined"&&createPortal(<PowerSplash key={splash.id} splash={splash} language={language} direction={game.direction}/>,document.body)}
       {cutFlights.length>0&&typeof document!=="undefined"&&createPortal(
         <div className="uno-cut-layer" aria-hidden="true">
           {cutFlights.map(f=><div key={f.id} className="uno-cut-scene" style={{
