@@ -2,9 +2,16 @@ import type {ReactNode} from "react";
 import {ArrowRight,DoorOpen,Plus,WifiOff,X,FlaskConical} from "lucide-react";
 import {Button} from "@/components/ui/button";
 import {useLanguage} from "@/lib/uno/i18n";
+import {ProLobbyHero} from "./ProLobbyHero";
 
-type Props={nickname:string;art:ReactNode;onCreate:()=>void;onJoin:()=>void;onOffline:()=>void;onSandbox:()=>void;offlineSaved:boolean;sandboxSaved:boolean;sandboxDeletable?:boolean;onDeleteOffline:()=>void;onDeleteSandbox:()=>void;activeRoom?:string|null;onResume?:()=>void;onlineDisabled?:boolean};
-export function LobbyHero({nickname,art,onCreate,onJoin,onOffline,onSandbox,offlineSaved,sandboxSaved,sandboxDeletable=sandboxSaved,onDeleteOffline,onDeleteSandbox,activeRoom,onResume,onlineDisabled}:Props){
+export type LobbyHeroProps={nickname:string;art:ReactNode;onCreate:()=>void;onJoin:()=>void;onOffline:()=>void;onSandbox:()=>void;offlineSaved:boolean;sandboxSaved:boolean;sandboxDeletable?:boolean;onDeleteOffline:()=>void;onDeleteSandbox:()=>void;activeRoom?:string|null;onResume?:()=>void;onlineDisabled?:boolean;
+  /** "pro" is the refined UNO Pro start screen; DOS and No Mercy keep the classic layout. */
+  variant?:"classic"|"pro"};
+export function LobbyHero(props:LobbyHeroProps){
+  if(props.variant==="pro")return <ProLobbyHero {...props}/>;
+  return <ClassicLobbyHero {...props}/>;
+}
+function ClassicLobbyHero({nickname,art,onCreate,onJoin,onOffline,onSandbox,offlineSaved,sandboxSaved,sandboxDeletable=sandboxSaved,onDeleteOffline,onDeleteSandbox,activeRoom,onResume,onlineDisabled}:LobbyHeroProps){
   const {tr}=useLanguage();
   return <section className="relative overflow-hidden rounded-[2rem] border border-glass-border bg-felt px-5 py-8 sm:px-10 sm:py-12">
     <div className="pointer-events-none absolute -right-6 top-1/2 hidden -translate-y-1/2 md:block" aria-hidden><div className="relative h-56 w-72">{art}</div></div>
