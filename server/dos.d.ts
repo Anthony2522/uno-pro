@@ -21,10 +21,10 @@ export type View={ids:string[];players:DosPlayer[];rules:DosRules;phase:Phase;tu
   reaction:{target:string;source:string;eat:number;deadline:number}|null;
   accomplice:{id:string;n:number;deadline:number}|null;
   detective:{target:string;until:number;cards:string[]}|null;
-  winners:string[];winnersTarget:number;placement:string[];winner:string|null;out:string[];
+  winners:string[];winnersTarget:number;placement:string[];winner:string|null;finishedAt?:number|null;out:string[];
   effects:DosEffect[];cardMoves:CardMove[];drawMoves:Array<{id:number;to:string;n:number;at:number}>;lastTurn:{by:string;cards:Array<{pile:number;cards:string[]}>;at:number}|null;timeouts:Record<string,number>};
 export const COLORS:Color[];
-export const MAX_PLAYERS:number,MIN_CARDS:number,MAX_CARDS:number,TURN_MS:number,TRES_TURN_MS:number,DEAL_MS:number,DOS_GRACE_MS:number,ACCOMPLICE_LIMIT:number,ISOLATION_LIMIT:number,TRES_ROUNDS:number;
+export const MAX_PLAYERS:number,MIN_CARDS:number,MAX_CARDS:number,TURN_MS:number,TRES_TURN_MS:number,REVEAL_MS:number,DEAL_MS:number,DOS_GRACE_MS:number,ACCOMPLICE_LIMIT:number,ISOLATION_LIMIT:number,TRES_ROUNDS:number;
 export const DEFAULT_RULES:Readonly<DosRules>;
 export function deck():string[];
 export function colorOf(c:string):Color|null;

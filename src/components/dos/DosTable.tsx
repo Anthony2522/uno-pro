@@ -1,7 +1,11 @@
 import {useEffect,useMemo,useRef,useState,type CSSProperties,type ReactNode} from "react";
 import {createPortal} from "react-dom";
 import {toast} from "sonner";
-import {Flame,Link2,LockKeyhole,OctagonX,ShieldOff,Eye} from "lucide-react";
+import {Flame,Link2,LockKeyhole,OctagonX,ShieldOff,Eye,ShieldAlert,Ban,Bomb,Megaphone,X as Close} from "lucide-react";
+import {Button} from "@/components/ui/button";
+import {PenaltyFlight} from "@/components/uno/PenaltyFlight";
+import {DiscardImpact,type PowerKind} from "@/components/uno/PlayFx";
+import {sfx} from "@/lib/uno/sound";
 import {Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle} from "@/components/ui/dialog";
 import {GameTable,type GameActions,type TableVariant} from "@/components/uno/GameTable";
 import {PlayerAvatar} from "@/components/uno/PlayerAvatar";
@@ -10,7 +14,7 @@ import {cn} from "@/lib/utils";
 import type {OnlineStats,RoomState,Wallet} from "@/lib/uno/api";
 import {DEFAULT_CARD_SETTINGS} from "@/lib/uno/cardSettings";
 import {preferredAvatar} from "../../../server/avatars.js";
-import {COLORS,evaluatePlay,legalPlays,viewState,TURN_MS,TRES_TURN_MS,DOS_GRACE_MS,ISOLATION_LIMIT,TRES_ROUNDS,type Action,type Color,type View,type PileView,type DosPlayer,type DosEffect} from "../../../server/dos.js";
+import {COLORS,evaluatePlay,legalPlays,viewState,TURN_MS,TRES_TURN_MS,REVEAL_MS,DOS_GRACE_MS,ISOLATION_LIMIT,TRES_ROUNDS,type Action,type Color,type View,type PileView,type DosPlayer,type DosEffect} from "../../../server/dos.js";
 import {DosCard,DosBack,dosCardName,dosColor,dosSymbol} from "./DosCard";
 import {DosHandGuide} from "./DosManual";
 import "./dos.css";
@@ -97,11 +101,48 @@ export function DosTable({game,players,me,act,busy,sandbox=false,sandboxControls
   useEffect(()=>{
     for(const e of game.effects){
       if(e.id<=seen.current)continue;seen.current=e.id;
-      if(e.type==="tres"&&Date.now()-e.at<6000){const extra=game.piles.find(p=>p.extra);setTresFx({id:e.id,renewed:!!e.renewed,card:extra?.top??"W3"});continue;}
-      const m=describe(e);if(m)toast(m,{duration:2600,className:"dos-toast"});
+      if(Date.now()-e.at>6000)continue;
+      if(e.type==="tres"){const extra=game.piles.find(p=>p.extra);setTresFx({id:e.id,renewed:!!e.renewed,card:extra?.top??"W3"});sfx("wild");continue;}
+      const sound=({dos:"uno",catch:"catch",penalty:"penalty",negation:"negation"} as const)[e.type as "dos"];
+      if(sound)sfx(sound);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[game.effects]);
+  // UNO Pro sounds: every card that lands, every purchase and the start of my turn.
+  const seenMove=useRef(game.cardMoves.at(-1)?.id??0),seenDraw=useRef(game.drawMoves.at(-1)?.id??0);
+  useEffect(()=>{
+    const fresh=game.cardMoves.filter(m=>m.id>seenMove.current);seenMove.current=game.cardMoves.at(-1)?.id??seenMove.current;
+    const m=fresh.at(-1);if(!m||Date.now()-m.at>5000)return;
+    const kind=m.cards.map(c=>dosPower(effectiveOf(game,c))).find(Boolean);
+    const sound=kind==="skip"||kind==="reverse"||kind==="wild"||kind==="bomb"||kind==="draw5"?kind:kind==="draw2"||kind==="draw2back"?"draw2":kind==="draw4"||kind==="double"?"draw4":kind==="negation"?null:"play";
+    const id=window.setTimeout(()=>{if(sound)sfx(sound);},900);return()=>clearTimeout(id);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[game.cardMoves]);
+  const prevHand=useRef(game.hand);
+  const [fresh,setFresh]=useState<{cards:string[];at:number}|null>(null);
+  useEffect(()=>{
+    const arrivals=game.drawMoves.filter(m=>m.id>seenDraw.current);seenDraw.current=game.drawMoves.at(-1)?.id??seenDraw.current;
+    if(arrivals.some(m=>Date.now()-m.at<5000))sfx("draw");
+    if(arrivals.some(m=>m.to===me)){
+      const left=[...prevHand.current],added:string[]=[];
+      for(const c of game.hand){const i=left.indexOf(c);if(i>=0)left.splice(i,1);else added.push(c);}
+      if(added.length)setFresh({cards:added,at:Date.now()});
+    }
+    prevHand.current=game.hand;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[game.drawMoves,game.hand]);
+  useEffect(()=>{if(!fresh)return;const id=window.setTimeout(()=>setFresh(v=>v===fresh?null:v),8000);return()=>clearTimeout(id);},[fresh]);
+  const wasMine=useRef(false);
+  useEffect(()=>{if(mine&&!wasMine.current){const id=window.setTimeout(()=>sfx("turn"),180);wasMine.current=true;return()=>clearTimeout(id);}if(!mine)wasMine.current=false;return undefined;},[mine]);
+  // Table notices (UNO Pro style) for five seconds; big events get their own visuals.
+  const [dismissed,setDismissed]=useState<Set<number>>(new Set());
+  const live=(e:DosEffect,ms:number)=>now>=e.at&&now<e.at+ms;
+  const noticeEffects=game.effects.filter(e=>!["dos","catch","negation","tres","penalty","place","skip","blocked"].includes(e.type)&&!dismissed.has(e.id)&&live(e,5000)&&describe(e)).slice(-3);
+  const callEffects=game.effects.filter(e=>e.type==="dos"&&live(e,3200)).slice(-1);
+  const catchEffects=game.effects.filter(e=>e.type==="catch"&&e.target&&!dismissed.has(e.id)&&live(e,5000)).slice(-1);
+  const penaltyEffects=game.effects.filter(e=>(e.type==="penalty"||e.type==="catch")&&e.target&&e.n&&live(e,2200));
+  const negationEffects=game.effects.filter(e=>e.type==="negation"&&live(e,1400)).slice(-1);
+  const lastPlace=[...game.effects].reverse().find(e=>e.type==="place");
   function describe(e:DosEffect):string|null{
     const who=e.by===me?t("Você","You"):e.name,target=e.target===me?t("você","you"):e.target_name??"";
     switch(e.type){
@@ -125,7 +166,7 @@ export function DosTable({game,players,me,act,busy,sandbox=false,sandboxControls
       default:return null;
     }
   }
-  const warn=(m:string)=>toast.error(m,{duration:2400,className:"dos-toast"});
+  const warn=(m:string)=>{sfx("error");toast.error(m,{duration:2400,className:"dos-toast"});};
   const pickCard=(c:string)=>{if(!alive||dealing)return;setTray(prev=>[...prev,c]);};
   function tryPile(pile:PileView){
     if(!mine||busy)return;
@@ -172,7 +213,8 @@ export function DosTable({game,players,me,act,busy,sandbox=false,sandboxControls
       cards_enabled:DEFAULT_CARD_SETTINGS,initial_cards:game.rules.initialCards,winners_target:game.winnersTarget,local_only:sandbox,sandbox},
     members:players.map(p=>({id:p.id,nickname:p.name,online:true,is_host:false,card_count:game.counts[p.id]??0,uno_called:!!game.dos[p.id]?.called,bot:!!p.bot,
       spectator:!liveIds.includes(p.id)||(p.id===me&&spectating),...(p.online_stats?{online_stats:p.online_stats}:{}),...(p.wallet?{wallet:p.wallet}:{})})),
-    game:{status:game.phase==="finished"?"finished":"playing",top_card:game.piles[0]?.top??"W",current_color:lastColor,direction:game.direction===-1?-1:1,
+    game:{status:"playing",round_ends_at:game.phase==="finished"&&game.finishedAt?new Date(game.finishedAt+REVEAL_MS).toISOString():null,
+      placements:game.phase==="finished"?[]:game.winners.map((id,i)=>({id,rank:i+1,name:nameOf(id)})),placement_notice:lastPlace?{id:lastPlace.by,rank:lastPlace.rank??1,name:lastPlace.name,at:new Date(lastPlace.at).toISOString()}:null,top_card:game.piles[0]?.top??"W",current_color:lastColor,direction:game.direction===-1?-1:1,
       current_player:game.phase==="turn"?game.turn:null,turn_order:liveIds,draw_count:game.deckCount,discard_count:game.piles.length,has_drawn:game.drawn,drawn_card:null,
       winner_id:game.winner,last_action:null,round:1,seq:game.seq,turn_started_at:new Date(game.deadline-turnMs).toISOString(),
       deal_ends_at:game.dealEndsAt?new Date(game.dealEndsAt).toISOString():null,my_hand:alive?game.hand:[],pending_uncounterable:game.debtFive,
@@ -187,9 +229,19 @@ export function DosTable({game,players,me,act,busy,sandbox=false,sandboxControls
   const actions:GameActions={play:noop,draw:()=>{if(battle)act({type:"accept"});else act({type:"draw"});},end:()=>act({type:"end"}),accept:()=>act({type:"accept"}),pressNine:()=>act({type:"nine"}),
     uno:()=>act({type:"dos"}),catchUno:()=>{if(catchable[0])act({type:"catch",target:catchable[0]});},negate:noop,chooseDetectiveTarget:noop,resolveDetective:noop,resolveWildColor:noop,acceptSkip:noop,sandboxSwitch};
 
-  const center=(cover:{pile?:number|undefined;card:string}|null)=><div className="dos-center flex flex-col items-center">
+  const center=(cover:{pile?:number|undefined;card:string}|null,landing:{id:number;card:string;special:boolean;pile?:number|undefined}|null)=><div className="dos-center flex flex-col items-center">
     <div className="dos-piles-row">
       <div className="uno-purchase-pile dos-draw relative">
+        {canDraw&&playable.size===0&&<Button variant="hero" className="uno-buy-shortcut h-8 rounded-xl px-3 text-xs" onClick={actions.draw} disabled={busy}>{t("Comprar","Draw")}</Button>}
+        {liveIds.length>2&&<div key={game.direction} className={cn("uno-direction-orbit dos-direction-orbit pointer-events-none absolute z-0",game.direction===1?"uno-direction-cw":"uno-direction-ccw")} role="img" aria-label={game.direction===1?t("Sentido horário","Clockwise"):t("Sentido anti-horário","Counterclockwise")}>
+          <svg viewBox="0 0 160 160" className="h-full w-full" aria-hidden="true"><g transform={game.direction===1?undefined:"translate(160 0) scale(-1 1)"}>
+            {[0,180].map(angle=><g key={angle} transform={`rotate(${angle} 80 80)`}>
+              <path d="M80 14 A66 66 0 0 1 146 80" fill="none" stroke="white" strokeWidth="8.5" strokeLinecap="round"/>
+              <path d="M80 14 A66 66 0 0 1 146 80" fill="none" stroke="var(--uno-fx-main)" strokeWidth="6.5" strokeLinecap="round"/>
+              <path d="M136 71 L146 92 L156 71 Z" fill="var(--uno-fx-soft)" stroke="white" strokeWidth="1.4" strokeLinejoin="round"/>
+            </g>)}
+          </g></svg>
+        </div>}
         {game.debt>0&&<div key={game.debt} data-draw-total className="uno-debt-badge dos-debt-badge pointer-events-none rounded-xl border px-2.5 py-0.5 font-display text-lg font-black tabular-nums text-white" role="status" aria-label={`${game.debt} ${t("cartas de come acumuladas","stacked draw cards")}`}>+{game.debt}</div>}
         <button type="button" data-draw-pile onClick={actions.draw} disabled={busy||!(canDraw||(battle&&mine))}
           aria-label={battle?t(`Comer ${game.debt}`,`Take ${game.debt}`):t(`Comprar ${drawSize} cartas`,`Draw ${drawSize} cards`)}
@@ -205,13 +257,15 @@ export function DosTable({game,players,me,act,busy,sandbox=false,sandboxControls
         const covered=cover&&cover.pile===pile.id?cover.card:null;
         const top=covered??pile.top,hashValue=!covered&&dosSymbol(top)==="#"?pile.value:null;
         const [main,shadow]=FX[pile.color]??FX["r"]!;
+        const landed=landing&&landing.pile===pile.id?landing:null;
         return <div key={pile.id} className="dos-pile-slot">
           <button type="button" data-discard-pile={pile.id} onClick={()=>tryPile(pile)} disabled={!mine||busy}
             data-heat={h} data-burning={(game.tres?.pile===pile.id)||undefined} data-valid={mine&&tray.length?(ok?"yes":"no"):undefined} data-closed={(closed&&alive)||undefined}
             aria-label={t("Descarte ","Pile ")+(pile.id+1)+": "+dosCardName(pile.top,en)}
             style={{"--uno-fx-main":main,"--uno-fx-shadow":shadow} as CSSProperties}
-            className={cn("uno-discard-frame uno-discard-outline dos-pile relative rounded-[14%] transition-all",pile.extra&&"dos-pile-extra")}>
-            <Face key={pile.top+":"+pile.count} card={top} size="lg" className="uno-center-card relative z-10"/>
+            className={cn("uno-discard-frame uno-discard-outline dos-pile relative rounded-[14%] transition-all",pile.extra&&"dos-pile-extra",landed?.special&&"uno-frame-shake")}>
+            <Face key={pile.top+":"+pile.count+(landed?":"+landed.id:"")} card={top} size="lg" className={cn("uno-center-card relative z-10",landed&&"uno-discard-slam")}/>
+            {landed&&<DiscardImpact key={landed.id} card={landed.card} special={landed.special}/>}
             {hashValue!=null&&<span key={"h"+pile.count} className="dos-hash-morph pointer-events-none absolute inset-0 z-20 grid place-items-center"><span className="rounded-full bg-uno-paper px-2 font-display text-2xl font-black italic leading-none text-black shadow-lg">{hashValue}</span></span>}
             {isUsed&&<span className="dos-pile-done" aria-label={t("Já jogou aqui","Already played here")}>✓</span>}
             {pile.trava&&<span className="dos-pile-tag dos-tag-top" title={t("Trava","Chain Lock")}><Link2 className="size-3"/>{nameOf(pile.trava)}</span>}
@@ -240,8 +294,8 @@ export function DosTable({game,players,me,act,busy,sandbox=false,sandboxControls
     seatExtra:id=><>{game.dos[id]?.called&&<span className="font-black text-orange-300">{game.dos[id]!.target===3?"TRES":"DOS"}!</span>}{game.par.includes(id)&&<span className="text-[9px] font-bold text-yellow-200">PAR</span>}</>,
     powerControls:game.tres?<span className="dos-tres-badge rounded-full px-3 py-0.5 text-xs font-black tracking-widest">TRES · {tresLeft} {t(tresLeft===1?"rodada":"rodadas",tresLeft===1?"round":"rounds")}</span>:null,
     sandboxControls,minimum:0,frozen:game.phase!=="turn"||!alive,sandbox,
-    spectatorNotice:game.winners.includes(me)?t(`Você terminou em ${game.winners.indexOf(me)+1}º lugar! Acompanhe o restante da partida.`,`You finished in place ${game.winners.indexOf(me)+1}! Watch the rest of the match.`):t("Você está assistindo a esta partida.","You are watching this match."),
-    center,aboveHand:trayArea,hidden:tray,onCard:pickCard,turnMs,
+    spectatorNotice:game.phase==="finished"?t(`Fim de partida! ${nameOf(game.winner)} venceu.`,`Match over! ${nameOf(game.winner)} wins.`):game.winners.includes(me)?t(`Você terminou em ${game.winners.indexOf(me)+1}º lugar! Acompanhe o restante da partida.`,`You finished in place ${game.winners.indexOf(me)+1}! Watch the rest of the match.`):t("Você está assistindo a esta partida.","You are watching this match."),
+    center,aboveHand:trayArea,hidden:tray,powerKind:c=>dosPower(effectiveOf(game,c)),...(fresh?{fresh:fresh.cards}:{}),onCard:pickCard,turnMs,
     callLabel:callWord,catchLabel:t(`Sem ${callWord}`,`No ${callWord}`),
     callHint:t(`${callWord}: aperte quando estiver com ${game.tres?3:2} cartas.`,`${callWord}: press when you have ${game.tres?3:2} cards.`),
     catchHint:t(`Sem ${callWord}: só é possível denunciar quem está há 4 segundos com ${game.tres?3:2} cartas sem gritar.`,`No ${callWord}: you can only catch players who have held ${game.tres?3:2} cards for 4 seconds without calling.`),
@@ -277,6 +331,34 @@ export function DosTable({game,players,me,act,busy,sandbox=false,sandboxControls
           <div className="grid gap-2">{liveIds.filter(id=>id!==me).map(id=><button key={id} className={btn+" justify-start"} disabled={busy} onClick={()=>act({type:"accomplice",target:id})}><PlayerAvatar id={id} name={nameOf(id)} size="sm" portrait={portrait(players.find(p=>p.id===id),id)}/>{nameOf(id)} · {game.counts[id]}</button>)}</div>
         </DialogContent>
       </Dialog>
+      {typeof document!=="undefined"&&createPortal(<>
+        {(callEffects.length>0||catchEffects.length>0)&&<div className="pointer-events-none fixed inset-0 z-[78] flex flex-col items-center justify-center gap-2 px-4">
+          {callEffects.map(e=><div key={e.id} role="status" aria-live="assertive" className="flex items-center justify-center">
+            <div className="uno-voice-banner dos-voice-banner relative flex max-w-[92vw] items-center gap-3 rounded-3xl border-2 border-orange-400/70 bg-[#1a0907]/95 p-4 shadow-[0_0_60px_#f9731688]">
+              <div className="rounded-full border-[4px] border-orange-400 p-1 shadow-[0_0_20px_#f97316]"><PlayerAvatar id={e.by} name={e.name} size="lg" portrait={portrait(players.find(p=>p.id===e.by),e.by)}/></div>
+              <div className="min-w-0">
+                <p className="mb-1 max-w-[13rem] truncate text-sm font-black text-orange-200">{e.name}</p>
+                <div className="relative flex min-h-16 items-center justify-center rounded-3xl border-[3px] border-orange-200 bg-white px-4 py-2 shadow-xl">
+                  <span className="font-display text-5xl font-black italic leading-none tracking-tight text-red-700">{e.n===3?"TRES!":"DOS!"}</span>
+                  <span className="absolute -bottom-2 left-3 size-4 rotate-45 border-b-[3px] border-r-[3px] border-orange-200 bg-white"/>
+                </div>
+              </div>
+            </div>
+          </div>)}
+          {catchEffects.map(e=>{const target=e.target_name??nameOf(e.target);return <div key={e.id} role="status" aria-live="assertive" className="uno-catch-banner pointer-events-auto w-full max-w-[340px] rounded-3xl border-2 border-rose-400/80 bg-[#1a0907]/95 p-3 text-center shadow-[0_0_35px_#fb718566]">
+            <div className="mx-auto mb-2 flex w-fit items-center justify-center gap-2 rounded-2xl border-2 border-amber-200 bg-white px-4 py-1.5 shadow-lg"><ShieldAlert className="size-6 text-rose-700" aria-hidden/><span className="font-display text-3xl font-black italic leading-none tracking-tight text-red-700">{t(`SEM ${callWord}!`,`NO ${callWord}!`)}</span></div>
+            <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
+              <div className="flex min-w-0 flex-col items-center gap-1"><div className="rounded-full border-[3px] border-amber-300 p-1"><PlayerAvatar id={e.by} name={e.name} size="lg" portrait={portrait(players.find(p=>p.id===e.by),e.by)}/></div><span className="w-full break-words text-sm font-black leading-tight text-amber-100">{e.name}</span></div>
+              <span className="text-[11px] font-bold text-white/90">{t("denunciou","caught")}<span aria-hidden className="block text-2xl leading-none text-rose-300">→</span></span>
+              <div className="flex min-w-0 flex-col items-center gap-1"><div className="rounded-full border-[3px] border-rose-400 p-1"><PlayerAvatar id={e.target!} name={target} size="lg" portrait={portrait(players.find(p=>p.id===e.target),e.target!)}/></div><span className="w-full break-words text-sm font-black leading-tight text-rose-100">{target}</span></div>
+            </div>
+            <p className="mt-2 text-xs font-bold text-rose-200">{t(`+${e.n??2} cartas para ${target}`,`+${e.n??2} cards for ${target}`)}</p>
+            <button type="button" onClick={()=>setDismissed(prev=>new Set([...prev,e.id]))} className="mt-1 rounded-lg px-2 py-1 text-[10px] font-semibold text-white/65">{t("Toque para fechar","Tap to dismiss")}</button>
+          </div>;})}
+        </div>}
+        {penaltyEffects.map(e=><PenaltyFlight key={e.id} target={e.target!} amount={e.n!} at={e.at}/>)}
+        {negationEffects.map(e=><div key={e.id} className="uno-negation-symbol" role="status" aria-label={t("Efeito anulado","Effect negated")}><ShieldOff/></div>)}
+      </>,document.body)}
       {tresFx&&typeof document!=="undefined"&&createPortal(<DosTresIntro key={tresFx.id} renewed={tresFx.renewed} card={tresFx.card} en={en}/>,document.body)}
       {game.detective&&now<game.detective.until&&<div className="fixed inset-x-2 top-20 z-[65] mx-auto max-w-lg rounded-2xl border border-orange-300/50 bg-[#1a0907]/95 p-3 shadow-2xl backdrop-blur-xl">
         <p className="mb-2 flex items-center gap-2 text-sm font-bold text-orange-200"><Eye className="size-4"/>{t(`Detetive · ${nameOf(game.detective.target)}`,`Detective · ${nameOf(game.detective.target)}`)} · {Math.ceil((game.detective.until-now)/1000)}s</p>
@@ -284,8 +366,14 @@ export function DosTable({game,players,me,act,busy,sandbox=false,sandboxControls
       </div>}
     </>,
   };
-  const notices=mine&&game.par.includes(me)?<div role="status" className="relative z-20 rounded-xl border border-yellow-300/40 bg-[#1a0907]/95 px-3 py-2 text-center text-xs font-bold text-yellow-200">{t("Coringa Par: só números pares nesta vez.","Even Wild: only even numbers this turn.")}{canNegate&&!battle&&<button type="button" className="ml-2 rounded-lg border border-white/20 px-2 py-1" disabled={busy} onClick={negate}>{t("Negar","Negate")}</button>}</div>
+  const effectNotices=noticeEffects.map(e=><div key={e.id} role="status" onClick={()=>setDismissed(prev=>new Set([...prev,e.id]))}
+    className="glass-strong flex min-h-12 cursor-pointer items-center gap-3 rounded-2xl border border-orange-300/40 bg-[#1a0907]/95 px-3 py-2 text-sm shadow-glow animate-pop">
+    <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-orange-500/25 text-orange-200">{noticeIcon(e)}</span>
+    <span className="min-w-0 flex-1 font-semibold leading-snug">{describe(e)}</span><Close className="size-4 shrink-0 text-white/50" aria-hidden/>
+  </div>);
+  const ruleNotice=mine&&game.par.includes(me)?<div role="status" className="relative z-20 rounded-xl border border-yellow-300/40 bg-[#1a0907]/95 px-3 py-2 text-center text-xs font-bold text-yellow-200">{t("Coringa Par: só números pares nesta vez.","Even Wild: only even numbers this turn.")}{canNegate&&!battle&&<button type="button" className="ml-2 rounded-lg border border-white/20 px-2 py-1" disabled={busy} onClick={negate}>{t("Negar","Negate")}</button>}</div>
     :mine&&!battle&&canNegate?<div role="status" className="relative z-20 rounded-xl border border-orange-300/40 bg-[#1a0907]/95 px-3 py-2 text-center text-xs font-bold text-orange-200">{t("Há uma restrição contra você.","A restriction is against you.")}<button type="button" className="ml-2 rounded-lg border border-white/20 px-2 py-1" disabled={busy} onClick={negate}>{t("Usar Negação","Use Negation")}</button></div>:undefined;
+  const notices=ruleNotice||effectNotices.length?<>{ruleNotice}{effectNotices}</>:undefined;
   return <div className={cn("dos-table flex min-h-0 flex-1 flex-col",game.tres&&"dos-tres")} data-tres={game.tres?"true":undefined}>
     <GameTable state={state} busy={busy} actions={actions} variant={variant} notices={notices}/>
   </div>;
@@ -300,4 +388,24 @@ function DosTresIntro({renewed,card,en}:{renewed:boolean;card:string;en:boolean}
     <div className="dos-tres-rise" aria-hidden><div className="dos-tres-deck"><DosBack size="lg" className="dos-tres-back"/><DosCard card={card} size="lg" className="dos-tres-face"/></div></div>
     <div className="dos-tres-title"><strong>TRES!</strong><span>{renewed?(en?"TRES mode renewed":"Modo TRES renovado"):(en?"TRES mode activated":"Modo TRES ativado")}</span><small>{en?"3 plays · draw 3 · call TRES":"3 jogadas · compra 3 · grite TRES"}</small></div>
   </div>;
+}
+
+/** Big table announcement for a DOS card, reusing the UNO Pro splash kinds. */
+function dosPower(card:string):PowerKind|null{
+  const s=/^[rygb]/.test(card)?card.slice(1):card;
+  return ({S:"skip",R:"reverse",D:"draw2",D4:"draw4",T:"draw2back",L:"lock",W:"wild",W4:"draw4",W5:"draw5",WD:"double",X:"detective",B:"bomb",N:"negation",Q:"mirror"} as Record<string,PowerKind>)[s]??null;
+}
+function noticeIcon(e:DosEffect){
+  switch(e.type){
+    case "trava":return <Link2 className="size-5"/>;
+    case "interdict":return <OctagonX className="size-5"/>;
+    case "lock":return <LockKeyhole className="size-5"/>;
+    case "bomb":return <Bomb className="size-5"/>;
+    case "detective":return <Eye className="size-5"/>;
+    case "accomplice":return <Megaphone className="size-5"/>;
+    case "tres_end":return <Flame className="size-5"/>;
+    case "attack":case "double":return <span className="font-black">+{e.n}</span>;
+    case "par":return <span className="text-xs font-black">PAR</span>;
+    default:return <Ban className="size-5"/>;
+  }
 }

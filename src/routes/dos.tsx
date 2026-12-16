@@ -1,4 +1,5 @@
 import {queueOfflineReward} from "@/lib/uno/offlineRewards";
+import {sfx} from "@/lib/uno/sound";
 // @ts-ignore shared bot names are plain JavaScript
 import {pickBotName} from "../../server/botNames.js";
 import {createFileRoute,Link} from "@tanstack/react-router";
@@ -23,7 +24,7 @@ import {DosCard} from "@/components/dos/DosCard";
 import {DosTable,type DosParticipant} from "@/components/dos/DosTable";
 import {DosManual} from "@/components/dos/DosManual";
 import {DosRulesFields} from "@/components/dos/DosRulesFields";
-import {start,beginDeal,act,tick,publicView,winnersFor,deck,DEFAULT_RULES,MAX_PLAYERS,type State,type Action,type DosRules} from "../../server/dos.js";
+import {start,beginDeal,act,tick,publicView,winnersFor,deck,DEFAULT_RULES,MAX_PLAYERS,REVEAL_MS,type State,type Action,type DosRules} from "../../server/dos.js";
 type Room={code:string;name:string;host:string;public:boolean;max:number;count:number;status:"waiting"|"playing";players:DosParticipant[];rules:DosRules;winnersTarget?:number};
 type Online=Room&{me:string;game:ReturnType<typeof publicView>|null};
 type Local={players:DosParticipant[];game:State;me:string;rewardId?:string;winnersTarget?:number;rules?:DosRules};
@@ -104,7 +105,15 @@ function DosPage(){
   const live=roomCode&&online?.code===roomCode?online:null;
   const game=saved?publicView(saved.game,saved.me):live?.game??null;
   const players:DosParticipant[]=saved?saved.players:live?.players??[];
-  const finished=game?.phase==="finished",playing=!!game&&!finished;
+  const finished=game?.phase==="finished";
+  // UNO Pro nuance: the last card stays on the table for five seconds before the result.
+  const [,refreshReveal]=useState(0);
+  const revealUntil=finished&&game?.finishedAt?game.finishedAt+REVEAL_MS:0;
+  const revealing=finished&&Date.now()<revealUntil;
+  useEffect(()=>{if(!revealing)return;const id=window.setTimeout(()=>refreshReveal(n=>n+1),Math.max(0,revealUntil-Date.now())+60);return()=>clearTimeout(id);},[revealing,revealUntil]);
+  const showResult=finished&&!revealing;
+  useEffect(()=>{if(showResult)sfx("win");},[showResult]);
+  const playing=!!game&&(!finished||revealing);
   useEffect(()=>{if(!finished)setWinnerDismissed(false);},[finished]);
   const me=saved?.me??guest.guest_id;
   const spectating=!!live&&!!players.find(p=>p.id===me)?.spectator;
@@ -113,6 +122,8 @@ function DosPage(){
   const rematch=()=>{if(saved&&mode){const next=start(saved.players,rules,Date.now(),Math.random,saved.winnersTarget??2);save(mode,{...saved,rewardId:crypto.randomUUID(),game:mode==="sandbox"?next:beginDeal(next)});}else if(live)void call(live.game?"rematch":"start",{code:live.code});};
   const leave=()=>{if(live)void call("leave",{code:live.code});else back();};
   const members:RoomState["members"]=players.map(p=>({id:p.id,nickname:p.name,online:true,is_host:p.id===(live?.host??guest.guest_id),card_count:game?.counts[p.id]??0,uno_called:false,bot:!!p.bot,spectator:!!p.spectator,...(p.avatar_index!==undefined?{avatar_index:p.avatar_index}:{}),...(p.avatar_url!==undefined?{avatar_url:p.avatar_url}:{}),...(p.online_stats?{online_stats:p.online_stats}:{}),...(p.wallet?{wallet:p.wallet}:{}),...(p.bot?{difficulty:p.hard===false?"easy":"hard"}:{})}));
+  const seenPlayers=useRef(players.length);
+  useEffect(()=>{if(!playing&&players.length>seenPlayers.current)sfx("join");seenPlayers.current=players.length;},[players.length,playing]);
   const maxPlayers=live?.max??(mode==="sandbox"?2:MAX_PLAYERS);
   const placements=game?.placement.map((id,i)=>({id,name:members.find(p=>p.id===id)?.nickname??"Jogador",rank:i+1}))??[];
   const waiting:RoomState|null=live||saved?{me,server_now:new Date().toISOString(),room:{id:live?.code??"dos-local",code:live?.code??"OFFLINE",name:live?.name??"DOS Pro",is_public:live?.public??false,max_players:maxPlayers,host_id:live?.host??me,status:"waiting",rules:{repeat:rules.repeat,sequence:rules.sequence,nine:rules.nine,cut:false,stack:rules.stack},cards_enabled:DEFAULT_CARD_SETTINGS,initial_cards:rules.initialCards,winners_target:live?.winnersTarget??saved?.winnersTarget??2,local_only:!!saved},members,game:finished&&game?{status:"finished",top_card:game.piles[0]?.top??"W",current_color:game.piles[0]?.color??"r",direction:1,current_player:null,turn_order:game.ids,draw_count:game.deckCount,discard_count:1,has_drawn:false,drawn_card:null,winner_id:game.winner,last_action:null,round:1,seq:game.seq,turn_started_at:new Date().toISOString(),my_hand:game.hand,pending_uncounterable:false,effects:[],last_draw:null,turn_cards:[],pending_draw:0,can_catch_uno:false,nine:null,placements}:null}:null;
@@ -153,6 +164,6 @@ function DosPage(){
       <CreateRoomDialog open={offlineCreate} onOpenChange={setOfflineCreate} offline dosCreate={async({rules,easyBots,hardBots,winners})=>newLocal("offline",rules,easyBots,hardBots,winners)}/>
       <Dialog open={!!settings} onOpenChange={v=>{if(!v)setSettings(null);}}><DialogContent className="dos-theme glass-strong flex max-h-[90dvh] flex-col overflow-hidden rounded-3xl border-glass-border sm:max-w-lg"><DialogHeader className="shrink-0"><DialogTitle className="font-display text-xl">{t("Configurações avançadas","Advanced settings")}</DialogTitle><DialogDescription>{t("Estas alterações valem para a próxima partida, inclusive na revanche.","Changes apply to the next match, including rematches.")}</DialogDescription></DialogHeader>{settings&&<><div className="min-h-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y pr-2"><DosRulesFields rules={settings} onChange={setSettings}/></div><Button variant="hero" className="h-11 w-full shrink-0 rounded-xl" disabled={busy||(!!live&&live.host!==me)} onClick={()=>{if(live)void call("settings",{code:live.code,rules:settings}).then(ok=>{if(ok)setSettings(null);});else if(saved&&mode){save(mode,{...saved,rules:settings});setSettings(null);}}}>{t("Salvar alterações","Save changes")}</Button></>}</DialogContent></Dialog>
     </main>
-    {finished&&game&&<WinnerOverlay open={!!game.winner&&!winnerDismissed} winnerName={members.find(p=>p.id===game.winner)?.nickname??"Jogador"} isMe={game.winner===me} secondWinnerName={members.find(p=>p.id===game.winners[1])?.nickname??""} secondIsMe={game.winners[1]===me} isHost={!!saved||live?.host===me} canRematch={members.filter(p=>!p.spectator).length>=2} busy={busy} onRematch={rematch} onClose={()=>setWinnerDismissed(true)} viewerId={me} winnerCount={game.winners.length} placements={placements} themeClass="dos-theme" art={<><DosCard card="W3" size="sm" className="animate-float [--rot:-20deg]"/><DosCard card="g#" size="sm" className="animate-float [--rot:8deg] [animation-delay:0.5s]"/><DosCard card="rK" size="sm" className="animate-float [--rot:22deg] [animation-delay:1s]"/></>}/>}
+    {showResult&&game&&<WinnerOverlay open={!!game.winner&&!winnerDismissed} winnerName={members.find(p=>p.id===game.winner)?.nickname??"Jogador"} isMe={game.winner===me} secondWinnerName={members.find(p=>p.id===game.winners[1])?.nickname??""} secondIsMe={game.winners[1]===me} isHost={!!saved||live?.host===me} canRematch={members.filter(p=>!p.spectator).length>=2} busy={busy} onRematch={rematch} onClose={()=>setWinnerDismissed(true)} viewerId={me} winnerCount={game.winners.length} placements={placements} themeClass="dos-theme" art={<><DosCard card="W3" size="sm" className="animate-float [--rot:-20deg]"/><DosCard card="g#" size="sm" className="animate-float [--rot:8deg] [animation-delay:0.5s]"/><DosCard card="rK" size="sm" className="animate-float [--rot:22deg] [animation-delay:1s]"/></>}/>}
   </div></RoomAvatarProvider>;
 }
