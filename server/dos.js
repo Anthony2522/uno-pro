@@ -5,7 +5,7 @@
 // Trava, Interdição, Hashtag, Par, TRES and Dobro cards.
 export const COLORS=["r","y","g","b"];
 export const MAX_PLAYERS=10, MIN_CARDS=2, MAX_CARDS=30;
-export const TURN_MS=35_000, TRES_TURN_MS=50_000, DEAL_MS=6_000, DOS_GRACE_MS=4_000, NINE_MS=9_200, REACTION_MS=9_000, ACCOMPLICE_MS=15_000, DETECTIVE_MS=10_000;
+export const TURN_MS=35_000, TRES_TURN_MS=50_000, REVEAL_MS=5_000, DEAL_MS=6_000, DOS_GRACE_MS=4_000, NINE_MS=9_200, REACTION_MS=9_000, ACCOMPLICE_MS=15_000, DETECTIVE_MS=10_000;
 export const ACCOMPLICE_LIMIT=40, MAX_DEBT=100, ISOLATION_LIMIT=3, TRES_ROUNDS=3;
 export const DEFAULT_RULES=Object.freeze({initialCards:12,repeat:true,sequence:true,sum:true,stack:true,nine:true,isolation:true});
 // Physical deck from section 7 of the rulebook (245 cards).
@@ -211,7 +211,7 @@ function maybeCloseTres(g){
 }
 function award(g,id){if(!g.winners.includes(id))g.winners.push(id);g.winner=g.winners[0];delete g.dos[id];}
 function finish(g){
-  g.phase="finished";g.debt=0;g.queue=[];g.nine=null;g.reaction=null;g.accomplice=null;g.turnLog=[];
+  g.phase="finished";g.finishedAt=g.now??Date.now();g.debt=0;g.queue=[];g.nine=null;g.reaction=null;g.accomplice=null;g.turnLog=[];
   const rest=active(g).sort((a,b)=>g.hands[a].length-g.hands[b].length);
   g.placement=[...g.winners,...rest,...(g.out??[]).slice().reverse().filter(x=>!g.winners.includes(x))];
   g.winner=g.winners[0]??g.placement[0]??null;
@@ -531,7 +531,7 @@ export function publicView(g,id){
     nine:g.nine?{source:g.nine.source,count:g.nine.count,eligible:g.nine.eligible,pressed:g.nine.pressed,deadline:g.nine.deadline}:null,
     reaction:g.reaction?{target:g.reaction.target,source:g.reaction.source,eat:g.reaction.eat,deadline:g.reaction.deadline}:null,
     accomplice:g.accomplice?{id:g.accomplice.id,n:g.accomplice.n,deadline:g.accomplice.deadline}:null,
-    detective:det,winners:g.winners,winnersTarget:g.winnersTarget,placement:g.placement,winner:g.winner,out:g.out??[],
+    detective:det,winners:g.winners,winnersTarget:g.winnersTarget,placement:g.placement,winner:g.winner,finishedAt:g.finishedAt??null,out:g.out??[],
     effects:g.effects??[],cardMoves:g.cardMoves??[],drawMoves:g.drawMoves??[],lastTurn:g.lastTurn??null,timeouts:g.timeouts??{}};
 }
 // A minimal state for client-side hints, built from a public view.
