@@ -333,7 +333,6 @@ function playCards(g,id,a,now,rng){
   if(isWild(last)&&!COLORS.includes(a.color))fail("COLOR_REQUIRED");
   if(eff.includes("WI")&&!pileById(g,Number(a.interdict)))fail("PILE_REQUIRED");
   if(eff.includes("X")&&(!alive(g,a.target)||a.target===id))fail("TARGET_REQUIRED");
-  const debtBefore=g.debt;
   for(const c of cards)g.hands[id].splice(g.hands[id].indexOf(c),1);
   const previous=topOf(p);
   p.cards.push(...cards);
@@ -354,11 +353,10 @@ function playCards(g,id,a,now,rng){
     if(g.winners.length>=g.winnersTarget||active(g).length<=1){checkFinished(g);return;}
     endTurn(g,now,rng);return;
   }
-  // Dobro answering a draw battle passes the turn at once, as in UNO Pro.
-  const doubled=debtBefore>0&&eff.includes("WD");
+  // The turn only ends by itself when no open pile is left for this player.
   const remaining=g.piles.filter(q=>pileOpen(g,id,q)&&!g.turnLog.some(x=>x.pile===q.id));
-  if(doubled||!remaining.length){endTurn(g,now,rng);return;}
-  g.deadline=Math.max(g.deadline,now+8000);g.botAt=now+botDelay(g,id,rng);
+  if(!remaining.length){endTurn(g,now,rng);return;}
+  g.deadline=Math.max(g.deadline,now+15000);g.botAt=now+botDelay(g,id,rng);
 }
 function negate(g,id,a,now,rng){
   if(!g.hands[id].includes("N"))fail("NEGATION_NOT_IN_HAND");

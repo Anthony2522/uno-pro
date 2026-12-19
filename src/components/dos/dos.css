@@ -30,12 +30,12 @@
 /* The piles sit in a compact 2x2 block so the opponents' seats keep their room:
    draw pile on top (beside the third pile in TRES mode), the two permanent
    piles below, closest to the hand. Card size follows the number of players and the table height. */
-.dos-theme .uno-photo-game .uno-table{inset:max(21%,calc(var(--safe-seat-size,44px) + 26px)) 4% 19%;container-type:size;}
+.dos-theme .uno-photo-game .uno-table{inset:max(21%,calc(var(--safe-seat-size,44px) + 40px)) 4% 19%;container-type:size;}
 .dos-center{gap:clamp(6px,1.6dvh,14px);pointer-events:auto;}
 .dos-piles-grid{--dos-card:min(18vw,calc(31cqh - 12px),70px);display:grid;grid-template-columns:repeat(2,auto);align-items:end;justify-content:center;column-gap:clamp(12px,4vw,26px);row-gap:clamp(4px,1.4dvh,12px);}
 .dos-piles-grid[data-crowd=m]{--dos-card:min(17vw,calc(31cqh - 12px),66px);}
-.dos-piles-grid[data-crowd=l]{--dos-card:min(16vw,calc(31cqh - 12px),62px);}
-.dos-piles-grid[data-crowd=xl]{--dos-card:min(15vw,calc(30cqh - 12px),58px);}
+.dos-piles-grid[data-crowd=l]{--dos-card:min(16vw,calc(31cqh - 12px),60px);}
+.dos-piles-grid[data-crowd=xl]{--dos-card:min(14vw,calc(30cqh - 12px),54px);}
 .dos-piles-grid>.dos-draw{grid-column:1 / span 2;grid-row:1;justify-self:center;}
 .dos-piles-grid[data-piles="3"]>.dos-draw{grid-column:1;}
 .dos-piles-grid>[data-slot="0"]{grid-column:1;grid-row:2;}
@@ -49,6 +49,12 @@
   .dos-piles-grid,.dos-piles-grid[data-crowd]{--dos-card:min(13cqw,calc(62cqh - 14px),76px);display:flex;align-items:flex-end;gap:clamp(12px,3cqw,26px);}
   .dos-piles-grid>[data-slot="0"]{order:1}.dos-piles-grid>[data-slot="1"]{order:2}.dos-piles-grid>[data-slot=extra]{order:3}
 }
+/* Head to head there are no side seats: one row, a little lower than the opponent. */
+.dos-piles-grid[data-crowd=duo]{--dos-card:min(17vw,calc(60cqh - 30px),72px);display:flex;align-items:flex-end;gap:clamp(12px,3.5vw,24px);}
+.dos-piles-grid[data-crowd=duo]>[data-slot="0"]{order:1}.dos-piles-grid[data-crowd=duo]>[data-slot="1"]{order:2}.dos-piles-grid[data-crowd=duo]>[data-slot=extra]{order:3}
+.dos-theme .dos-table[data-crowd=duo] .uno-photo-game .uno-table{inset:min(40%,calc(var(--safe-seat-size,44px) * 1.1 + 96px)) 2% 14%;}
+/* Crowded tables: the active seat does not grow over the piles. */
+.dos-theme .dos-table:is([data-crowd=l],[data-crowd=xl]) .uno-photo-game .uno-seat-ring .uno-seat-active{scale:1;}
 /* Captions tuck under the card edge and frames are thinner to save height. */
 .dos-piles-grid .uno-discard-frame{--discard-padding:5px;}
 .dos-piles-grid .dos-pile-caption{position:relative;z-index:31;margin-top:-13px;box-shadow:0 2px 6px #0009;}
@@ -95,6 +101,12 @@
 
 /* ---------- Selection tray: below the piles, right above the hand ---------- */
 .dos-tray-dock{position:relative;z-index:21;flex:0 0 auto;display:flex;justify-content:center;padding:2px 6px 4px;}
+.dos-battle-bar{display:inline-flex;align-items:center;gap:6px;pointer-events:auto;}
+.dos-battle-bar .dos-battle-button{min-height:28px;height:28px;padding:0 10px;border-radius:999px;font-size:12px;font-weight:900;white-space:nowrap;}
+/* DOS shows the draw battle with small buttons beside the clock, not in the big UNO Pro panel. */
+.dos-theme .uno-notice-dock .uno-debt-panel{display:none;}
+/* The debt sits on the draw pile itself, away from the seats above. */
+.dos-piles-grid .dos-debt-badge{top:38%;}
 .dos-tray-dock .dos-tray{width:100%;}
 
 /* ---------- TRES opening ---------- */
@@ -124,3 +136,5 @@
 @media (prefers-reduced-motion:reduce){.dos-tres-flames,.dos-tres-embers,.dos-tres-rise{display:none}.dos-tres-title{animation:dos-tres-out 4.2s ease both}}
 .dos-theme .uno-photo-game .dos-direction-orbit{z-index:0;top:calc(50% - 11px);width:calc(100% + 44px);}
 .dos-draw .uno-buy-shortcut{bottom:calc(100% + 26px);}
+/* Desktop: DOS has up to four piles in the middle, so the table gets more width. */
+@media (min-width:900px){.dos-theme .uno-photo-game{max-width:min(100vw,880px);--uno-hand-col:clamp(3rem,7.6dvh,4.4rem);}}

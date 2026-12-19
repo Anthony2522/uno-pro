@@ -171,6 +171,8 @@ export function DosTable({game,players,me,act,busy,sandbox=false,sandboxControls
   function tryPile(pile:PileView){
     if(!mine||busy)return;
     if(!tray.length){warn(t("Selecione uma ou mais cartas e depois toque no descarte.","Select one or more cards, then tap a pile."));return;}
+    // Negação goes through the tray like any card: select it, then tap the pile.
+    if(canNegate&&tray.length===1&&tray[0]==="N"){proceed({pile:pile.id,cards:["N"],negate:true});return;}
     const r=verdict(pile);
     if(typeof r==="string"){const m=ERRORS[r];warn(m?m[en?1:0]:t("Jogada inválida.","Invalid play."));return;}
     proceed({pile:pile.id,cards:tray});
@@ -184,8 +186,11 @@ export function DosTable({game,players,me,act,busy,sandbox=false,sandboxControls
     const a:Action={type:"play",pile:p.pile,cards:p.cards,...(p.color?{color:p.color}:{}),...(p.interdict!=null?{interdict:p.interdict}:{}),...(p.target?{target:p.target}:{})};
     setPending(null);setTray([]);act(a);
   }
-  const step=!pending?null:pending.negate?(pending.pile<0?"negate-pile":"color"):!dosColor(effectiveOf(game,pending.cards.at(-1)!))&&!pending.color?"color":pending.cards.some(c=>effectiveOf(game,c)==="WI")&&pending.interdict==null?"interdict":"target";
-  const negate=()=>setPending({pile:-1,cards:["N"],negate:true});
+  const step=!pending?null:pending.negate?"color":!dosColor(effectiveOf(game,pending.cards.at(-1)!))&&!pending.color?"color":pending.cards.some(c=>effectiveOf(game,c)==="WI")&&pending.interdict==null?"interdict":"target";
+  // "Usar Negação" just puts the card in the tray; the player then taps a pile.
+  const negate=()=>{if(game.hand.includes("N"))setTray(["N"]);};
+  // Answering a block outside my turn: any open pile takes the card, only the color is asked.
+  const negateReaction=()=>{const pile=game.piles.find(p=>!blockedForMe(p))??game.piles[0];if(pile)setPending({pile:pile.id,cards:["N"],negate:true});};
   // Pointer reorder inside the tray: a short tap returns the card to the hand.
   const drag=useRef<{index:number;x:number;moved:boolean}|null>(null);
   const trayRef=useRef<HTMLDivElement>(null);
@@ -202,6 +207,7 @@ export function DosTable({game,players,me,act,busy,sandbox=false,sandboxControls
   const heat=(p:PileView)=>game.tres||game.cooldown||!game.rules.isolation?0:Math.min(ISOLATION_LIMIT,p.idle);
   const liveIds=game.ids.filter(id=>!game.winners.includes(id)&&!game.out.includes(id));
   const tresLeft=game.tres?Math.max(0,TRES_ROUNDS-Math.min(...liveIds.map(id=>game.tres!.turns[id]??0))):0;
+  const seatCount=game.ids.length,crowd=seatCount<=2?"duo":seatCount<=4?"s":seatCount<=6?"m":seatCount<=8?"l":"xl";
   const drawSize=game.tres?3:2;
   const turnMs=game.tres?TRES_TURN_MS:TURN_MS;
   const lastColor=game.cardMoves.at(-1)?.color??game.piles[0]?.color??"r";
@@ -230,7 +236,7 @@ export function DosTable({game,players,me,act,busy,sandbox=false,sandboxControls
     uno:()=>act({type:"dos"}),catchUno:()=>{if(catchable[0])act({type:"catch",target:catchable[0]});},negate:noop,chooseDetectiveTarget:noop,resolveDetective:noop,resolveWildColor:noop,acceptSkip:noop,sandboxSwitch};
 
   const center=(cover:{pile?:number|undefined;card:string}|null,landing:{id:number;card:string;special:boolean;pile?:number|undefined}|null)=><div className="dos-center flex flex-col items-center">
-    <div className="dos-piles-grid" data-piles={game.piles.length} data-crowd={liveIds.length<=4?"s":liveIds.length<=6?"m":liveIds.length<=8?"l":"xl"}>
+    <div className="dos-piles-grid" data-piles={game.piles.length} data-crowd={crowd}>
       <div className="uno-purchase-pile dos-draw relative">
         {canDraw&&playable.size===0&&<Button variant="hero" className="uno-buy-shortcut h-8 rounded-xl px-3 text-xs" onClick={actions.draw} disabled={busy}>{t("Comprar","Draw")}</Button>}
         {liveIds.length>2&&<div key={game.direction} className={cn("uno-direction-orbit dos-direction-orbit pointer-events-none absolute z-0",game.direction===1?"uno-direction-cw":"uno-direction-ccw")} role="img" aria-label={game.direction===1?t("Sentido horário","Clockwise"):t("Sentido anti-horário","Counterclockwise")}>
@@ -280,10 +286,16 @@ export function DosTable({game,players,me,act,busy,sandbox=false,sandboxControls
     </div>
   </div>;
 
+  // Draw battle on my turn: compact buttons beside the turn clock replace the
+  // big UNO Pro panel, so the piles keep their room.
+  const battleBar=mine&&battle?<span className="dos-battle-bar" role="alert" aria-label={t(`Rebata o +${game.debt} ou coma`,`Answer +${game.debt} or take it`)}>
+    {canNegate&&<button type="button" className={btn+" dos-battle-button"} disabled={busy} onClick={negate}><ShieldOff className="size-3.5"/>{t("Negação","Negation")}</button>}
+    <button type="button" className={hot+" dos-battle-button"} disabled={busy} onClick={()=>act({type:"accept"})}>{t(`Comer ${game.debt}`,`Take ${game.debt}`)}</button>
+  </span>:null;
   const trayArea=alive?<div className="dos-tray-dock">
     <div ref={trayRef} data-tray={tray.length?"full":"empty"} className="dos-tray" onPointerMove={trayMove} onPointerUp={trayUp} aria-label={t("Cartas selecionadas","Selected cards")}>
         {tray.length?tray.map((c,i)=><button key={i+":"+c} data-tray-card data-hand-card={c} type="button" className="touch-none" onPointerDown={e=>trayDown(e,i)} aria-label={t("Devolver ","Return ")+dosCardName(c,en)}><DosCard card={c} size="sm" mirrorAs={game.lastWild} en={en} className="dos-tray-card"/></button>)
-          :<span className="dos-tray-hint">{mine?(battle?t(`Rebata o +${game.debt}${game.debtFive?" (só +5)":""} ou coma`,`Answer +${game.debt}${game.debtFive?" (+5 only)":""} or take them`):t("Toque nas cartas e depois no descarte","Tap cards, then a pile")):dealing?"":t("Selecione cartas para a sua vez","Pick cards for your turn")}</span>}
+          :<span className="dos-tray-hint">{mine?(battle?(canAnswer?t("Selecione cartas de come e toque num descarte","Select draw cards, then tap a pile"):t("Coma as cartas ou use a Negação","Take the cards or use Negation")):t("Toque nas cartas e depois no descarte","Tap cards, then a pile")):dealing?"":t("Selecione cartas para a sua vez","Pick cards for your turn")}</span>}
       </div>
   </div>:null;
   const variant:TableVariant={
@@ -292,7 +304,7 @@ export function DosTable({game,players,me,act,busy,sandbox=false,sandboxControls
     handGuide:trigger=><DosHandGuide cards={game.hand} trigger={trigger} en={en}/>,
     portraitClass:()=>"",portrait:id=>portrait(players.find(p=>p.id===id),id),
     seatExtra:id=><>{game.dos[id]?.called&&<span className="font-black text-orange-300">{game.dos[id]!.target===3?"TRES":"DOS"}!</span>}{game.par.includes(id)&&<span className="text-[9px] font-bold text-yellow-200">PAR</span>}</>,
-    powerControls:game.tres?<span className="dos-tres-badge rounded-full px-3 py-0.5 text-xs font-black tracking-widest">TRES · {tresLeft} {t(tresLeft===1?"rodada":"rodadas",tresLeft===1?"round":"rounds")}</span>:null,
+    powerControls:game.tres||battleBar?<>{game.tres&&<span className="dos-tres-badge rounded-full px-3 py-0.5 text-xs font-black tracking-widest">TRES{battleBar?"":` · ${tresLeft} ${t(tresLeft===1?"rodada":"rodadas",tresLeft===1?"round":"rounds")}`}</span>}{battleBar}</>:null,
     sandboxControls,minimum:0,frozen:game.phase!=="turn"||!alive,sandbox,
     spectatorNotice:game.phase==="finished"?t(`Fim de partida! ${nameOf(game.winner)} venceu.`,`Match over! ${nameOf(game.winner)} wins.`):game.winners.includes(me)?t(`Você terminou em ${game.winners.indexOf(me)+1}º lugar! Acompanhe o restante da partida.`,`You finished in place ${game.winners.indexOf(me)+1}! Watch the rest of the match.`):t("Você está assistindo a esta partida.","You are watching this match."),
     center,aboveHand:trayArea,hidden:tray,powerKind:c=>dosPower(effectiveOf(game,c)),...(fresh?{fresh:fresh.cards}:{}),onCard:pickCard,turnMs,
@@ -309,9 +321,9 @@ export function DosTable({game,players,me,act,busy,sandbox=false,sandboxControls
           <div className="grid grid-cols-2 gap-3">{COLORS.map(c=><button key={c} className={cn("h-20 rounded-2xl font-bold shadow-card",COLOR_BG[c])} onClick={()=>pending&&proceed({...pending,color:c})}>{({r:t("Vermelho","Red"),y:t("Amarelo","Yellow"),g:t("Verde","Green"),b:t("Azul","Blue")})[c]}</button>)}</div>
         </DialogContent>
       </Dialog>
-      <Dialog open={step==="interdict"||step==="negate-pile"} onOpenChange={o=>{if(!o)setPending(null);}}>
-        <DialogContent className="dos-theme glass-strong max-w-sm rounded-3xl"><DialogHeader><DialogTitle>{step==="interdict"?t("Qual descarte interditar?","Which pile do you want to close?"):t("Em qual descarte jogar a Negação?","Which pile gets the Negation?")}</DialogTitle><DialogDescription>{step==="interdict"?t("Cada adversário não poderá usá-lo na próxima vez.","Each opponent cannot use it on their next turn."):t("A Negação cancela o que estiver contra você e encerra sua vez.","Negation cancels what is against you and ends your turn.")}</DialogDescription></DialogHeader>
-          <div className="flex justify-center gap-3">{game.piles.map(p=><button key={p.id} className="rounded-2xl p-1 hover:bg-white/10" onClick={()=>pending&&proceed(step==="interdict"?{...pending,interdict:p.id}:{...pending,pile:p.id})}><DosCard card={p.top} size="md" mirrorAs={game.lastWild}/></button>)}</div>
+      <Dialog open={step==="interdict"} onOpenChange={o=>{if(!o)setPending(null);}}>
+        <DialogContent className="dos-theme glass-strong max-w-sm rounded-3xl"><DialogHeader><DialogTitle>{t("Qual descarte interditar?","Which pile do you want to close?")}</DialogTitle><DialogDescription>{t("Cada adversário não poderá usá-lo na próxima vez.","Each opponent cannot use it on their next turn.")}</DialogDescription></DialogHeader>
+          <div className="flex justify-center gap-3">{game.piles.map(p=><button key={p.id} className="rounded-2xl p-1 hover:bg-white/10" onClick={()=>pending&&proceed({...pending,interdict:p.id})}><DosCard card={p.top} size="md" mirrorAs={game.lastWild}/></button>)}</div>
         </DialogContent>
       </Dialog>
       <Dialog open={step==="target"} onOpenChange={o=>{if(!o)setPending(null);}}>
@@ -322,7 +334,7 @@ export function DosTable({game,players,me,act,busy,sandbox=false,sandboxControls
       <Dialog open={!!game.reaction&&game.reaction.target===me&&!pending} onOpenChange={()=>{}}>
         <DialogContent onEscapeKeyDown={e=>e.preventDefault()} onPointerDownOutside={e=>e.preventDefault()} className="dos-theme glass-strong max-w-sm rounded-3xl [&>button:last-child]:hidden">
           <DialogHeader><DialogTitle>{t(`${nameOf(game.reaction?.source)} bloqueou você`,`${nameOf(game.reaction?.source)} blocked you`)}</DialogTitle><DialogDescription>{game.reaction?.eat?t(`Você perderia a vez e comeria ${game.reaction.eat} cartas. Usar a Negação?`,`You would lose the turn and take ${game.reaction.eat} cards. Use Negation?`):t("Você perderia a vez. Usar a Negação?","You would lose your turn. Use Negation?")} {Math.max(0,Math.ceil(((game.reaction?.deadline??0)-now)/1000))}s</DialogDescription></DialogHeader>
-          <div className="grid grid-cols-2 gap-2"><button className={btn} disabled={busy} onClick={()=>act({type:"decline"})}>{t("Aceitar","Accept")}</button><button className={hot} disabled={busy} onClick={negate}><ShieldOff className="size-4"/>{t("Negar","Negate")}</button></div>
+          <div className="grid grid-cols-2 gap-2"><button className={btn} disabled={busy} onClick={()=>act({type:"decline"})}>{t("Aceitar","Accept")}</button><button className={hot} disabled={busy} onClick={negateReaction}><ShieldOff className="size-4"/>{t("Negar","Negate")}</button></div>
         </DialogContent>
       </Dialog>
       <Dialog open={game.phase==="accomplice"&&game.accomplice?.id===me} onOpenChange={()=>{}}>
@@ -374,7 +386,7 @@ export function DosTable({game,players,me,act,busy,sandbox=false,sandboxControls
   const ruleNotice=mine&&game.par.includes(me)?<div role="status" className="relative z-20 rounded-xl border border-yellow-300/40 bg-[#1a0907]/95 px-3 py-2 text-center text-xs font-bold text-yellow-200">{t("Coringa Par: só números pares nesta vez.","Even Wild: only even numbers this turn.")}{canNegate&&!battle&&<button type="button" className="ml-2 rounded-lg border border-white/20 px-2 py-1" disabled={busy} onClick={negate}>{t("Negar","Negate")}</button>}</div>
     :mine&&!battle&&canNegate?<div role="status" className="relative z-20 rounded-xl border border-orange-300/40 bg-[#1a0907]/95 px-3 py-2 text-center text-xs font-bold text-orange-200">{t("Há uma restrição contra você.","A restriction is against you.")}<button type="button" className="ml-2 rounded-lg border border-white/20 px-2 py-1" disabled={busy} onClick={negate}>{t("Usar Negação","Use Negation")}</button></div>:undefined;
   const notices=ruleNotice||effectNotices.length?<>{ruleNotice}{effectNotices}</>:undefined;
-  return <div className={cn("dos-table flex min-h-0 flex-1 flex-col",game.tres&&"dos-tres")} data-tres={game.tres?"true":undefined}>
+  return <div className={cn("dos-table flex min-h-0 flex-1 flex-col",game.tres&&"dos-tres")} data-tres={game.tres?"true":undefined} data-crowd={crowd}>
     <GameTable state={state} busy={busy} actions={actions} variant={variant} notices={notices}/>
   </div>;
 }
