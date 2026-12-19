@@ -9,7 +9,7 @@ const CARDS:Array<[string,string,string]>=[
   ["WI","Coringa Interdição: escolha um descarte; cada adversário não poderá usá-lo na próxima vez.","Interdiction Wild: pick a pile; each opponent cannot use it on their next turn."],
   ["WP","Coringa Par: na próxima vez dos adversários, números jogados precisam ser pares. Especiais continuam liberadas.","Even Wild: on the opponents' next turn, numbers must be even. Specials are still allowed."],
   ["W3","Coringa TRES: ativa o modo TRES.","TRES Wild: starts TRES mode."],
-  ["WD","Coringa Dobro: rebatendo, dobra a dívida e passa a vez. Fora de uma batalha, vale +1.","Double Wild: as an answer, doubles the debt and passes. Outside a battle, it is a +1."],
+  ["WD","Coringa Dobro: rebatendo, dobra a dívida, e você ainda pode jogar no outro descarte. Fora de uma batalha, vale +1.","Double Wild: as an answer, doubles the debt and you may still play on the other pile. Outside a battle, it is a +1."],
   ["bL","Cadeado: os adversários só podem jogar a cor dele naquele descarte, na próxima vez.","Padlock: on their next turn, opponents may only play its color on that pile."],
   ["yT","+2 Volta: inverte o sentido e acumula duas compras.","+2 Reverse: reverses direction and adds two cards."],
   ["W5","Coringa +5: só pode ser rebatido com outro +5.","+5 Wild: can only be answered with another +5."],

@@ -123,13 +123,15 @@ test("Coringa Par: opponents may only play even numbers, specials allowed",()=>{
   assert.throws(()=>checkPlay(g,"p1",0,["r3"]),/EVEN_ONLY/);
   assert.ok(checkPlay(g,"p1",0,["r4"]));assert.ok(checkPlay(g,"p1",0,["rS"]));
 });
-test("Coringa Dobro: +1 when opening, doubles a battle and passes the turn",()=>{
+test("Coringa Dobro: +1 when opening, doubles a battle and keeps the other pile open",()=>{
   let g=table(3,[["WD","g1"],["y2","WD"],["g2"]]);
   g=play(g,"p0",0,["WD"],{color:"g"});g=act(g,"p0",{type:"end"},1500);
   assert.equal(g.debt,1);
   let h=table(3,[["W4","g1"],["WD","y2"],["g2"]]);
   h=play(h,"p0",0,["W4"],{color:"g"});h=act(h,"p0",{type:"end"},1500);
   h=play(h,"p1",1,["WD"],{color:"y"});
+  assert.equal(h.turn,"p1");
+  h=act(h,"p1",{type:"end"},1600);
   assert.equal(h.debt,8);assert.equal(h.turn,"p2");
 });
 test("+5 can only be answered with +5",()=>{
