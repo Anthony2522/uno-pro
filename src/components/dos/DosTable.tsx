@@ -230,7 +230,7 @@ export function DosTable({game,players,me,act,busy,sandbox=false,sandboxControls
     uno:()=>act({type:"dos"}),catchUno:()=>{if(catchable[0])act({type:"catch",target:catchable[0]});},negate:noop,chooseDetectiveTarget:noop,resolveDetective:noop,resolveWildColor:noop,acceptSkip:noop,sandboxSwitch};
 
   const center=(cover:{pile?:number|undefined;card:string}|null,landing:{id:number;card:string;special:boolean;pile?:number|undefined}|null)=><div className="dos-center flex flex-col items-center">
-    <div className="dos-piles-row">
+    <div className="dos-piles-grid" data-piles={game.piles.length} data-crowd={liveIds.length<=4?"s":liveIds.length<=6?"m":liveIds.length<=8?"l":"xl"}>
       <div className="uno-purchase-pile dos-draw relative">
         {canDraw&&playable.size===0&&<Button variant="hero" className="uno-buy-shortcut h-8 rounded-xl px-3 text-xs" onClick={actions.draw} disabled={busy}>{t("Comprar","Draw")}</Button>}
         {liveIds.length>2&&<div key={game.direction} className={cn("uno-direction-orbit dos-direction-orbit pointer-events-none absolute z-0",game.direction===1?"uno-direction-cw":"uno-direction-ccw")} role="img" aria-label={game.direction===1?t("Sentido horário","Clockwise"):t("Sentido anti-horário","Counterclockwise")}>
@@ -258,7 +258,7 @@ export function DosTable({game,players,me,act,busy,sandbox=false,sandboxControls
         const top=covered??pile.top,hashValue=!covered&&dosSymbol(top)==="#"?pile.value:null;
         const [main,shadow]=FX[pile.color]??FX["r"]!;
         const landed=landing&&landing.pile===pile.id?landing:null;
-        return <div key={pile.id} className="dos-pile-slot">
+        return <div key={pile.id} className="dos-pile-slot" data-slot={pile.extra?"extra":pile.id}>
           <button type="button" data-discard-pile={pile.id} onClick={()=>tryPile(pile)} disabled={!mine||busy}
             data-heat={h} data-burning={(game.tres?.pile===pile.id)||undefined} data-valid={mine&&tray.length?(ok?"yes":"no"):undefined} data-closed={(closed&&alive)||undefined}
             aria-label={t("Descarte ","Pile ")+(pile.id+1)+": "+dosCardName(pile.top,en)}

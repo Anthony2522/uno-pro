@@ -26,12 +26,33 @@
 .dos-theme .uno-photo-game .uno-turn-ring{filter:drop-shadow(0 0 3px #f05a22);}
 .dos-theme [data-table-variant=uno] .uno-turn-clock,.dos-theme .uno-turn-clock{background:linear-gradient(135deg,#2a0f0b,#4a160f);border-color:#ffad6499;}
 
-/* ---------- DOS center: tray above the piles ---------- */
-.dos-theme .uno-photo-game .uno-table{inset:22% 7% 14%;}
+/* ---------- DOS center ---------- */
+/* The piles sit in a compact 2x2 block so the opponents' seats keep their room:
+   draw pile on top (beside the third pile in TRES mode), the two permanent
+   piles below, closest to the hand. Card size follows the number of players and the table height. */
+.dos-theme .uno-photo-game .uno-table{inset:max(21%,calc(var(--safe-seat-size,44px) + 26px)) 4% 19%;container-type:size;}
 .dos-center{gap:clamp(6px,1.6dvh,14px);pointer-events:auto;}
-.dos-piles-row{display:flex;align-items:flex-start;justify-content:center;gap:clamp(10px,3.2vw,22px);}
-.dos-theme .uno-photo-game .dos-center .uno-center-card{width:min(15vw,10.5dvh,72px)!important;}
-.dos-theme .uno-photo-game .dos-draw .uno-center-card{width:min(12.5vw,9dvh,60px)!important;}
+.dos-piles-grid{--dos-card:min(18vw,calc(31cqh - 12px),70px);display:grid;grid-template-columns:repeat(2,auto);align-items:end;justify-content:center;column-gap:clamp(12px,4vw,26px);row-gap:clamp(4px,1.4dvh,12px);}
+.dos-piles-grid[data-crowd=m]{--dos-card:min(17vw,calc(31cqh - 12px),66px);}
+.dos-piles-grid[data-crowd=l]{--dos-card:min(16vw,calc(31cqh - 12px),62px);}
+.dos-piles-grid[data-crowd=xl]{--dos-card:min(15vw,calc(30cqh - 12px),58px);}
+.dos-piles-grid>.dos-draw{grid-column:1 / span 2;grid-row:1;justify-self:center;}
+.dos-piles-grid[data-piles="3"]>.dos-draw{grid-column:1;}
+.dos-piles-grid>[data-slot="0"]{grid-column:1;grid-row:2;}
+.dos-piles-grid>[data-slot="1"]{grid-column:2;grid-row:2;}
+.dos-piles-grid>[data-slot=extra]{grid-column:2;grid-row:1;}
+.dos-theme .uno-photo-game .dos-center .uno-center-card{width:var(--dos-card)!important;}
+.dos-theme .uno-photo-game .dos-draw .uno-center-card{width:calc(var(--dos-card) * .8)!important;}
+.dos-piles-grid .dos-draw{margin-top:0;}
+/* Wide, short tables (desktop, landscape, small phones) put everything in one row. */
+@container (min-aspect-ratio:2/1) and (min-width:420px){
+  .dos-piles-grid,.dos-piles-grid[data-crowd]{--dos-card:min(13cqw,calc(62cqh - 14px),76px);display:flex;align-items:flex-end;gap:clamp(12px,3cqw,26px);}
+  .dos-piles-grid>[data-slot="0"]{order:1}.dos-piles-grid>[data-slot="1"]{order:2}.dos-piles-grid>[data-slot=extra]{order:3}
+}
+/* Captions tuck under the card edge and frames are thinner to save height. */
+.dos-piles-grid .uno-discard-frame{--discard-padding:5px;}
+.dos-piles-grid .dos-pile-caption{position:relative;z-index:31;margin-top:-13px;box-shadow:0 2px 6px #0009;}
+.dos-piles-grid .dos-draw .dos-pile-caption{margin-top:-10px;}
 .dos-draw{display:flex;flex-direction:column;align-items:center;gap:6px;margin-top:6px;}
 .dos-pile-slot{display:flex;flex-direction:column;align-items:center;gap:6px;}
 .dos-pile-caption{display:inline-flex;align-items:center;gap:1px;min-height:16px;padding:0 7px;border-radius:999px;background:#2a0f0bd9;font-size:10px;font-weight:800;font-variant-numeric:tabular-nums;color:#ffffffb3;white-space:nowrap;}

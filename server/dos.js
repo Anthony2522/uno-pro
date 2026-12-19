@@ -2,14 +2,14 @@
 // offline mode and the Sandbox. It follows the "DOS PRO — Regras e mecânicas"
 // rulebook: two permanent discard piles (three in TRES mode), one play per
 // pile per turn, sums, UNO Pro combos, a unified draw battle and the exclusive
-// Trava, Interdição, Hashtag, Par, TRES and Dobro cards.
+// Trava, Interdição, Par, TRES and Dobro cards (Hashtag left the deck).
 export const COLORS=["r","y","g","b"];
 export const MAX_PLAYERS=10, MIN_CARDS=2, MAX_CARDS=30;
 export const TURN_MS=35_000, TRES_TURN_MS=50_000, REVEAL_MS=5_000, DEAL_MS=6_000, DOS_GRACE_MS=4_000, NINE_MS=9_200, REACTION_MS=9_000, ACCOMPLICE_MS=15_000, DETECTIVE_MS=10_000;
 export const ACCOMPLICE_LIMIT=40, MAX_DEBT=100, ISOLATION_LIMIT=3, TRES_ROUNDS=3;
 export const DEFAULT_RULES=Object.freeze({initialCards:12,repeat:true,sequence:true,sum:true,stack:true,nine:true,isolation:true});
-// Physical deck from section 7 of the rulebook (245 cards).
-export const COLORED_COUNTS=Object.freeze({D:3,D4:2,S:3,R:3,T:2,L:2,K:2,"#":4});
+// Physical deck from section 7 of the rulebook, without the Hashtag cards (229 cards).
+export const COLORED_COUNTS=Object.freeze({D:3,D4:2,S:3,R:3,T:2,L:2,K:2});
 export const WILD_COUNTS=Object.freeze({W:10,W4:10,W5:2,X:1,B:1,N:1,Q:1,WD:10,WI:2,WP:2,W3:1});
 const fail=code=>{throw Error(code);};
 const clone=g=>JSON.parse(JSON.stringify(g));

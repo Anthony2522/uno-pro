@@ -7,7 +7,6 @@ import {DosCard} from "./DosCard";
 const CARDS:Array<[string,string,string]>=[
   ["rK","Trava: o próximo jogador não pode usar o descarte onde ela foi jogada. Com os dois descartes travados, ele perde a vez.","Chain Lock: the next player cannot use the pile it was played on. With both piles locked, they lose the turn."],
   ["WI","Coringa Interdição: escolha um descarte; cada adversário não poderá usá-lo na próxima vez.","Interdiction Wild: pick a pile; each opponent cannot use it on their next turn."],
-  ["g#","Hashtag: vale qualquer número de 1 a 10 da sua cor, inclusive em somas e sequências.","Hashtag: any number from 1 to 10 in its color, including sums and sequences."],
   ["WP","Coringa Par: na próxima vez dos adversários, números jogados precisam ser pares. Especiais continuam liberadas.","Even Wild: on the opponents' next turn, numbers must be even. Specials are still allowed."],
   ["W3","Coringa TRES: ativa o modo TRES.","TRES Wild: starts TRES mode."],
   ["WD","Coringa Dobro: rebatendo, dobra a dívida e passa a vez. Fora de uma batalha, vale +1.","Double Wild: as an answer, doubles the debt and passes. Outside a battle, it is a +1."],
