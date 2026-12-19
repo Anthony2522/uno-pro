@@ -14,11 +14,11 @@ function table(n,hands,piles=["r7","b5"],extra={}){
   return g;
 }
 const play=(g,id,pile,cards,more={})=>act(g,id,{type:"play",pile,cards,...more},1000);
-test("DOS Pro deck follows the rulebook (245 cards)",()=>{
+test("DOS Pro deck follows the rulebook without Hashtags (229 cards)",()=>{
   const d=deck();
-  assert.equal(d.length,245);
+  assert.equal(d.length,229);
   assert.equal(d.filter(c=>c==="r10").length,3);
-  assert.equal(d.filter(c=>c.endsWith("#")).length,16);
+  assert.equal(d.filter(c=>c.endsWith("#")).length,0);
   assert.equal(d.filter(c=>c==="WD").length,10);
   assert.equal(d.filter(c=>c==="W3").length,1);
   assert.equal(d.filter(c=>c==="WI").length,2);
@@ -221,7 +221,7 @@ test("bots finish full matches with every card accounted for",()=>{
     while(g.phase!=="finished"&&steps<4000){now+=400;const next=tick(g,now,rng);if(next!==g){g=next;steps++;}}
     assert.equal(g.phase,"finished",`stalled with ${n} players`);
     const total=[...g.draw,...g.reserve,...Object.values(g.hands).flat(),...g.piles.flatMap(p=>p.cards)];
-    assert.ok(total.length>=245);
+    assert.ok(total.length>=229);
     assert.equal(g.placement.length,n);
   }
 });
