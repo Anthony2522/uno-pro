@@ -2,7 +2,7 @@ import {useEffect,useState} from "react";
 import {MapPin,BookOpen,FileSearch,ShieldCheck,Dices,Flag,Clock,CheckCircle2,FileText} from "lucide-react";
 import {Button} from "@/components/ui/button";
 import {PlayerAvatar} from "@/components/uno/PlayerAvatar";
-import {currentPlayer,type Participant,type Action,type Event,type View} from "../../../server/detetives.js";
+import {BOT_TURN_MS,currentPlayer,type Participant,type Action,type Event,type View} from "../../../server/detetives.js";
 import "./detetives.css";
 export function eventText(e:Event,g:View,players:Participant[]){
  const p=players.find(p=>p.id===e.id)?.name??"Detetive",loc=g.settings.locations[e.location??0]??"";
@@ -27,12 +27,13 @@ const NOTE_GROUPS=[["suspects","Suspeitos"],["weapons","Armas"],["locations","Lo
 type NoteGroup=typeof NOTE_GROUPS[number][0];
 export function DetectiveTable({game:g,players,me,busy,act,onRematch,host,sandboxSwitch}:{game:View;players:Participant[];me:string;busy:boolean;act:(a:Action)=>void;onRematch:()=>void;host:boolean;sandboxSwitch?: (id:string)=>void}){
  const current=currentPlayer(g),mine=current===me,isFinished=g.phase==="finished",pos=g.positions[me]??0;
+ const botDeadline=!isFinished&&players.some(p=>p.id===current&&p.bot)&&typeof g.deadline==="number"?g.deadline:null;
  const [tab,setTab]=useState<Tab>("map"),[noteGroup,setNoteGroup]=useState<NoteGroup>("suspects");
  useEffect(()=>{setTab("map");setNoteGroup("suspects")},[g.id]);
  useEffect(()=>{if(isFinished)setTab("map")},[isFinished]);
  const [selected,setSelected]=useState(pos),[suspect,setSuspect]=useState(""),[now,setNow]=useState(Date.now());
  useEffect(()=>{setSelected(pos);setSuspect("");},[g.id,me,pos]);
- useEffect(()=>{const n=setInterval(()=>setNow(Date.now()),1000);return()=>clearInterval(n)},[]);
+ useEffect(()=>{if(botDeadline===null)return;setNow(Date.now());const n=setInterval(()=>setNow(Date.now()),250);return()=>clearInterval(n)},[botDeadline]);
  const storageKey="universe.detetives.notes.v1:"+g.id+":"+me;
  const [marks,setMarks]=useState<string[]>([]);
  const [hypothesis,setHypothesis]=useState<{suspect:string;weapon:string;location:string}[]>([]),[hypSuspect,setHypSuspect]=useState(""),[hypWeapon,setHypWeapon]=useState("");
@@ -44,7 +45,7 @@ export function DetectiveTable({game:g,players,me,busy,act,onRematch,host,sandbo
  const playerName=(id:string|null)=>players.find(p=>p.id===id)?.name??"—";
  return <div className="det-case">
    <div className="det-heading"><div><h1 className="det-title">{isFinished?"Caso encerrado":mine?"Sua vez de investigar":`Investigação de ${playerName(current)}`}</h1><p className="det-subtitle">{g.settings.theme==="mg"?"Minas Gerais":"Clássica"} · Rodada {g.round} · {g.settings.locations.length} locais</p></div>
-     {!isFinished&&<div className="det-clock"><Clock className="size-4"/>{Math.max(0,Math.ceil((g.deadline-now)/1000))}s</div>}
+     {botDeadline!==null&&<div className="det-clock" aria-label="Tempo do bot"><Clock className="size-4"/> Bot · {Math.max(0,Math.min(BOT_TURN_MS/1000,Math.ceil((botDeadline-now)/1000)))}s</div>}
    </div>
    <div className="det-players" aria-label="Investigadores">{players.map(p=><button key={p.id} disabled={!sandboxSwitch} onClick={()=>sandboxSwitch?.(p.id)} className={"det-player "+(current===p.id?"det-active":"")}><PlayerAvatar id={p.id} name={p.name} size="sm" portrait={p}/><span className="text-left"><span className="block text-sm font-semibold">{p.name}{p.id===me?" (você)":""}</span><span className="block text-xs text-white/55">{g.evidenceCounts[p.id]??0} pistas {g.protection[p.id]?" · protegido":""}</span></span></button>)}</div>
    <div key={tab} id={"det-panel-"+tab} role="tabpanel" aria-labelledby={"det-tab-"+tab} className="det-tab-content">
