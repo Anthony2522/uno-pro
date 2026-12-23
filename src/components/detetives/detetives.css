@@ -252,3 +252,29 @@
  .det-dice-flight,.det-dice-shadow{animation:none}
  .det-dice-cube{animation:none;transform:rotateX(var(--die-x)) rotateY(var(--die-y))}
 }
+
+/* Response workflow: selected seat, automatic skips, and private discoveries. */
+.det-consult-panel{border-color:#c7955265}
+.det-consult-title{display:flex;align-items:center;gap:.5rem}
+.det-consult-title h2{font-size:1.06rem;font-weight:800}
+.det-consult-loading{display:flex;align-items:center;gap:.6rem;color:#f6d89c;font-size:.9rem}
+.det-consult-loading svg,.det-consult-spin{animation:det-consult-spin .9s linear infinite}
+@keyframes det-consult-spin{to{transform:rotate(360deg)}}
+.det-consult-list{display:grid;gap:.4rem;list-style:none;margin:0;padding:0}
+.det-consult-list>li{display:flex;align-items:center;gap:.65rem;border:1px solid #c5a26630;border-radius:.75rem;padding:.55rem .65rem;background:#20170d96}
+.det-consult-list>li[data-status="thinking"]{border-color:#e9ba60;background:#8b63282d;box-shadow:0 0 12px #d7a34d18}
+.det-consult-list>li>div{min-width:0;flex:1;display:grid;gap:.1rem}
+.det-consult-list>li>div>strong{font-size:.86rem;overflow-wrap:anywhere}
+.det-consult-list>li>div>span{font-size:.75rem;color:#d4bc94}
+.det-consult-list>li>svg{width:1.2rem;height:1.2rem;color:#e5ba6c;flex-shrink:0}
+.det-consult-outcome{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;color:#f5d89e;font-size:.88rem;font-weight:600;padding:.6rem .7rem;border-radius:.65rem;background:#cba2531b;border:1px solid #cba25345}
+.det-consult-outcome>svg{height:1.1rem;width:1.1rem;flex-shrink:0}
+.det-received-list{list-style:none;padding:0;margin:0;display:grid;gap:.6rem}
+.det-received-list>li{display:flex;align-items:center;gap:.8rem;border:1px solid #b8914f42;border-radius:.85rem;padding:.6rem;background:#21170d94}
+.det-received-list>li[data-latest="true"]{border:1px solid #edbf69;background:linear-gradient(115deg,#946a323c,#3a2917);box-shadow:0 0 0 2px #e9af3320,0 5px 20px #0003}
+.det-received-list .det-card-face{width:96px;min-height:106px;flex-shrink:0}
+.det-received-detail{display:grid;gap:.2rem;min-width:0}
+.det-received-detail strong{font-size:.88rem;line-height:1.3;overflow-wrap:anywhere}
+.det-received-detail>span:not(.det-latest-clue),.det-received-detail>small{font-size:.72rem;color:#d1b990}
+.det-latest-clue{justify-self:start;display:inline-block;padding:.16rem .4rem;background:#e9b95f;border-radius:.3rem;color:#2b1a0a;font-size:.65rem;font-weight:800}
+@media(prefers-reduced-motion:reduce){.det-consult-loading svg,.det-consult-spin{animation:none}}

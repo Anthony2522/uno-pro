@@ -67,3 +67,14 @@ test("3D die animation maps all six real faces to the authoritative roll and doe
  assert.match(table,/positions:\{\.\.\.g.positions,\[animatedRoll.id\]:animatedRoll.from\}/);
  assert.match(table,/inert=\{!!animatedRoll\}/);
 });
+
+test("guess immediately opens evidence, responder must select and latest private clue is highlighted",()=>{
+ assert.match(table,/setTab\("evidence"\);setSubmittingGuess\(true\)/);
+ assert.match(table,/mustShow\|\|myPending\)setTab\("evidence"\)/);
+ assert.match(table,/Jogadores consultados/);
+ assert.match(table,/Está pensando…/);assert.match(table,/Não tinha nenhuma carta do palpite/);
+ assert.match(table,/Pistas recebidas/);assert.match(table,/g\.shownCards\]\.reverse\(\)/);
+ assert.match(table,/data-latest=\{i===0\}/);assert.match(table,/Última pista/);
+ assert.match(table,/É obrigatório mostrar uma/);
+ assert.match(css,/det-received-list>li\[data-latest="true"\]/);
+});
