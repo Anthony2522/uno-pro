@@ -64,6 +64,9 @@ export function restoreCaseTiming(g,players,now=Date.now()){
     next={...next,botIds:players.filter(p=>p.bot).map(p=>p.id)};
     startTiming(next,now);
   }
+  // Optional additive field: v3 saves keep exactly the same cards, solution,
+  // turn, pending reply, and case ID. Never redeal for this rules update.
+  if(!Array.isArray(next.eliminated))next={...next,eliminated:[]};
   // Upgrade in-progress responses from versions that skipped seats instantly.
   if(next.phase==="refute"&&!pendingEvent(next)?.checks){
     next=copy(next);const event=pendingEvent(next),checks=[];
@@ -82,7 +85,7 @@ export function newCase(players,settings,now=Date.now(),rng=Math.random){
   const ids=shuffle(players.map(p=>p.id),rng),culprit=Math.floor(rng()*8),
     weaponSolution=Math.floor(rng()*8),locationSolution=Math.floor(rng()*settings.locations.length);
   const g={caseVersion:3,id:now.toString(36)+"-"+Math.floor(rng()*1e12).toString(36),settings,ids,culprit,weaponSolution,locationSolution,
-    turn:0,round:1,seq:0,phase:"move",deadline:null,botAt:null,responseAt:null,botIds:players.filter(p=>p.bot).map(p=>p.id),winner:null,placement:[],history:[],last:null,diceRoll:null,
+    turn:0,round:1,seq:0,phase:"move",deadline:null,botAt:null,responseAt:null,botIds:players.filter(p=>p.bot).map(p=>p.id),winner:null,placement:[],eliminated:[],history:[],last:null,diceRoll:null,
     playerNames:Object.fromEntries(players.map(p=>[p.id,p.name])),
     positions:Object.fromEntries(ids.map(id=>[id,OUTSIDE])),
     protection:Object.fromEntries(ids.map(id=>[id,false]))};
@@ -92,10 +95,18 @@ export const currentPlayer=g=>g.phase==="finished"?null:g.phase==="refute"?g.pen
 // Only guesses are public history. Recent movement is available separately
 // for dice feedback, without flooding the history.
 function note(g,event){g.last=event;if(event.type==="guess")g.history=[...g.history,event].slice(-500);}
-function advance(g,now){g.turn=(g.turn+1)%g.ids.length;if(g.turn===0)g.round++;g.phase="move";startTiming(g,now);}
+const eliminated=(g,id)=>(g.eliminated??[]).includes(id);
+const activePlayers=g=>g.ids.filter(id=>!eliminated(g,id));
+function advance(g,now){
+  do{g.turn=(g.turn+1)%g.ids.length;if(g.turn===0)g.round++;}while(eliminated(g,g.ids[g.turn]));
+  g.phase="move";startTiming(g,now);
+}
 function rank(g){
   const count=id=>new Set(g.reveals.filter(r=>r.to===id).map(r=>cardKey(r.card))).size;
-  return [g.winner,...g.ids.filter(x=>x!==g.winner).sort((a,b)=>count(b)-count(a))];
+  return [g.winner,...activePlayers(g).filter(x=>x!==g.winner).sort((a,b)=>count(b)-count(a)),...(g.eliminated??[]).slice().reverse()];
+}
+function finishCase(g,winner,byElimination=false){
+  g.phase="finished";clearTiming(g);g.pending=null;g.winner=winner;g.wonByElimination=byElimination;g.placement=rank(g);
 }
 const valid=(v,max)=>Number.isInteger(v)&&v>=0&&v<max;
 const triple=e=>[{category:"suspect",index:e.suspect},{category:"weapon",index:e.weapon},{category:"location",index:e.location}];
@@ -123,26 +134,31 @@ function findResponse(g,event,now){
     if(checked.has(id))continue;
     g.pending={guessSeq:event.seq,responder:id};g.phase="refute";
     updateGuess(g,event,{response:"pending",responder:id,checks:[...event.checks,{id,name:g.playerNames[id],status:"thinking"}]});
-    if(!matches(g,id,event).length){
+    if(!matches(g,id,event).length||eliminated(g,id)){
       clearTiming(g);g.responseAt=now+CHECK_MS;
     }else startTiming(g,now);
     return;
   }
-  const correct=event.suspect===g.culprit&&event.weapon===g.weaponSolution&&event.location===g.locationSolution;
-  updateGuess(g,event,{response:"none",responder:null,correct});
+  // Investigation guesses never solve the case automatically, even if exact.
+  updateGuess(g,event,{response:"none",responder:null,correct:false});
   g.pending=null;
-  if(correct){g.phase="finished";clearTiming(g);g.winner=event.id;g.placement=rank(g);}
-  else advance(g,now);
+  advance(g,now);
 }
 function candidates(g,id,category){
   const max=category==="location"?g.settings.locations.length:8;
   const excluded=new Set([...g.hands[id],...g.publicCards,...g.reveals.filter(r=>r.to===id).map(r=>r.card)].filter(c=>c.category===category).map(c=>c.index));
+  // An unanswered private investigation proves any mentioned card that is
+  // neither in the bot's hand nor public is part of the solution.
+  const field=category==="location"?"location":category;
+  const known=g.history.find(e=>e.id===id&&e.type==="guess"&&!e.final&&e.response==="none"&&!excluded.has(e[field]));
+  if(known)return [known[field]];
   return Array.from({length:max},(_,i)=>i).filter(i=>!excluded.has(i));
 }
 export function actCase(state,id,action,now=Date.now(),rng=Math.random){
   if(currentPlayer(state)!==id)throw Error("NOT_YOUR_TURN");
   if(!action||typeof action.type!=="string")throw Error("INVALID_ACTION");
   const g=copy(state),pos=g.positions[id];
+  if(eliminated(g,id))throw Error("NOT_YOUR_TURN");
   if(g.phase==="refute"&&action.type!=="show")throw Error("INVALID_ACTION");
   switch(action.type){
     case "stay":
@@ -170,6 +186,20 @@ export function actCase(state,id,action,now=Date.now(),rng=Math.random){
       findResponse(g,event,now);
       break;
     }
+    case "final":{
+      if((g.phase!=="move"&&g.phase!=="investigate")||!valid(pos,g.settings.locations.length)||!valid(action.suspect,8)||!valid(action.weapon,8)||"location" in action)throw Error("INVALID_ACTION");
+      const correct=action.suspect===g.culprit&&action.weapon===g.weaponSolution&&pos===g.locationSolution;
+      note(g,{id,name:g.playerNames[id],type:"guess",final:true,suspect:action.suspect,weapon:action.weapon,location:pos,round:g.round,correct,seq:g.seq+1});
+      g.protection[id]=false;
+      if(correct)finishCase(g,id);
+      else{
+        g.eliminated=[...(g.eliminated??[]),id];
+        const remaining=activePlayers(g);
+        if(remaining.length===1)finishCase(g,remaining[0],true);
+        else advance(g,now);
+      }
+      break;
+    }
     case "show":{
       if(g.phase!=="refute"||!action.card||!categories.includes(action.card.category))throw Error("INVALID_ACTION");
       const event=pendingEvent(g),card=matches(g,id,event).find(c=>sameCard(c,action.card));
@@ -186,11 +216,12 @@ export function actCase(state,id,action,now=Date.now(),rng=Math.random){
 export function viewCase(g,id){
   if(!g||!g.ids.includes(id))return null;
   const {culprit,weaponSolution,locationSolution,witnesses,traces,traceAlibis,dossiers,hands,reveals,failed,guessAt,botAt,responseAt,botIds,playerNames,...visible}=g;
-  return {...copy(visible),history:copy(visible.history.filter(e=>e.type==="guess")),hand:copy(hands[id]),
+  const conceal=e=>{if(!e||!eliminated(g,id)||!e.final||!e.correct)return e;const {suspect,weapon,location,...result}=e;return result;};
+  return {...copy(visible),eliminated:[...(g.eliminated??[])],last:copy(conceal(visible.last)),history:copy(visible.history.filter(e=>e.type==="guess").map(conceal)),hand:copy(hands[id]),
     shownCards:copy(reveals.filter(r=>r.to===id)),
     cardCounts:Object.fromEntries(g.ids.map(p=>[p,hands[p].length])),
-    ...(g.phase==="refute"&&g.pending.responder===id?{responseOptions:copy(matches(g,id,pendingEvent(g)))}:{responseOptions:[]}),
-    ...(g.phase==="finished"?{solution:culprit,...(Number.isInteger(weaponSolution)?{solutionWeapon:weaponSolution}:{}),...(Number.isInteger(locationSolution)?{solutionLocation:locationSolution}:{})}:{})};
+    ...(g.phase==="refute"&&g.pending.responder===id&&!eliminated(g,id)?{responseOptions:copy(matches(g,id,pendingEvent(g)))}:{responseOptions:[]}),
+    ...(g.phase==="finished"&&!g.wonByElimination&&!eliminated(g,id)?{solution:culprit,...(Number.isInteger(weaponSolution)?{solutionWeapon:weaponSolution}:{}),...(Number.isInteger(locationSolution)?{solutionLocation:locationSolution}:{})}:{})};
 }
 export function botAction(g,id,hard,rng=Math.random){
   if(g.phase==="refute"){
@@ -204,6 +235,7 @@ export function botAction(g,id,hard,rng=Math.random){
     return {type:"move",location:choose(options)};
   }
   const pick=list=>!hard&&list.length>1&&rng()<.15?Math.floor(rng()*8):choose(list);
+  if(locations.length===1&&locations[0]===pos&&suspects.length===1&&weapons.length===1)return {type:"final",suspect:suspects[0],weapon:weapons[0]};
   return {type:"guess",suspect:pick(suspects),weapon:pick(weapons)};
 }
 export function tickCase(state,players,now=Date.now(),rng=Math.random){
@@ -212,7 +244,10 @@ export function tickCase(state,players,now=Date.now(),rng=Math.random){
   const id=currentPlayer(g),p=players.find(p=>p.id===id);
   if(g.phase==="refute"&&Number.isFinite(g.responseAt)&&now>=g.responseAt){
     const next=copy(g),event=pendingEvent(next);
-    statusOf(event,id,"none");findResponse(next,event,now);next.seq++;return next;
+    const options=matches(next,id,event);
+    if(eliminated(next,id)&&options.length)showCard(next,event,id,options[Math.floor(rng()*options.length)],now);
+    else{statusOf(event,id,"none");findResponse(next,event,now);}
+    next.seq++;return next;
   }
   if(!p?.bot||g.botAt===null||now<g.botAt)return g;
   let next=actCase(g,id,botAction(g,id,p.hard!==false,rng),now,rng);
@@ -226,12 +261,13 @@ export function departCase(state,id,now=Date.now()){
   const g=copy(state),guesser=g.ids[g.turn],i=g.ids.indexOf(id),event=pendingEvent(g);
   g.publicCards.push(...g.hands[id]);delete g.hands[id];
   g.ids.splice(i,1);g.botIds=g.botIds.filter(p=>p!==id);
-  if(g.ids.length===1){
+  const remaining=activePlayers(g);
+  if(remaining.length===1){
     if(event)updateGuess(g,event,{response:"cancelled",responder:null});
-    g.pending=null;g.winner=g.ids[0];g.phase="finished";clearTiming(g);g.placement=[g.winner];note(g,{id:g.winner,type:"solved"});
+    finishCase(g,remaining[0],true);note(g,{id:g.winner,type:"solved"});
   }else if(guesser===id){
     if(event)updateGuess(g,event,{response:"cancelled",responder:null});
-    g.pending=null;g.turn=i%g.ids.length;g.phase="move";startTiming(g,now);
+    g.pending=null;g.turn=i%g.ids.length;while(eliminated(g,g.ids[g.turn]))g.turn=(g.turn+1)%g.ids.length;g.phase="move";startTiming(g,now);
   }else{
     g.turn=g.ids.indexOf(guesser);
     if(g.phase==="refute"&&g.pending.responder===id){statusOf(event,id,"left");findResponse(g,event,now);}

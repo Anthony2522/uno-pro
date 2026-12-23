@@ -1,6 +1,7 @@
 import {useCallback,useEffect,useLayoutEffect,useRef,useState} from "react";
-import {MapPin,BookOpen,FileSearch,ShieldCheck,Dices,Clock,Fingerprint,UserRound,Target,DoorOpen,ArrowRight,CheckCircle2,LoaderCircle,MinusCircle} from "lucide-react";
+import {MapPin,BookOpen,FileSearch,ShieldCheck,Dices,Clock,Fingerprint,UserRound,Target,DoorOpen,ArrowRight,CheckCircle2,LoaderCircle,MinusCircle,Scale} from "lucide-react";
 import {Button} from "@/components/ui/button";
+import {AlertDialog,AlertDialogContent,AlertDialogHeader,AlertDialogTitle,AlertDialogDescription,AlertDialogFooter,AlertDialogCancel,AlertDialogAction} from "@/components/ui/alert-dialog";
 import {PlayerAvatar} from "@/components/uno/PlayerAvatar";
 import {BOT_TURN_MS,OUTSIDE,currentPlayer,type Participant,type Action,type Category,type Card,type DiceRoll,type View} from "../../../server/detetives.js";
 import {DetectiveMap} from "./DetectiveMap";
@@ -43,18 +44,21 @@ export function DetectiveTable({game:g,players,me,busy,act,onRematch,host,sandbo
  },[g.id,g.diceRoll?.seq,animatedRoll]);
  const mapGame=animatedRoll?{...g,positions:{...g.positions,[animatedRoll.id]:animatedRoll.from}}:g;
  const current=currentPlayer(g),mine=current===me,isFinished=g.phase==="finished",pos=g.positions[me]??OUTSIDE;
+ const isEliminated=(g.eliminated??[]).includes(me);
  const botDeadline=!isFinished&&players.some(p=>p.id===current&&p.bot)&&typeof g.deadline==="number"?g.deadline:null;
  const [tab,setTab]=useState<Tab>("map"),[noteGroup,setNoteGroup]=useState<NoteGroup>("suspects");
  useEffect(()=>{setTab("map");setNoteGroup("suspects")},[g.id]);
- const responding=g.phase==="refute",mustShow=responding&&mine&&g.responseOptions.length>0;
+ const responding=g.phase==="refute",mustShow=responding&&mine&&!isEliminated&&g.responseOptions.length>0;
  const pendingGuess=g.history.find(e=>e.seq===g.pending?.guessSeq);
- const latestGuess=[...g.history].reverse().find(e=>e.id===me&&e.type==="guess");
+ const latestGuess=[...g.history].reverse().find(e=>e.id===me&&e.type==="guess"&&!e.final);
  const [submittingGuess,setSubmittingGuess]=useState(false);
  const myPending=responding&&pendingGuess?.id===me;
  useEffect(()=>{if(mustShow||myPending)setTab("evidence")},[mustShow,myPending,g.pending?.guessSeq,me]);
  useEffect(()=>{if(isFinished&&g.winner!==me)setTab("map")},[isFinished,g.winner,me]);
  const [selected,setSelected]=useState(pos),[suspect,setSuspect]=useState(""),[weapon,setWeapon]=useState(""),[now,setNow]=useState(Date.now());
- useEffect(()=>{setSelected(pos);setSuspect("");setWeapon("")},[g.id,me,pos,current]);
+ const [confirmFinal,setConfirmFinal]=useState(false);
+ useEffect(()=>{setSelected(pos);setSuspect("");setWeapon("");setConfirmFinal(false)},[g.id,me,pos,current]);
+ useEffect(()=>{if(isEliminated||isFinished){setConfirmFinal(false);setTab("map")}},[isEliminated,isFinished]);
  useEffect(()=>{if(botDeadline===null)return;setNow(Date.now());const n=setInterval(()=>setNow(Date.now()),250);return()=>clearInterval(n)},[botDeadline]);
  const storageKey="universe.detetives.notes.v1:"+g.id+":"+me;
  const [marks,setMarks]=useState<string[]>([]),[legacyNotes,setLegacyNotes]=useState<{suspect:string;weapon:string;location:string}[]>([]);
@@ -69,6 +73,12 @@ export function DetectiveTable({game:g,players,me,busy,act,onRematch,host,sandbo
  const seats=g.ids.flatMap(id=>players.filter(p=>p.id===id));
  const lastRoll=g.last?.id===me&&(g.last.type==="move"||g.last.type==="blocked")?g.last:null;
  const suspects=g.settings.suspects,weapons=g.settings.weapons;
+ const canFinal=mine&&!isEliminated&&!isFinished&&!responding&&!busy&&!animatedRoll&&!choosingDestination&&pos!==OUTSIDE&&suspect!==""&&weapon!=="";
+ const submitFinal=async()=>{
+  if(!canFinal)return;
+  setConfirmFinal(false);setTab("map");
+  await act({type:"final",suspect:Number(suspect),weapon:Number(weapon)});
+ };
  const submitGuess=async()=>{
   setTab("evidence");setSubmittingGuess(true);
   try{await act({type:"guess",suspect:Number(suspect),weapon:Number(weapon)})}finally{setSubmittingGuess(false)}
@@ -77,19 +87,20 @@ export function DetectiveTable({game:g,players,me,busy,act,onRematch,host,sandbo
  const displayGuess=responding&&mine?pendingGuess:latestGuess;
  const guessed=(category:Category,i:number)=>[...g.hand,...g.publicCards,...g.shownCards.map(r=>r.card)].some(c=>c.category===category&&c.index===i);
  return <div className="det-case">
-   <div className="det-heading" inert={!!animatedRoll}><div><h1 className="det-title">{isFinished?"Caso encerrado":responding?mustShow?"Sua vez de mostrar uma carta":`${mine?"Conferindo suas cartas":playerName(current)+" está pensando"}`:mine?"Sua vez de investigar":`Investigação de ${playerName(current)}`}</h1><p className="det-subtitle">{g.settings.theme==="mg"?"Minas Gerais":"Clássica"} · Rodada {g.round}</p></div>
+   <div className="det-heading" inert={!!animatedRoll}><div><h1 className="det-title">{isEliminated?"Você foi eliminado":isFinished?g.winner===me?"Você venceu!":"Caso encerrado":responding?mustShow?"Sua vez de mostrar uma carta":`${mine?"Conferindo suas cartas":playerName(current)+" está pensando"}`:mine?"Sua vez de investigar":`Investigação de ${playerName(current)}`}</h1><p className="det-subtitle">{g.settings.theme==="mg"?"Minas Gerais":"Clássica"} · Rodada {g.round}</p></div>
      {botDeadline!==null&&<div className="det-clock" aria-label="Tempo do bot"><Clock className="size-4"/> Bot · {Math.max(0,Math.min(BOT_TURN_MS/1000,Math.ceil((botDeadline-now)/1000)))}s</div>}
    </div>
-   <div className="det-players" inert={!!animatedRoll} aria-label="Investigadores">{seats.map(p=><button key={p.id} disabled={!sandboxSwitch} onClick={()=>sandboxSwitch?.(p.id)} className={"det-player "+(current===p.id?"det-active":"")}><PlayerAvatar id={p.id} name={p.name} size="sm" portrait={p}/><span className="text-left"><span className="block text-sm font-semibold">{p.name}{p.id===me?" (você)":""}</span><span className="block text-xs text-white/55">{g.positions[p.id]===OUTSIDE?"Na entrada":g.settings.locations[g.positions[p.id]??OUTSIDE]}{g.protection[p.id]?" · protegido":""}</span></span></button>)}</div>
+   <div className="det-players" inert={!!animatedRoll} aria-label="Investigadores">{seats.map(p=>{const out=(g.eliminated??[]).includes(p.id);return <button key={p.id} disabled={!sandboxSwitch} onClick={()=>sandboxSwitch?.(p.id)} className={"det-player "+(current===p.id&&!out?"det-active":"")} data-eliminated={out}><PlayerAvatar id={p.id} name={p.name} size="sm" portrait={p}/><span className="text-left"><span className="block text-sm font-semibold">{p.name}{p.id===me?" (você)":""}</span><span className="block text-xs text-white/55">{out?"Eliminado":<>{g.positions[p.id]===OUTSIDE?"Na entrada":g.settings.locations[g.positions[p.id]??OUTSIDE]}{g.protection[p.id]?" · protegido":""}</>}</span></span></button>})}</div>
+   {isEliminated&&<div role="status" className="det-final-loss"><MinusCircle className="size-5 shrink-0"/><div><strong>Você não acertou o chute e perdeu.</strong><p>{isFinished?"A investigação terminou.":"Os outros investigadores continuam jogando."}</p></div></div>}
    {recentGuess?.response==="none"&&!recentGuess.correct&&<p role="status" className="det-response-banner">Ninguém tinha uma carta para mostrar no palpite de {playerName(recentGuess.id)}.</p>}
    <div key={tab} id={"det-panel-"+tab} role="tabpanel" inert={!!animatedRoll} aria-labelledby={"det-tab-"+tab} className="det-tab-content">
-   {tab==="map"&&isFinished&&<section className="det-panel space-y-3"><h2 className="text-xl font-bold text-amber-200">{playerName(g.winner)} venceu!</h2>{g.solution!==undefined&&<div className="det-solution"><span><UserRound/> {suspects[g.solution]}</span>{g.solutionWeapon!==undefined&&<span><Target/> {weapons[g.solutionWeapon]}</span>}{g.solutionLocation!==undefined&&<span><MapPin/> {g.settings.locations[g.solutionLocation]}</span>}</div>}<ol className="list-decimal pl-5 text-sm">{g.placement.map(id=><li key={id}>{playerName(id)}</li>)}</ol>{host&&<Button variant="hero" onClick={onRematch} disabled={busy}>Nova investigação</Button>}</section>}
+   {tab==="map"&&isFinished&&<section className="det-panel space-y-3"><h2 className="text-xl font-bold text-amber-200">{g.winner===me?"Você venceu!":playerName(g.winner)+" venceu!"}</h2>{!isEliminated&&g.solution!==undefined&&<div className="det-solution"><span><UserRound/> {suspects[g.solution]}</span>{g.solutionWeapon!==undefined&&<span><Target/> {weapons[g.solutionWeapon]}</span>}{g.solutionLocation!==undefined&&<span><MapPin/> {g.settings.locations[g.solutionLocation]}</span>}</div>}<ol className="list-decimal pl-5 text-sm">{g.placement.map(id=><li key={id}>{playerName(id)}</li>)}</ol>{host&&<Button variant="hero" onClick={onRematch} disabled={busy}>Nova investigação</Button>}</section>}
    {tab==="map"&&<div className="det-map-layout">
      <section className="det-panel det-map-panel">
        <div className="det-map-heading"><h2 className="flex items-center gap-2 text-lg font-bold"><MapPin className="size-5 text-amber-200"/> Mapa</h2><span className="det-location-chip">{pos===OUTSIDE?<DoorOpen/>:<MapPin/>}{location}</span></div>
-       <DetectiveMap game={mapGame} players={players} me={me} selected={selected} canSelect={mine&&g.phase==="move"&&!busy&&!isFinished&&!animatedRoll} onSelect={setSelected}/>
+       <DetectiveMap game={mapGame} players={players} me={me} selected={selected} canSelect={mine&&!isEliminated&&g.phase==="move"&&!busy&&!isFinished&&!animatedRoll} onSelect={setSelected}/>
      </section>
-     {!isFinished&&<section className="det-panel det-actions space-y-3">
+     {!isFinished&&!isEliminated&&<section className="det-panel det-actions space-y-3">
        <div className="det-action-title"><Fingerprint className="size-6 text-amber-200"/><h2 className="font-bold">{responding?mustShow?"Mostre uma carta":"Aguardando resposta":!mine?"Aguarde sua vez":choosingDestination?"Escolha um destino":"Faça seu palpite"}</h2></div>
        {responding?<div className="space-y-3">
          <p className="text-sm text-white/70">{mustShow?"Você precisa mostrar uma carta correspondente.":`${playerName(current)} está pensando…`}</p>
@@ -107,7 +118,7 @@ export function DetectiveTable({game:g,players,me,busy,act,onRematch,host,sandbo
           <label><span><Target/> Arma</span><select aria-label="Arma do palpite" value={weapon} onChange={e=>setWeapon(e.target.value)} disabled={busy}><option value="">Escolha a arma</option>{weapons.map((name,i)=><option key={i} value={i}>{name}{guessed("weapon",i)?" — descartada":""}</option>)}</select></label>
          </div>
          <Button variant="hero" className="det-main-action" disabled={busy||suspect===""||weapon===""} onClick={submitGuess}><Fingerprint/> Dar palpite</Button>
-         <p className="det-action-hint">{g.phase==="move"?"Para mudar de local, toque em outro ponto do mapa.":"Acerte os três elementos para resolver o caso."}</p>
+         <p className="det-action-hint">{g.phase==="move"?"Para mudar de local, toque em outro ponto do mapa.":"Investigue para receber pistas. Use o palpite final quando tiver certeza."}</p>
          {g.protection[me]&&<p className="det-roll-feedback"><ShieldCheck className="size-4"/> Se mudar de local nesta vez, não precisa de dado.</p>}
          <Button variant="ghost" className="det-pass" disabled={busy} onClick={()=>act({type:"pass"})}>Passar vez</Button>
        </>}
@@ -115,6 +126,9 @@ export function DetectiveTable({game:g,players,me,busy,act,onRematch,host,sandbo
        {latestGuess&&!latestGuess.correct&&latestGuess.response!=="pending"&&<div className="det-private-feedback"><FileSearch className="size-5 shrink-0"/><div><strong>{latestClue?"Carta mostrada só para você":latestGuess.response==="none"?"Ninguém tinha uma carta":"Seu último palpite"}</strong><p>{latestClue?playerName(latestClue.from)+" mostrou: "+cardName(latestClue.card,g)+" ("+CARD_TITLE[latestClue.card.category]+").":latestGuess.response==="none"?"Nenhum outro jogador tinha uma carta correspondente.":"Consulte o histórico de palpites."}</p></div><button type="button" aria-label="Ver minhas pistas" onClick={()=>setTab("evidence")}><ArrowRight/></button></div>}
 
      </section>}
+   </div>}
+   {tab==="map"&&!isFinished&&!isEliminated&&<div className="det-final-footer">
+     <Button variant="hero" className="det-final-cta" disabled={!canFinal} onClick={()=>setConfirmFinal(true)}><Scale className="size-5"/> Dar palpite final</Button>
    </div>}
    {tab==="notes"&&<section className="det-panel space-y-3">
        <h2 className="flex items-center gap-2 text-lg font-bold"><BookOpen className="size-5 text-amber-200"/> Caderno de investigação</h2>
@@ -147,7 +161,7 @@ export function DetectiveTable({game:g,players,me,busy,act,onRematch,host,sandbo
    </div>}
    {tab==="history"&&<section className="det-panel space-y-3"><h2 className="flex items-center gap-2 text-lg font-bold"><Clock className="size-5 text-amber-200"/> Histórico de palpites</h2>{!g.history.length?<p className="text-sm text-white/60">Nenhum palpite foi feito ainda.</p>:<ul className="det-guess-history">{[...g.history].reverse().filter(e=>e.type==="guess").map((e,i)=>{
       const p=players.find(p=>p.id===e.id),reveal=g.shownCards.find(r=>r.guessSeq===e.seq);
-      return <li key={e.seq??i} className="det-history-item"><div className="det-history-person"><PlayerAvatar id={e.id} name={p?.name??"Detetive"} size="sm" {...(p?{portrait:p}:{})}/><strong>{p?.name??e.name??"Detetive"}</strong><span>{e.round?"Rodada "+e.round:""}</span>{e.correct&&<span className="det-won">Acertou</span>}</div><div className="det-history-triple"><span><UserRound/> {g.settings.suspects[e.suspect??0]}</span><span><Target/> {g.settings.weapons[e.weapon??0]}</span><span><MapPin/> {g.settings.locations[e.location??0]}</span></div>{e.response&&<p className="det-guess-result">{e.response==="none"?"Ninguém tinha uma carta para mostrar.":e.response==="pending"?`Aguardando ${playerName(e.responder??null)}.`:e.response==="cancelled"?"Resposta cancelada.":reveal?<><ShieldCheck className="size-4"/> {playerName(reveal.from)} mostrou só para você: <strong>{cardName(reveal.card,g)}</strong> ({CARD_TITLE[reveal.card.category]}).</>:`${playerName(e.responder??null)} mostrou uma carta em particular.`}</p>}</li>
+      return <li key={e.seq??i} className="det-history-item"><div className="det-history-person"><PlayerAvatar id={e.id} name={p?.name??"Detetive"} size="sm" {...(p?{portrait:p}:{})}/><strong>{p?.name??e.name??"Detetive"}</strong><span>{e.round?"Rodada "+e.round:""}</span>{e.final&&<span className="det-won">Palpite final · {e.correct?"Acertou":"Eliminado"}</span>}{!e.final&&e.correct&&<span className="det-won">Acertou</span>}</div>{!(isEliminated&&e.final&&e.correct)&&<div className="det-history-triple"><span><UserRound/> {g.settings.suspects[e.suspect??0]}</span><span><Target/> {g.settings.weapons[e.weapon??0]}</span><span><MapPin/> {g.settings.locations[e.location??0]}</span></div>}{e.response&&<p className="det-guess-result">{e.response==="none"?"Ninguém tinha uma carta para mostrar.":e.response==="pending"?`Aguardando ${playerName(e.responder??null)}.`:e.response==="cancelled"?"Resposta cancelada.":reveal?<><ShieldCheck className="size-4"/> {playerName(reveal.from)} mostrou só para você: <strong>{cardName(reveal.card,g)}</strong> ({CARD_TITLE[reveal.card.category]}).</>:`${playerName(e.responder??null)} mostrou uma carta em particular.`}</p>}</li>
     })}</ul>}</section>}
    </div>
    <nav className="det-tabs" inert={!!animatedRoll} role="tablist" aria-label="Interfaces da partida">
@@ -156,6 +170,13 @@ export function DetectiveTable({game:g,players,me,busy,act,onRematch,host,sandbo
       if(next!==null){e.preventDefault();const target=TABS[next]!.id;setTab(target);document.getElementById("det-tab-"+target)?.focus();}
     }}><Icon aria-hidden="true"/><span>{label}{id==="evidence"&&g.shownCards.length>0?" ("+g.shownCards.length+")":""}</span></button>)}
    </nav>
+   <AlertDialog open={confirmFinal&&canFinal} onOpenChange={setConfirmFinal}>
+     <AlertDialogContent className="glass-strong w-[calc(100%_-_2rem)] max-w-md rounded-2xl border-amber-400/40">
+       <AlertDialogHeader><AlertDialogTitle>Tem certeza que quer dar o palpite final?</AlertDialogTitle><AlertDialogDescription>Se você errar, perderá o jogo e será eliminado da investigação.</AlertDialogDescription></AlertDialogHeader>
+       <div className="det-final-summary"><span><UserRound/> {suspects[Number(suspect)]}</span><span><Target/> {weapons[Number(weapon)]}</span><span><MapPin/> {location}</span></div>
+       <AlertDialogFooter><AlertDialogCancel>Cancelar</AlertDialogCancel><AlertDialogAction className="det-final-confirm" onClick={()=>void submitFinal()}>Sim, dar palpite final</AlertDialogAction></AlertDialogFooter>
+     </AlertDialogContent>
+   </AlertDialog>
    {animatedRoll&&<DetectiveDice key={animatedRoll.seq} roll={animatedRoll} me={me} destination={g.settings.locations[animatedRoll.target]??"Destino"} onDone={finishRoll}/>}
  </div>
 }

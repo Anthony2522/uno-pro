@@ -70,6 +70,19 @@
 .det-clock{font-variant-numeric:tabular-nums;white-space:nowrap;color:#ffe2a0}
 .det-players{display:flex;gap:.45rem;overflow-x:auto;scrollbar-width:thin;scrollbar-color:#846338 transparent;flex-shrink:0;padding:1px 1px .15rem}
 .det-player.det-active{border-color:#e8c783;box-shadow:0 0 8px #e8c78324;background:#674a273f}
+.det-player[data-eliminated="true"]{opacity:.53;border-style:dashed}
+.det-player[data-eliminated="true"]>span .text-sm{text-decoration:line-through}
+.det-final-footer{display:flex;justify-content:flex-end;margin-top:1rem;padding:.85rem;border-top:1px solid #d9b87930;background:linear-gradient(180deg,#241a10a0,#241a10);border-radius:.8rem}
+.det-final-cta,.det-final-confirm{background:linear-gradient(125deg,#b77820,#ffe09a 54%,#d9a442)!important;color:#27190a!important;border:1px solid #ffdd83!important;font-weight:900!important;box-shadow:inset 0 1px 0 #fff2c480,0 5px 22px #c98a334d}
+.det-final-cta{min-height:3.2rem;width:min(100%,26rem);font-size:1rem;letter-spacing:.015em}
+.det-final-cta:not(:disabled):hover,.det-final-confirm:hover{filter:brightness(1.1)}
+.det-final-cta:disabled{opacity:.42;box-shadow:none}
+.det-final-summary{display:grid;gap:.5rem;padding:.85rem;border:1px solid #d9b87945;border-radius:.9rem;background:#bc873316}
+.det-final-summary span{display:flex;align-items:center;gap:.55rem;color:#ffe2a0;font-weight:700}
+.det-final-summary svg{width:1rem;height:1rem;flex-shrink:0}
+.det-final-loss{display:flex;align-items:center;gap:.65rem;padding:.75rem 1rem;border:1px solid #d9b87970;border-radius:.9rem;background:#65401d65;color:#ffe2a0;flex-shrink:0}
+.det-final-loss p{font-size:.78rem;color:#decbab;margin-top:.2rem}
+@media(max-width:639px){.det-final-footer{padding:.4rem;margin-top:.5rem}.det-final-cta{width:100%;min-height:2.8rem}}
 .det-tab-content{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#846338 transparent;padding:1px 1px .65rem}
 .det-tab-content>section+div{margin-top:.75rem}
 .det-map-layout{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:1rem;align-items:start}
