@@ -24,8 +24,8 @@ export const SOCIAL_PREVIEWS = {
   "detetives": {
     "title": "Detetives — UNO Universe",
     "description": "Reúna pistas, investigue locais e desvende o caso com seus amigos.",
-    "image": "uno-universe-share-v2.jpg",
-    "alt": "UNO Universe, biblioteca de jogos",
+    "image": "detetives-share-v2.jpg",
+    "alt": "Logo dourada do Detetives com lupa, chapéu e ornamentos",
     "name": "Detetives"
   },
   "mercy": {
@@ -87,7 +87,7 @@ export function renderSocialPreview(html, url, origin) {
   if (preview.name === "UNO No Mercy" && validMercyRoom(room)) page.searchParams.set("room", room);
   const values = {
     description: preview.description,
-    "theme-color": preview === SOCIAL_PREVIEWS.universe ? "#08080a" : preview.name === "DOS Pro" ? "#281111" : preview.name === "UNO No Mercy" ? "#24090d" : "#080F2C",
+    "theme-color": preview === SOCIAL_PREVIEWS.universe ? "#08080a" : preview.name === "DOS Pro" ? "#281111" : preview.name === "UNO No Mercy" ? "#24090d" : preview.name === "Detetives" ? "#191209" : "#080F2C",
     "og:site_name": preview.name,
     "og:title": preview.title,
     "og:description": preview.description,

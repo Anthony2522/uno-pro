@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
-import { ArrowUpRight, Globe, Fingerprint } from "lucide-react";
+import { ArrowUpRight, Globe } from "lucide-react";
 import { useReadyGuest, guestPortrait } from "@/lib/uno/guest";
 import { useLanguage } from "@/lib/uno/i18n";
 import { PlayerAvatar } from "@/components/uno/PlayerAvatar";
@@ -57,7 +57,7 @@ function GamePicker(){
           <GameCardBody art={<img src="/logo-uno-no-mercy.webp" alt="UNO No Mercy" className="universe-card-logo" draggable={false}/>}/>
         </Link>
         <Link to="/detetives" search={{}} aria-label="Detetives" className="universe-card universe-rise group" style={cardStyle("212 168 75",460)}>
-          <GameCardBody art={<div className="flex flex-col items-center gap-3 text-amber-200"><Fingerprint className="size-16 sm:size-20" strokeWidth={1.4}/><span className="font-display text-3xl font-black tracking-[0.14em] sm:text-4xl">DETETIVES</span></div>}/>
+          <GameCardBody art={<img src="/logo-detetives.webp" alt="Detetives" className="universe-card-logo" draggable={false}/>}/>
         </Link>
       </div>
       <p className="mt-14 flex items-center justify-center gap-3 text-center text-[0.68rem] font-semibold uppercase tracking-[0.3em] text-white/40"><span className="h-px w-8 bg-white/15" aria-hidden/>{en?"More games coming":"Mais jogos futuramente"}<span className="h-px w-8 bg-white/15" aria-hidden/></p>

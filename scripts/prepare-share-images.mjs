@@ -1,4 +1,4 @@
-// Reframe the existing approved JPEGs only. No new art, no stretching.
+// Reframe the approved game JPEGs and prepare Detetives' transparent logo.
 import sharp from "sharp";
 import {fileURLToPath} from "node:url";
 import {writeFile} from "node:fs/promises";
@@ -18,3 +18,17 @@ for (const name of ["uno-universe","uno-pro","dos-pro","no-mercy"]) {
   await writeFile(output,bytes);
   console.log(name+": "+width+"x"+height+", "+bytes.length+" bytes");
 }
+
+// The supplied Detetives logo is transparent. Render it on the game's brown
+// palette so link cards remain legible on both light and dark messaging apps.
+const detectiveLogo=await sharp(fileURLToPath(new URL("logo-detetives.webp",root)))
+  .resize({width:1080,height:510,fit:"inside",withoutEnlargement:true}).png().toBuffer();
+const bg=Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><defs><radialGradient id="g"><stop stop-color="#674223"/><stop offset="1" stop-color="#191209"/></radialGradient></defs><rect width="100%" height="100%" fill="url(#g)"/></svg>`);
+let detectiveBytes;
+for(const quality of [94,92,90,88,86,84,82,80]){
+  detectiveBytes=await sharp(bg).composite([{input:detectiveLogo,gravity:"centre"}]).jpeg({quality,chromaSubsampling:"4:4:4",mozjpeg:true}).toBuffer();
+  if(detectiveBytes.length<=maxBytes)break;
+}
+if(detectiveBytes.length>maxBytes)throw Error("Social preview exceeds byte budget: detetives");
+await writeFile(new URL("detetives-share-v2.jpg",root),detectiveBytes);
+console.log("detetives: "+width+"x"+height+", "+detectiveBytes.length+" bytes");
