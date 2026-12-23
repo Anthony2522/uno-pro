@@ -6,6 +6,7 @@ import {PlayerAvatar} from "@/components/uno/PlayerAvatar";
 import {BOT_TURN_MS,OUTSIDE,currentPlayer,type Participant,type Action,type Category,type Card,type DiceRoll,type View} from "../../../server/detetives.js";
 import {DetectiveMap} from "./DetectiveMap";
 import {DetectiveDice} from "./DetectiveDice";
+import {initialNotebookMarks,loadNotebookMarks} from "./notebook.js";
 import "./detetives.css";
 
 const TABS=[
@@ -63,7 +64,9 @@ export function DetectiveTable({game:g,players,me,busy,act,onRematch,host,sandbo
  const storageKey="universe.detetives.notes.v1:"+g.id+":"+me;
  const [marks,setMarks]=useState<string[]>([]),[legacyNotes,setLegacyNotes]=useState<{suspect:string;weapon:string;location:string}[]>([]);
  useEffect(()=>{try{const v=JSON.parse(localStorage.getItem(storageKey+":hypotheses")??"[]");setLegacyNotes(Array.isArray(v)?v:[])}catch{setLegacyNotes([])}},[storageKey]);
- useEffect(()=>{try{const v=JSON.parse(localStorage.getItem(storageKey)??"[]");setMarks(Array.isArray(v)?v:[])}catch{setMarks([])}},[storageKey]);
+ // Only initialize once per case and investigator, before the notebook is
+ // painted. Polling, receiving clues and newly public cards never re-run it.
+ useLayoutEffect(()=>{try{setMarks(loadNotebookMarks(localStorage,storageKey,g.hand,g.initialPublicCards))}catch{setMarks(initialNotebookMarks(g.hand,g.initialPublicCards))}},[storageKey]);
  const toggle=(key:string)=>{const next=marks.includes(key)?marks.filter(x=>x!==key):[...marks,key];setMarks(next);try{localStorage.setItem(storageKey,JSON.stringify(next))}catch{}};
  const playerName=(id:string|null)=>players.find(p=>p.id===id)?.name??g.history.flatMap(e=>e.checks??[]).find(c=>c.id===id)?.name??"Detetive";
  const location=pos===OUTSIDE?"Entrada":g.settings.locations[pos]??"Entrada";
