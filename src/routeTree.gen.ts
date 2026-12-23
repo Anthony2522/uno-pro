@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as DetetivesRouteImport } from './routes/detetives'
 import { Route as DosRouteImport } from './routes/dos'
 import { Route as NoMercyRouteImport } from './routes/no-mercy'
 import { Route as UnoRouteImport } from './routes/uno'
@@ -18,6 +19,11 @@ import { Route as SalaCodeRouteImport } from './routes/sala.$code'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DetetivesRoute = DetetivesRouteImport.update({
+  id: '/detetives',
+  path: '/detetives',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DosRoute = DosRouteImport.update({
@@ -43,6 +49,7 @@ const SalaCodeRoute = SalaCodeRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/detetives': typeof DetetivesRoute
   '/dos': typeof DosRoute
   '/no-mercy': typeof NoMercyRoute
   '/uno': typeof UnoRoute
@@ -50,6 +57,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/detetives': typeof DetetivesRoute
   '/dos': typeof DosRoute
   '/no-mercy': typeof NoMercyRoute
   '/uno': typeof UnoRoute
@@ -58,6 +66,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/detetives': typeof DetetivesRoute
   '/dos': typeof DosRoute
   '/no-mercy': typeof NoMercyRoute
   '/uno': typeof UnoRoute
@@ -65,14 +74,22 @@ export interface FileRoutesById {
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/dos' | '/no-mercy' | '/uno' | '/sala/$code'
+  fullPaths: '/' | '/detetives' | '/dos' | '/no-mercy' | '/uno' | '/sala/$code'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/dos' | '/no-mercy' | '/uno' | '/sala/$code'
-  id: '__root__' | '/' | '/dos' | '/no-mercy' | '/uno' | '/sala/$code'
+  to: '/' | '/detetives' | '/dos' | '/no-mercy' | '/uno' | '/sala/$code'
+  id:
+    | '__root__'
+    | '/'
+    | '/detetives'
+    | '/dos'
+    | '/no-mercy'
+    | '/uno'
+    | '/sala/$code'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  DetetivesRoute: typeof DetetivesRoute
   DosRoute: typeof DosRoute
   NoMercyRoute: typeof NoMercyRoute
   UnoRoute: typeof UnoRoute
@@ -86,6 +103,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/detetives': {
+      id: '/detetives'
+      path: '/detetives'
+      fullPath: '/detetives'
+      preLoaderRoute: typeof DetetivesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/dos': {
@@ -121,6 +145,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  DetetivesRoute: DetetivesRoute,
   DosRoute: DosRoute,
   NoMercyRoute: NoMercyRoute,
   UnoRoute: UnoRoute,

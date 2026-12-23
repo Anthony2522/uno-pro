@@ -21,6 +21,13 @@ export const SOCIAL_PREVIEWS = {
     "alt": "DOS Pro com cartas e chamas vermelhas e laranjas",
     "name": "DOS Pro"
   },
+  "detetives": {
+    "title": "Detetives — UNO Universe",
+    "description": "Reúna pistas, investigue locais e desvende o caso com seus amigos.",
+    "image": "uno-universe-share-v2.jpg",
+    "alt": "UNO Universe, biblioteca de jogos",
+    "name": "Detetives"
+  },
   "mercy": {
     "title": "UNO No Mercy — o UNO do caos",
     "description": "Ataques implacáveis, combos e eliminações. Desafie seus amigos ou bots e sobreviva ao caos.",
@@ -41,15 +48,22 @@ export const INVITE_PREVIEWS = {
     title: "Você foi convidado para jogar DOS Pro!",
     description: "Entre na sala e mostre sua estratégia nas cartas."
   },
+  detectiveInvite: {
+    ...SOCIAL_PREVIEWS.detetives,
+    title: "Você foi convidado para jogar Detetives!",
+    description: "Entre na sala para investigar um novo caso com seus amigos."
+  },
   mercyInvite: {
     ...SOCIAL_PREVIEWS.mercy,
     title: "Você foi desafiado no UNO No Mercy!",
     description: "Entre na sala e prepare-se para a discórdia. Aqui, amizade não garante misericórdia."
   }
 };
+const validDetectiveRoom = room => typeof room === "string" && /^I[A-F0-9]{6}$/i.test(room);
 const validDosRoom = room => typeof room === "string" && /^D[A-F0-9]{6}$/i.test(room);
 const validMercyRoom = room => typeof room === "string" && /^M[A-F0-9]{6}$/i.test(room);
 export function previewForPath(pathname, searchParams = new URLSearchParams()) {
+  if (/^\/detetives(?:\/|$)/.test(pathname)) return validDetectiveRoom(searchParams.get("room")) ? INVITE_PREVIEWS.detectiveInvite : SOCIAL_PREVIEWS.detetives;
   if (/^\/no-mercy(?:\/|$)/.test(pathname)) {
     return validMercyRoom(searchParams.get("room")) ? INVITE_PREVIEWS.mercyInvite : SOCIAL_PREVIEWS.mercy;
   }
@@ -68,6 +82,7 @@ export function renderSocialPreview(html, url, origin) {
   const page = new URL(origin);
   page.pathname = url.pathname;
   const room = url.searchParams.get("room");
+  if (preview.name === "Detetives" && validDetectiveRoom(room)) page.searchParams.set("room", room);
   if (preview.name === "DOS Pro" && validDosRoom(room)) page.searchParams.set("room", room);
   if (preview.name === "UNO No Mercy" && validMercyRoom(room)) page.searchParams.set("room", room);
   const values = {

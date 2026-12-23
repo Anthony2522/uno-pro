@@ -6,7 +6,7 @@ import {ProLobbyHero} from "./ProLobbyHero";
 
 export type LobbyHeroProps={nickname:string;art:ReactNode;onCreate:()=>void;onJoin:()=>void;onOffline:()=>void;onSandbox:()=>void;offlineSaved:boolean;sandboxSaved:boolean;sandboxDeletable?:boolean;onDeleteOffline:()=>void;onDeleteSandbox:()=>void;activeRoom?:string|null;onResume?:()=>void;onlineDisabled?:boolean;
   /** "pro" is the refined UNO Pro start screen; DOS and No Mercy keep the classic layout. */
-  variant?:"classic"|"pro"};
+  sandboxTitle?:string;sandboxDescription?:string;localHelp?:string;variant?:"classic"|"pro"};
 export function LobbyHero(props:LobbyHeroProps){
   if(props.variant==="pro")return <ProLobbyHero {...props}/>;
   return <ClassicLobbyHero {...props}/>;

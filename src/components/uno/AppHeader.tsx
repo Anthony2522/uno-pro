@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { DosLogo } from "@/components/dos/DosLogo";
 import { Link } from "@tanstack/react-router";
-import { Pencil, Volume2, VolumeX } from "lucide-react";
+import { Pencil, Volume2, VolumeX, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Logo } from "./Logo";
@@ -19,7 +19,7 @@ export function AppHeader({ children, manualRules, manualCards, game="uno", manu
   children?: React.ReactNode;
   manualRules?: RuleSettings;
   manualCards?: Partial<CardSettings>;
-  game?: "uno"|"dos"|"mercy";
+  game?: "uno"|"dos"|"mercy"|"detetives";
   manual?: ReactNode;
   onHome?: ()=>void;
 }) {
@@ -31,7 +31,7 @@ export function AppHeader({ children, manualRules, manualCards, game="uno", manu
   return (
     <header className="sticky top-0 z-30 border-b border-glass-border bg-navy/70 backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-3 sm:px-6">
-        {game==="mercy"?<button type="button" onClick={onHome} className="mr-auto min-w-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label="UNO No Mercy — início"><img src="/logo-uno-no-mercy.webp" alt="UNO No Mercy" className="block h-12 w-[110px] max-w-full select-none object-contain object-left drop-shadow-[0_3px_12px_rgba(183,45,72,0.4)]"/></button>:game==="dos"?<button type="button" onClick={onHome} className="mr-auto rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label="DOS Pro — início"><DosLogo className="h-12 w-[110px]"/></button>:<Link to="/uno" className="mr-auto rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label="UNO Pro — início">
+        {game==="detetives"?<button type="button" onClick={onHome} className="mr-auto flex min-w-0 items-center gap-1.5 font-display text-sm font-extrabold tracking-wide text-amber-200" aria-label="Detetives — início"><Search className="size-5 shrink-0"/><span className="truncate">DETETIVES</span></button>:game==="mercy"?<button type="button" onClick={onHome} className="mr-auto min-w-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label="UNO No Mercy — início"><img src="/logo-uno-no-mercy.webp" alt="UNO No Mercy" className="block h-12 w-[110px] max-w-full select-none object-contain object-left drop-shadow-[0_3px_12px_rgba(183,45,72,0.4)]"/></button>:game==="dos"?<button type="button" onClick={onHome} className="mr-auto rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label="DOS Pro — início"><DosLogo className="h-12 w-[110px]"/></button>:<Link to="/uno" className="mr-auto rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label="UNO Pro — início">
           <Logo size="sm" />
         </Link>}
         {children}
