@@ -19,26 +19,45 @@ const shuffle=(list,rng)=>{const a=[...list];for(let i=a.length-1;i>0;i--){const
 const copy=x=>JSON.parse(JSON.stringify(x));
 export const OUTSIDE=-1;
 export const BOT_TURN_MS=10000;
-const BOT_MOVE_MS=4500,BOT_GUESS_MS=4000;
+const BOT_MOVE_MS=4500,BOT_GUESS_MS=4000,BOT_SHOW_MS=1100;
 const clearTiming=g=>{g.deadline=null;g.botAt=null;};
 function startTiming(g,now){
   clearTiming(g);
-  if(g.phase==="finished"||!g.botIds.includes(g.ids[g.turn]))return;
+  if(g.phase==="finished"||!g.botIds.includes(currentPlayer(g)))return;
   g.deadline=now+BOT_TURN_MS;
-  g.botAt=now+(g.phase==="investigate"?BOT_GUESS_MS:BOT_MOVE_MS);
+  g.botAt=now+(g.phase==="refute"?BOT_SHOW_MS:g.phase==="investigate"?BOT_GUESS_MS:BOT_MOVE_MS);
 }
 function investigationTiming(g,now){
   if(g.deadline!==null)g.botAt=Math.min(g.deadline,now+BOT_GUESS_MS);
 }
-// Preserve existing positions, dossiers, turn and saved notes. Only new cases
-// begin outside. Legacy completed cases retain their original known solution.
+const categories=["suspect","weapon","location"];
+const cardKey=c=>c.category+":"+c.index;
+const sameCard=(a,b)=>a.category===b.category&&a.index===b.index;
+function deal(g,rng){
+  const answers=[g.culprit,g.weaponSolution,g.locationSolution];
+  const cards=categories.flatMap((category,k)=>Array.from({length:category==="location"?g.settings.locations.length:8},(_,index)=>({category,index})).filter(c=>c.index!==answers[k]));
+  const deck=shuffle(cards,rng),size=Math.floor(deck.length/g.ids.length);
+  g.hands=Object.fromEntries(g.ids.map((id,i)=>[id,deck.slice(i*size,(i+1)*size)]));
+  g.publicCards=deck.slice(size*g.ids.length);
+  g.reveals=[];g.pending=null;
+}
+// Existing cases keep their solution, progress, and notes; deal cards once
+// when loading a pre-card save. Old invented clues are no longer displayed.
 export function restoreCaseTiming(g,players,now=Date.now()){
   if(!g)return g;
   let next=g;
-  if(g.caseVersion!==2){
-    next={...g,caseVersion:2,weaponSolution:g.phase==="finished"?null:Math.floor(Math.random()*8),
-      locationSolution:g.phase==="finished"?null:Math.floor(Math.random()*g.settings.locations.length),
-      history:g.history.filter(e=>e.type==="guess")};
+  if(g.caseVersion!==3){
+    next=copy(g);
+    if(g.caseVersion!==2&&g.phase!=="finished"){
+      next.weaponSolution=Math.floor(Math.random()*8);
+      next.locationSolution=Math.floor(Math.random()*g.settings.locations.length);
+    }
+    next.caseVersion=3;
+    next.history=next.history.filter(e=>e.type==="guess");
+    delete next.dossiers;
+    if(next.phase==="finished"&&(!Number.isInteger(next.weaponSolution)||!Number.isInteger(next.locationSolution))){
+      next.hands=Object.fromEntries(next.ids.map(id=>[id,[]]));next.publicCards=[];next.reveals=[];next.pending=null;
+    }else deal(next,Math.random);
   }
   if(!next.playerNames)next={...next,playerNames:Object.fromEntries(players.map(p=>[p.id,p.name]))};
   if(!Array.isArray(next.botIds)){
@@ -52,37 +71,58 @@ export function newCase(players,settings,now=Date.now(),rng=Math.random){
   if(players.length<3||players.length>8||new Set(players.map(p=>p.id)).size!==players.length)throw Error("INVALID_PLAYERS");
   const ids=shuffle(players.map(p=>p.id),rng),culprit=Math.floor(rng()*8),
     weaponSolution=Math.floor(rng()*8),locationSolution=Math.floor(rng()*settings.locations.length);
-  const g={caseVersion:2,id:now.toString(36)+"-"+Math.floor(rng()*1e12).toString(36),settings,ids,culprit,weaponSolution,locationSolution,
+  const g={caseVersion:3,id:now.toString(36)+"-"+Math.floor(rng()*1e12).toString(36),settings,ids,culprit,weaponSolution,locationSolution,
     turn:0,round:1,seq:0,phase:"move",deadline:null,botAt:null,botIds:players.filter(p=>p.bot).map(p=>p.id),winner:null,placement:[],history:[],last:null,
     playerNames:Object.fromEntries(players.map(p=>[p.id,p.name])),
     positions:Object.fromEntries(ids.map(id=>[id,OUTSIDE])),
-    protection:Object.fromEntries(ids.map(id=>[id,false])),
-    dossiers:Object.fromEntries(ids.map(id=>[id,[]]))};
-  startTiming(g,now);return g;
+    protection:Object.fromEntries(ids.map(id=>[id,false]))};
+  deal(g,rng);startTiming(g,now);return g;
 }
-export const currentPlayer=g=>g.phase==="finished"?null:g.ids[g.turn];
+export const currentPlayer=g=>g.phase==="finished"?null:g.phase==="refute"?g.pending.responder:g.ids[g.turn];
 // Only guesses are public history. Recent movement is available separately
 // for dice feedback, without flooding the history.
 function note(g,event){g.last=event;if(event.type==="guess")g.history=[...g.history,event].slice(-500);}
 function advance(g,now){g.turn=(g.turn+1)%g.ids.length;if(g.turn===0)g.round++;g.phase="move";startTiming(g,now);}
-function rank(g){return [g.winner,...g.ids.filter(x=>x!==g.winner).sort((a,b)=>g.dossiers[b].length-g.dossiers[a].length)];}
+function rank(g){
+  const count=id=>new Set(g.reveals.filter(r=>r.to===id).map(r=>cardKey(r.card))).size;
+  return [g.winner,...g.ids.filter(x=>x!==g.winner).sort((a,b)=>count(b)-count(a))];
+}
 const valid=(v,max)=>Number.isInteger(v)&&v>=0&&v<max;
-function exclusions(g,id,category){
-  // Keep alibis earned in old versions meaningful, but legacy catalogued
-  // objects were not evidence about the new weapon solution.
-  const d=g.dossiers[id]??[];
-  return new Set(d.flatMap(e=>e.kind==="exclusion"&&e.category===category?[e.index]:
-    category==="suspect"&&e.kind==="witness"?[e.index]:
-    category==="suspect"&&e.kind==="trace"&&Number.isInteger(e.clears)?[e.clears]:[]));
+const triple=e=>[{category:"suspect",index:e.suspect},{category:"weapon",index:e.weapon},{category:"location",index:e.location}];
+const matches=(g,id,event)=>g.hands[id].filter(c=>triple(event).some(t=>sameCard(t,c)));
+const pendingEvent=g=>g.history.find(e=>e.seq===g.pending?.guessSeq);
+function updateGuess(g,event,fields){
+  Object.assign(event,fields);
+  g.last={...event};
+}
+function showCard(g,event,from,card,now){
+  g.reveals.push({guessSeq:event.seq,from,to:event.id,card});
+  updateGuess(g,event,{response:"shown",responder:from});
+  g.pending=null;advance(g,now);
+}
+// Search in seat/turn order, starting at the immediate left of the guesser.
+// The first investigator with a match must answer; others never reveal.
+function findResponse(g,event,now){
+  for(let offset=1;offset<g.ids.length;offset++){
+    const id=g.ids[(g.turn+offset)%g.ids.length],options=matches(g,id,event);
+    if(!options.length)continue;
+    if(options.length===1){showCard(g,event,id,options[0],now);return;}
+    g.pending={guessSeq:event.seq,responder:id};g.phase="refute";
+    updateGuess(g,event,{response:"pending",responder:id});
+    startTiming(g,now);return;
+  }
+  updateGuess(g,event,{response:"none",responder:null});g.pending=null;advance(g,now);
 }
 function candidates(g,id,category){
-  const max=category==="location"?g.settings.locations.length:8,excluded=exclusions(g,id,category);
+  const max=category==="location"?g.settings.locations.length:8;
+  const excluded=new Set([...g.hands[id],...g.publicCards,...g.reveals.filter(r=>r.to===id).map(r=>r.card)].filter(c=>c.category===category).map(c=>c.index));
   return Array.from({length:max},(_,i)=>i).filter(i=>!excluded.has(i));
 }
 export function actCase(state,id,action,now=Date.now(),rng=Math.random){
   if(currentPlayer(state)!==id)throw Error("NOT_YOUR_TURN");
   if(!action||typeof action.type!=="string")throw Error("INVALID_ACTION");
   const g=copy(state),pos=g.positions[id];
+  if(g.phase==="refute"&&action.type!=="show")throw Error("INVALID_ACTION");
   switch(action.type){
     case "stay":
       if(g.phase!=="move"||pos===OUTSIDE)throw Error("INVALID_ACTION");
@@ -100,22 +140,21 @@ export function actCase(state,id,action,now=Date.now(),rng=Math.random){
       // the client only submits suspect and weapon.
       if(!valid(pos,g.settings.locations.length)||!valid(action.suspect,8)||!valid(action.weapon,8)||"location" in action)throw Error("INVALID_ACTION");
       const suspect=action.suspect,weapon=action.weapon;
-      const wrong=[["suspect",suspect,g.culprit],["weapon",weapon,g.weaponSolution],["location",pos,g.locationSolution]].filter(([,v,answer])=>v!==answer);
+      const correct=suspect===g.culprit&&weapon===g.weaponSolution&&pos===g.locationSolution;
       g.protection[id]=false;
-      note(g,{id,name:g.playerNames[id],type:"guess",suspect,weapon,location:pos,round:g.round,correct:wrong.length===0,seq:g.seq+1});
-      if(!wrong.length){
+      const event={id,name:g.playerNames[id],type:"guess",suspect,weapon,location:pos,round:g.round,correct,seq:g.seq+1};
+      note(g,event);
+      if(correct){
+        updateGuess(g,event,{response:"none",responder:null});
         g.phase="finished";clearTiming(g);g.winner=id;g.placement=rank(g);
-      }else{
-        // A wrong guess can earn one new private elimination. Repeating
-        // already eliminated combinations never manufactures new evidence.
-        const fresh=wrong.filter(([category,index])=>!exclusions(g,id,category).has(index));
-        if(fresh.length){
-          const [category,index]=fresh[Math.floor(rng()*fresh.length)];
-          g.dossiers[id].push({kind:"exclusion",category,index,location:pos,guessSeq:g.seq+1});
-        }
-        advance(g,now);
-      }
+      }else findResponse(g,event,now);
       break;
+    }
+    case "show":{
+      if(g.phase!=="refute"||!action.card||!categories.includes(action.card.category))throw Error("INVALID_ACTION");
+      const event=pendingEvent(g),card=matches(g,id,event).find(c=>sameCard(c,action.card));
+      if(!card)throw Error("INVALID_ACTION");
+      showCard(g,event,id,card,now);break;
     }
     case "pass":
       if(pos===OUTSIDE)throw Error("INVALID_ACTION");
@@ -126,12 +165,18 @@ export function actCase(state,id,action,now=Date.now(),rng=Math.random){
 }
 export function viewCase(g,id){
   if(!g||!g.ids.includes(id))return null;
-  const {culprit,weaponSolution,locationSolution,witnesses,traces,traceAlibis,dossiers,failed,guessAt,botAt,botIds,playerNames,...visible}=g;
-  return {...copy(visible),history:copy(visible.history.filter(e=>e.type==="guess")),dossier:copy(dossiers[id]),
-    evidenceCounts:Object.fromEntries(g.ids.map(p=>[p,dossiers[p].length])),
+  const {culprit,weaponSolution,locationSolution,witnesses,traces,traceAlibis,dossiers,hands,reveals,failed,guessAt,botAt,botIds,playerNames,...visible}=g;
+  return {...copy(visible),history:copy(visible.history.filter(e=>e.type==="guess")),hand:copy(hands[id]),
+    shownCards:copy(reveals.filter(r=>r.to===id)),
+    cardCounts:Object.fromEntries(g.ids.map(p=>[p,hands[p].length])),
+    ...(g.phase==="refute"&&g.pending.responder===id?{responseOptions:copy(matches(g,id,pendingEvent(g)))}:{responseOptions:[]}),
     ...(g.phase==="finished"?{solution:culprit,...(Number.isInteger(weaponSolution)?{solutionWeapon:weaponSolution}:{}),...(Number.isInteger(locationSolution)?{solutionLocation:locationSolution}:{})}:{})};
 }
 export function botAction(g,id,hard,rng=Math.random){
+  if(g.phase==="refute"){
+    const options=matches(g,id,pendingEvent(g));
+    return {type:"show",card:options[Math.floor(rng()*options.length)]};
+  }
   const pos=g.positions[id],locations=candidates(g,id,"location"),suspects=candidates(g,id,"suspect"),weapons=candidates(g,id,"weapon");
   const choose=a=>a[Math.floor(rng()*a.length)];
   if(g.phase==="move"&&(pos===OUTSIDE||!locations.includes(pos))){
@@ -154,9 +199,18 @@ export function tickCase(state,players,now=Date.now(),rng=Math.random){
 }
 export function departCase(state,id,now=Date.now()){
   if(!state||state.phase==="finished"||!state.ids.includes(id))return state;
-  const g=copy(state),active=currentPlayer(g),i=g.ids.indexOf(id);g.ids.splice(i,1);g.botIds=g.botIds.filter(p=>p!==id);
-  if(g.ids.length===1){g.winner=g.ids[0];g.phase="finished";clearTiming(g);g.placement=[g.winner];note(g,{id:g.winner,type:"solved"});}
-  else if(active===id){g.turn=i%g.ids.length;g.phase="move";startTiming(g,now);}
-  else g.turn=g.ids.indexOf(active);
+  const g=copy(state),guesser=g.ids[g.turn],i=g.ids.indexOf(id),event=pendingEvent(g);
+  g.publicCards.push(...g.hands[id]);delete g.hands[id];
+  g.ids.splice(i,1);g.botIds=g.botIds.filter(p=>p!==id);
+  if(g.ids.length===1){
+    if(event)updateGuess(g,event,{response:"cancelled",responder:null});
+    g.pending=null;g.winner=g.ids[0];g.phase="finished";clearTiming(g);g.placement=[g.winner];note(g,{id:g.winner,type:"solved"});
+  }else if(guesser===id){
+    if(event)updateGuess(g,event,{response:"cancelled",responder:null});
+    g.pending=null;g.turn=i%g.ids.length;g.phase="move";startTiming(g,now);
+  }else{
+    g.turn=g.ids.indexOf(guesser);
+    if(g.phase==="refute"&&g.pending.responder===id)findResponse(g,event,now);
+  }
   g.seq++;return g;
 }

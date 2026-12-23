@@ -46,3 +46,11 @@ test("map uses connected, irregular locations and entrance; guesses require only
   assert.ok(!table.includes('Registrar hipótese'));
   assert.ok(!table.includes('Suspeito da acusação'));
 });
+
+test("card tab separates private hand and public cards, and response evidence is private in history",()=>{
+ assert.match(table,/Minhas cartas/);assert.match(table,/Cartas de todos/);
+ assert.match(table,/g\.hand\.length/);assert.match(table,/g\.publicCards\.map/);
+ assert.match(table,/g\.responseOptions\.map/);assert.match(table,/type:"show",card/);
+ assert.match(table,/g\.shownCards\.find/);assert.match(table,/Ninguém tinha uma carta para mostrar/);
+ assert.ok(!table.includes("g.dossier"));
+});
