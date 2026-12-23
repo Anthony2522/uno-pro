@@ -244,3 +244,21 @@ test("HTTP path resolves the original game and authenticates online invite and s
   await call("detective_delete",{p_token:a.token,code:c.code});
  }finally{await new Promise(resolve=>server.close(resolve))}
 });
+
+test("dice animation payload is the actual public roll, persistent across actions and excluded from history",()=>{
+ for(let value=1;value<=6;value++){
+  let g=newCase(players,defaultSettings(),10,fixed),id=currentPlayer(g);
+  g=move(g,4,11,()=> (value-.5)/6);
+  const event={seq:g.seq,id,name:"A",value,from:OUTSIDE,target:4,success:value>2};
+  assert.deepEqual(g.diceRoll,event);assert.deepEqual(viewCase(g,"b").diceRoll,event);
+  assert.equal(g.history.length,0);
+  if(value>2){
+   g=actCase(g,id,{type:"pass"},12);assert.deepEqual(g.diceRoll,event);
+  }else{
+   g=roundNext(g,id);
+   const last=g.diceRoll;
+   g=move(g,4,14,()=>{throw Error("protected movement must not roll")});
+   assert.deepEqual(g.diceRoll,last);assert.equal(g.last.die,null);
+  }
+ }
+});

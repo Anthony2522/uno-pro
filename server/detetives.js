@@ -72,7 +72,7 @@ export function newCase(players,settings,now=Date.now(),rng=Math.random){
   const ids=shuffle(players.map(p=>p.id),rng),culprit=Math.floor(rng()*8),
     weaponSolution=Math.floor(rng()*8),locationSolution=Math.floor(rng()*settings.locations.length);
   const g={caseVersion:3,id:now.toString(36)+"-"+Math.floor(rng()*1e12).toString(36),settings,ids,culprit,weaponSolution,locationSolution,
-    turn:0,round:1,seq:0,phase:"move",deadline:null,botAt:null,botIds:players.filter(p=>p.bot).map(p=>p.id),winner:null,placement:[],history:[],last:null,
+    turn:0,round:1,seq:0,phase:"move",deadline:null,botAt:null,botIds:players.filter(p=>p.bot).map(p=>p.id),winner:null,placement:[],history:[],last:null,diceRoll:null,
     playerNames:Object.fromEntries(players.map(p=>[p.id,p.name])),
     positions:Object.fromEntries(ids.map(id=>[id,OUTSIDE])),
     protection:Object.fromEntries(ids.map(id=>[id,false]))};
@@ -131,6 +131,9 @@ export function actCase(state,id,action,now=Date.now(),rng=Math.random){
       const target=action.location;
       if(g.phase!=="move"||!valid(target,g.settings.locations.length)||target===pos)throw Error("INVALID_ACTION");
       const protectedTurn=g.protection[id],die=protectedTurn?null:Math.floor(rng()*6)+1;
+      // The public animation uses the actual committed roll, independently
+      // of recent actions/history (which may change before the next poll).
+      if(die!==null)g.diceRoll={seq:g.seq+1,id,name:g.playerNames[id],value:die,from:pos,target,success:die>2};
       if(die!==null&&die<=2){g.protection[id]=true;note(g,{id,type:"blocked",location:pos,target,die});advance(g,now);}
       else{g.positions[id]=target;g.protection[id]=false;g.phase="investigate";investigationTiming(g,now);note(g,{id,type:"move",location:target,die});}
       break;
