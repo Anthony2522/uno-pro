@@ -78,3 +78,13 @@ test("guess immediately opens evidence, responder must select and latest private
  assert.match(table,/É obrigatório mostrar uma/);
  assert.match(css,/det-received-list>li\[data-latest="true"\]/);
 });
+test("separate final guess action appears last on map with explicit confirmation and safe loss state",()=>{
+ assert.match(table,/Dar palpite final/);assert.match(table,/Tem certeza que quer dar o palpite final/);
+ assert.match(table,/Se você errar, perderá o jogo/);
+ assert.match(table,/type:"final",suspect:Number\(suspect\),weapon:Number\(weapon\)/);
+ assert.match(table,/Você não acertou o chute e perdeu/);
+ assert.match(table,/!isEliminated&&g.solution!==undefined/);
+ assert.ok(table.indexOf('className="det-final-footer"')>table.indexOf('className="det-private-feedback"'));
+ assert.ok(table.indexOf('className="det-final-footer"')<table.indexOf('className="det-tabs"'));
+ assert.match(css,/\.det-final-cta/);assert.match(css,/data-eliminated="true"/);
+});

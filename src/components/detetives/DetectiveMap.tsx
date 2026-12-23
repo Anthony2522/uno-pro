@@ -26,7 +26,7 @@ function footprints(count:number){
 }
 export function DetectiveMap({game,players,me,selected,canSelect,onSelect}:{game:View;players:Participant[];me:string;selected:number;canSelect:boolean;onSelect:(i:number)=>void}){
  const pos=game.positions[me]??OUTSIDE,rows=Math.ceil(game.settings.locations.length/3),slots=footprints(game.settings.locations.length);
- const avatars=(index:number)=>players.filter(p=>game.positions[p.id]===index).map(p=><span key={p.id} title={p.name} aria-label={p.name}><PlayerAvatar id={p.id} name={p.name} size="sm" portrait={p}/></span>);
+ const avatars=(index:number)=>players.filter(p=>game.positions[p.id]===index&&!(game.eliminated??[]).includes(p.id)).map(p=><span key={p.id} title={p.name} aria-label={p.name}><PlayerAvatar id={p.id} name={p.name} size="sm" portrait={p}/></span>);
  return <div className="det-map-board">
   <div className="det-map" data-theme={game.settings.theme} style={{"--map-rows":rows} as CSSProperties} aria-label="Minimapa de locais">
    {Array.from({length:rows},(_,i)=><div className="det-map-street" key={"street"+i} style={{gridRow:i*2+2}} aria-hidden="true"/>)}

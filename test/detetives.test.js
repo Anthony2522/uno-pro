@@ -7,6 +7,7 @@ const players=[{id:"a",name:"A"},{id:"b",name:"B"},{id:"c",name:"C"}];
 const fixed=()=>0.99;
 const move=(g,site,now=100,rng=fixed)=>actCase(g,currentPlayer(g),{type:"move",location:site},now,rng);
 const guess=(g,suspect=0,weapon=0,now=200,rng=()=>0)=>actCase(g,currentPlayer(g),{type:"guess",suspect,weapon},now,rng);
+const final=(g,suspect=g.culprit,weapon=g.weaponSolution,now=200)=>actCase(g,currentPlayer(g),{type:"final",suspect,weapon},now);
 const settle=g=>{
  while(g.phase==="refute"){
   const id=currentPlayer(g),options=viewCase(g,id).responseOptions;
@@ -34,7 +35,7 @@ test("8 suspects, 8 weapons, adjustable 8–11 locations; Minas list exactly as 
 test("all players start outside and cannot stay, guess, or pass until entering",()=>{
  const g=newCase(players,defaultSettings(),10,fixed),id=currentPlayer(g);
  assert.deepEqual(Object.values(g.positions),[OUTSIDE,OUTSIDE,OUTSIDE]);
- for(const action of [{type:"stay"},{type:"pass"},{type:"guess",suspect:0,weapon:0}]){
+ for(const action of [{type:"stay"},{type:"pass"},{type:"guess",suspect:0,weapon:0},{type:"final",suspect:0,weapon:0}]){
    assert.throws(()=>actCase(g,id,action),/INVALID_ACTION/);
  }
  assert.throws(()=>move(g,OUTSIDE),/INVALID_ACTION/);
@@ -151,18 +152,27 @@ test("public remainders do not count as another player's response; departure mak
  assert.equal(g.phase,"refute");const cards=g.hands.b;
  g=settle(departCase(g,"b"));assert.equal(g.phase,"move");assert.equal(currentPlayer(g),"c");assert.deepEqual(g.publicCards,cards);assert.equal(g.history.at(-1).response,"none");
 });
-test("no other hand matches: announce nobody had a card, but own/public cards never award a win",()=>{
+test("investigation guesses never win; only an explicit exact final guess wins",()=>{
  let g=newCase(players,defaultSettings(),10,fixed);
  g=move(g,g.locationSolution);g=settle(guess(g,0,0));
  assert.equal(g.history.at(-1).response,"none");assert.equal(g.history.at(-1).correct,false);
  assert.equal(g.phase,"move");assert.equal(g.reveals.length,0);
  g=roundNext(g,"a");g=settle(guess(g,g.culprit,g.weaponSolution));
+ assert.equal(g.phase,"move");assert.equal(g.winner,null);assert.equal(g.history.at(-1).correct,false);
+ g=roundNext(g,"a");g=final(g);
  assert.equal(g.phase,"finished");assert.equal(g.winner,"a");assert.equal(g.history.at(-1).correct,true);
  const v=viewCase(g,"a");assert.equal(v.solution,g.culprit);assert.equal(v.solutionWeapon,g.weaponSolution);assert.equal(v.solutionLocation,g.locationSolution);
 });
-test("only the actual location can win",()=>{
- let g=newCase(players,defaultSettings(),10,fixed);g=move(g,(g.locationSolution+1)%g.settings.locations.length);g=settle(guess(g,g.culprit,g.weaponSolution));
- assert.notEqual(g.phase,"finished");assert.equal(g.history.at(-1).correct,false);
+test("final uses actual location, rejects spoofed location, and eliminates only the wrong guesser",()=>{
+ let g=newCase(players,defaultSettings(),10,fixed);g=move(g,(g.locationSolution+1)%g.settings.locations.length);
+ assert.throws(()=>actCase(g,"a",{type:"final",suspect:g.culprit,weapon:g.weaponSolution,location:g.locationSolution}),/INVALID_ACTION/);
+ const before=JSON.parse(JSON.stringify(g));
+ g=final(g);assert.notEqual(g.phase,"finished");assert.equal(g.history.at(-1).correct,false);assert.equal(g.history.at(-1).final,true);
+ assert.deepEqual(g.eliminated,["a"]);assert.equal(currentPlayer(g),"b");assert.equal(g.winner,null);
+ assert.deepEqual(g.hands,before.hands);assert.deepEqual(g.publicCards,before.publicCards);
+ assert.equal(viewCase(g,"a").solution,undefined);assert.equal(viewCase(g,"b").solution,undefined);
+ assert.throws(()=>actCase(g,"a",{type:"pass"}),/NOT_YOUR_TURN/);
+ g=move(g,0);g=actCase(g,"b",{type:"pass"});g=move(g,0);g=actCase(g,"c",{type:"pass"});assert.equal(currentPlayer(g),"b");
 });
 test("humans never expire outside, while moving, or while guessing even hours later",()=>{
  let g=newCase(players,defaultSettings(),100,fixed);
@@ -282,15 +292,53 @@ test("dice animation payload is the actual public roll, persistent across action
  }
 });
 
-test("all nonmatching seats remain observable in order until nobody can answer, including an exact solution",()=>{
+test("all nonmatching seats remain observable until nobody can answer, even an exact ordinary guess",()=>{
  let g=newCase(players,defaultSettings(),10,fixed);g=move(g,g.locationSolution);g=guess(g,g.culprit,g.weaponSolution);
  assert.equal(g.phase,"refute");assert.equal(g.history.at(-1).correct,false);
  assert.equal(viewCase(g,"a").solution,undefined);
  const first=g.responseAt;g=tickCase(g,players,first);assert.equal(currentPlayer(g),"c");
  assert.deepEqual(g.history.at(-1).checks.map(c=>[c.id,c.status]),[["b","none"],["c","thinking"]]);
  assert.ok(g.responseAt>first);g=tickCase(g,players,g.responseAt);
- assert.equal(g.phase,"finished");assert.equal(g.history.at(-1).response,"none");assert.equal(g.history.at(-1).correct,true);
+ assert.equal(g.phase,"move");assert.equal(g.winner,null);assert.equal(g.history.at(-1).response,"none");assert.equal(g.history.at(-1).correct,false);
  assert.deepEqual(g.history.at(-1).checks.map(c=>[c.id,c.status]),[["b","none"],["c","none"]]);
+});
+test("an eliminated investigator's hand can refute automatically without taking another turn",()=>{
+ let g=newCase(players,defaultSettings(),10,fixed);
+ g=move(g,0);g=final(g,0,0);assert.deepEqual(g.eliminated,["a"]);
+ // A has a known suspect; C's investigation should consult A first.
+ g=move(g,0);g=actCase(g,"b",{type:"pass"});g=move(g,0);
+ const card=g.hands.a.find(c=>c.category==="suspect");
+ g=guess(g,card.index,0);assert.equal(g.phase,"refute");assert.equal(currentPlayer(g),"a");
+ assert.deepEqual(viewCase(g,"a").responseOptions,[]);assert.equal(g.deadline,null);
+ assert.throws(()=>actCase(g,"a",{type:"show",card}),/NOT_YOUR_TURN/);
+ const when=g.responseAt;g=tickCase(g,players,when,()=>0);
+ assert.equal(g.history.at(-1).response,"shown");assert.equal(g.reveals.at(-1).from,"a");
+ assert.equal(g.reveals.at(-1).to,"c");assert.equal(currentPlayer(g),"b");
+ assert.deepEqual(viewCase(g,"b").shownCards,[]);
+});
+test("a wrong final is private as to the solution, and the last survivor wins without revealing the crime",()=>{
+ let g=newCase(players,defaultSettings(),10,fixed);g=move(g,0);g=final(g,0,0);
+ g=move(g,0);g=final(g,0,0);assert.equal(g.phase,"finished");assert.equal(g.winner,"c");
+ assert.equal(g.wonByElimination,true);assert.deepEqual(g.placement,["c","b","a"]);
+ for(const id of g.ids){const v=viewCase(g,id);assert.equal(v.solution,undefined);assert.equal(v.solutionLocation,undefined);assert.equal(v.solutionWeapon,undefined)}
+});
+test("a correct final ends the case but never exposes the answer in an eliminated player's view",()=>{
+ let g=newCase(players,defaultSettings(),10,fixed);g=move(g,0);g=final(g,0,0);
+ g=move(g,g.locationSolution);g=final(g);
+ assert.equal(g.winner,"b");assert.deepEqual(g.placement,["b","c","a"]);
+ assert.equal(viewCase(g,"b").solution,g.culprit);
+ const lost=viewCase(g,"a");assert.equal(lost.solution,undefined);
+ for(const e of [lost.last,lost.history.at(-1)])for(const field of ["suspect","weapon","location"])assert.equal(e[field],undefined);
+});
+test("existing v3 saves adopt the final guess rules without changing a single existing card, clue, turn or solution",()=>{
+ let g=newCase(players,defaultSettings(),10,fixed);g=move(g,2);g=settle(guess(g,0,1));
+ g=roundNext(g,"a");g=guess(g,0,2);
+ delete g.eliminated;const serialized=JSON.parse(JSON.stringify(g));
+ const restored=restoreCaseTiming(serialized,players,9000);
+ assert.deepEqual(restored,{...serialized,eliminated:[]});
+ const room={code:"IPRESER",players,game:serialized};detectiveRooms.set(room.code,room);
+ const snap=JSON.parse(JSON.stringify(serializeState()));detectiveRooms.clear();hydrateState(snap);
+ assert.deepEqual(detectiveRooms.get(room.code).game,restored);detectiveRooms.clear();
 });
 test("private clues survive subsequent guesses and persist with sender identity; old pending games migrate",()=>{
  let g=newCase(players,defaultSettings(),10,fixed);g=move(g,2);g=guess(g,0,1);
