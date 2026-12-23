@@ -1,0 +1,17 @@
+export type Settings={theme:"classic"|"mg";locations:string[];suspects:string[];weapons:string[]};
+export type Participant={id:string;name:string;bot?:boolean;hard?:boolean;avatar_index?:number;avatar_url?:string|null};
+export type Evidence={kind:"witness"|"trace";location:number;index:number;clears?:number};
+export type Action={type:"stay"|"pass"}|{type:"move";location:number}|{type:"investigate";kind:"witness"|"trace"}|{type:"accuse";suspect:number};
+export type Event={id:string;type:string;location?:number;target?:number;die?:number|null;kind?:string};
+export type Common={id:string;settings:Settings;ids:string[];turn:number;round:number;seq:number;phase:"move"|"investigate"|"finished";deadline:number;winner:string|null;placement:string[];history:Event[];last:Event|null;positions:Record<string,number>;protection:Record<string,boolean>};
+export type Case=Common&{culprit:number;witnesses:number[];traces:number[];traceAlibis:number[];botAt:number;dossiers:Record<string,Evidence[]>;failed:Record<string,number[]>;guessAt:Record<string,number>};
+export type View=Common&{dossier:Evidence[];failed:number[];canAccuse:boolean;evidenceCounts:Record<string,number>;solution?:number};
+export const MG_LOCATIONS:string[],CLASSIC_LOCATIONS:string[],SUSPECTS:string[],WEAPONS:string[];
+export function defaultSettings():Settings;
+export function normalizeSettings(value?:Settings):Settings;
+export function newCase(players:Participant[],settings:Settings,now?:number,rng?:()=>number):Case;
+export function currentPlayer(g:Common):string|null;
+export function actCase(state:Case,id:string,action:Action,now?:number,rng?:()=>number):Case;
+export function viewCase(g:Case,id:string):View|null;
+export function tickCase(g:Case,players:Participant[],now?:number,rng?:()=>number):Case;
+export function departCase(g:Case,id:string,now?:number):Case;

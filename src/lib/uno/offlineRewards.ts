@@ -1,7 +1,7 @@
 import type {Wallet} from "./api";
 // @ts-ignore shared reward matrix from the engine
 import {unoReward} from "../../../server/onlineStats.js";
-type Receipt={id:string;game:"uno"|"mercy"|"dos";rank:number;players:number;sent?:boolean};
+type Receipt={id:string;game:"uno"|"mercy"|"dos"|"detetives";rank:number;players:number;sent?:boolean};
 type Ledger={receipts:Receipt[];wallet?:Wallet};
 const key=(owner:string)=>"unopro.offline.rewards.v1:"+owner;
 function read(owner:string):Ledger{try{return JSON.parse(localStorage.getItem(key(owner))??"null")??{receipts:[]}}catch{return {receipts:[]}}}

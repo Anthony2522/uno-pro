@@ -6,7 +6,7 @@ import type {LobbyHeroProps} from "./LobbyHero";
 import "./pro-lobby.css";
 
 /** UNO Pro start screen: a cinematic stage with the main actions and the local modes as cards. */
-export function ProLobbyHero({nickname,art,onCreate,onJoin,onOffline,onSandbox,offlineSaved,sandboxSaved,sandboxDeletable=sandboxSaved,onDeleteOffline,onDeleteSandbox,activeRoom,onResume,onlineDisabled}:LobbyHeroProps){
+export function ProLobbyHero({nickname,art,onCreate,onJoin,onOffline,onSandbox,offlineSaved,sandboxSaved,sandboxDeletable=sandboxSaved,onDeleteOffline,onDeleteSandbox,activeRoom,onResume,onlineDisabled,sandboxTitle,sandboxDescription,localHelp}:LobbyHeroProps){
   const {tr}=useLanguage();
   return <section className="pro-hero" aria-labelledby="pro-hero-title">
     <div className="pro-hero-bg" aria-hidden/>
@@ -36,10 +36,10 @@ export function ProLobbyHero({nickname,art,onCreate,onJoin,onOffline,onSandbox,o
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <ModeTile tone="cyan" icon={<WifiOff/>} title={offlineSaved?"Voltar para a sala offline":"Criar sala offline com bots"} description="Jogue contra bots, mesmo sem internet." onClick={onOffline}
           onDelete={offlineSaved?()=>{if(window.confirm(tr("Excluir sua partida offline salva neste aparelho? Esta ação não pode ser desfeita.")))onDeleteOffline();}:undefined} deleteLabel="Excluir sala offline" deleteTitle="Excluir sala offline salva"/>
-        <ModeTile tone="violet" icon={<FlaskConical/>} title={sandboxSaved?"Continuar sala Sandbox":"Criar sala Sandbox (teste de cartas)"} description="Teste cartas controlando os dois jogadores." onClick={onSandbox}
+        <ModeTile tone="violet" icon={<FlaskConical/>} title={sandboxSaved?"Continuar sala Sandbox":sandboxTitle??"Criar sala Sandbox (teste de cartas)"} description={sandboxDescription??"Teste cartas controlando os dois jogadores."} onClick={onSandbox}
           onDelete={sandboxDeletable?()=>{if(window.confirm(tr("Excluir sua sala Sandbox salva neste aparelho? Esta ação não pode ser desfeita.")))onDeleteSandbox();}:undefined} deleteLabel="Excluir sala Sandbox" deleteTitle="Excluir sala Sandbox"/>
       </div>
-      <p className="mt-3 text-xs text-white/45">Partidas offline e Sandbox ficam apenas neste aparelho. No Sandbox você controla os dois jogadores.</p>
+      <p className="mt-3 text-xs text-white/45">{localHelp??"Partidas offline e Sandbox ficam apenas neste aparelho. No Sandbox você controla os dois jogadores."}</p>
     </div>
   </section>;
 }

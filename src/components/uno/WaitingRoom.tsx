@@ -26,7 +26,7 @@ export function WaitingRoom({
   onRemoveBot: (id: string) => void;
   onUpdateSettings: (startingCards:number,rules:RuleSettings,cards:CardSettings)=>Promise<void>;
   onUpdateWinners: (number:number)=>Promise<void>;
-  variant?: { settings:ReactNode; invitePath:string; allowWinners?:boolean };
+  variant?: { settings:ReactNode; invitePath:string; allowWinners?:boolean; minPlayers?:number; hideWinners?:boolean; summary?:ReactNode };
 }) {
   const {language}=useLanguage();
   const en=language==="en";
@@ -34,7 +34,7 @@ export function WaitingRoom({
   const isHost = room.host_id === me;
   const host = members.find((m) => m.is_host);
   const playerCount=members.filter(m=>!m.spectator).length;
-  const canStart = playerCount >= 2;
+  const canStart = playerCount >= (variant?.minPlayers??2);
   const empty = Math.max(0, room.max_players - playerCount);
   const lastWinner = game?.status === "finished" && game.winner_id ? members.find((m) => m.id === game.winner_id)?.nickname ?? game.last_action?.name : null;
   const secondWinner = game?.status==="finished" && game.second_winner_id ? members.find(m=>m.id===game.second_winner_id)?.nickname : null;
@@ -66,7 +66,7 @@ export function WaitingRoom({
           </div>
           <h1 className="mt-3 break-words text-2xl font-black sm:text-4xl">{room.name}</h1>
           {isHost&&<div className="mt-3 flex flex-wrap items-end gap-2">
-            <label className="flex min-w-[12rem] flex-col gap-1 text-sm font-semibold">
+            {!variant?.hideWinners&&<label className="flex min-w-[12rem] flex-col gap-1 text-sm font-semibold">
               Quantidade de vencedores
               <select disabled={busy||!!variant&&!variant.allowWinners} value={Math.min(room.winners_target,room.max_players-1)}
                 onChange={e=>void onUpdateWinners(Number(e.target.value))}
@@ -74,10 +74,10 @@ export function WaitingRoom({
                 {Array.from({length:room.max_players-1},(_,i)=>i+1).map(n=>
                   <option key={n} value={n}>{n} {n===1?"vencedor":"vencedores"}</option>)}
               </select>
-            </label>
+            </label>}
             {variant?variant.settings:<EditRoomSettingsDialog room={room} onSave={onUpdateSettings}/>}
           </div>}
-          <p className="mt-2 text-xs text-muted-foreground">{room.initial_cards} {en?"starting cards":"cartas iniciais"} · {Math.min(room.winners_target,Math.max(1,playerCount-1))} {en?"winners in this match":"vencedor(es) nesta partida"} · {Object.values(room.rules).filter(Boolean).length} {en?"optional rules enabled":"regras opcionais ativadas"}</p>
+          <p className="mt-2 text-xs text-muted-foreground">{variant?.summary??<>{room.initial_cards} {en?"starting cards":"cartas iniciais"} · {Math.min(room.winners_target,Math.max(1,playerCount-1))} {en?"winners in this match":"vencedor(es) nesta partida"} · {Object.values(room.rules).filter(Boolean).length} {en?"optional rules enabled":"regras opcionais ativadas"}</>}</p>
 
           {!room.local_only&&<div className="mt-6 flex flex-col gap-4 rounded-2xl border border-glass-border bg-navy/50 p-4 sm:flex-row sm:items-center">
             <div className="flex-1">
@@ -147,7 +147,7 @@ export function WaitingRoom({
           {isHost ? (
             <>
               <p className="flex-1 text-center text-sm text-muted-foreground sm:text-left">
-                {canStart ? (en ? `${playerCount} players ready. Shall we play?` : `${playerCount} jogadores prontos. Bora?`) : (en ? "Waiting for at least 2 players. Share the link!" : "Aguardando mais jogadores (mínimo 2). Mande o link!")}
+                {canStart ? (en ? `${playerCount} players ready. Shall we play?` : `${playerCount} jogadores prontos. Bora?`) : (en ? `Waiting for at least ${variant?.minPlayers??2} players. Share the link!` : `Aguardando mais jogadores (mínimo ${variant?.minPlayers??2}). Mande o link!`)}
               </p>
               <Button variant="hero" size="xl" className="w-full sm:w-auto" disabled={!canStart || busy} onClick={onStart}>
                 {busy ? <Loader2 className="animate-spin" /> : <Play />} {game ? "Jogar novamente" : "Iniciar partida"}

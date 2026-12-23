@@ -7,7 +7,7 @@ import {createServer} from "../server.js";
 import {renderSocialPreview,SOCIAL_PREVIEWS,INVITE_PREVIEWS} from "../server/socialPreview.js";
 const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
 const publicOrigin="https://uno-pro-xp6e.onrender.com";
-const cases=[["/","universe"],["/uno","uno"],["/sala/ABC123","unoInvite"],["/dos","dos"],["/dos?room=DABC123","dosInvite"],["/no-mercy","mercy"],["/no-mercy?room=MABC123","mercyInvite"]];
+const cases=[["/","universe"],["/uno","uno"],["/sala/ABC123","unoInvite"],["/dos","dos"],["/dos?room=DABC123","dosInvite"],["/detetives","detetives"],["/detetives?room=IABC123","detectiveInvite"],["/no-mercy","mercy"],["/no-mercy?room=MABC123","mercyInvite"]];
 const meta=(page,key)=>page.match(new RegExp('<meta (?:property|name)="'+key+'" content="([^"]*)"'))?.[1];
 function verify(page,route,key,origin){
   const p=INVITE_PREVIEWS[key]??SOCIAL_PREVIEWS[key];
@@ -89,6 +89,7 @@ test("approved share copy is exact",()=>{
     ["UNO Universe","Jogue diferentes versões do UNO"],
     ["Jogue UNO pro: o UNO melhorado","Joguem online ou contra bots"],
     ["Jogue Dos pro","Uma variante divertida do UNO"],
+    ["Detetives — UNO Universe","Reúna pistas, investigue locais e desvende o caso com seus amigos."],
     ["UNO No Mercy — o UNO do caos","Ataques implacáveis, combos e eliminações. Desafie seus amigos ou bots e sobreviva ao caos."]
   ]);
 });
@@ -97,6 +98,7 @@ test("invitation copy is exact and independent of lobby text",()=>{
   assert.deepEqual(Object.values(INVITE_PREVIEWS).map(({title,description})=>[title,description]),[
     ["Você foi convidado para jogar UNO Pro!","Entre na sala, desafie seus amigos e prepare-se para o caos."],
     ["Você foi convidado para jogar DOS Pro!","Entre na sala e mostre sua estratégia nas cartas."],
+    ["Você foi convidado para jogar Detetives!","Entre na sala para investigar um novo caso com seus amigos."],
     ["Você foi desafiado no UNO No Mercy!","Entre na sala e prepare-se para a discórdia. Aqui, amizade não garante misericórdia."]
   ]);
   assert.equal(INVITE_PREVIEWS.unoInvite.image,SOCIAL_PREVIEWS.uno.image);

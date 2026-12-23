@@ -54,7 +54,7 @@ export function recordFinished(room, guests) {
     // A participant who left before earning a placement does not get paid.
     // Initial player count and human count are frozen at start, not at finish.
     // Legacy match markers have no reliable original total and are stats-only.
-    if (!uno && match.game === "dos" && match.playerCount >= 2 && g.winner && Array.isArray(g.placement)) {
+    if (!uno && ["dos","detetives"].includes(match.game) && match.playerCount >= 2 && g.winner && Array.isArray(g.placement)) {
       // DOS Pro uses the same reward matrix; a player who left has no placement reward.
       const rank = g.placement.indexOf(id) + 1;
       if (rank > 0 && !(g.out ?? []).includes(id)) {
@@ -82,7 +82,7 @@ export function recordFinished(room, guests) {
 // the server; never accept client-specified balances or multiplayer multipliers.
 export function claimOfflineRewards(guest,receipts){
   if(!guest||guest.bot||!Array.isArray(receipts)||receipts.length>50)return null;
-  if(receipts.some(r=>!r||typeof r.id!=="string"||!/^[a-zA-Z0-9:_-]{8,160}$/.test(r.id)||!["uno","mercy","dos"].includes(r.game)||!Number.isInteger(r.players)||r.players<2||r.players>20||!Number.isInteger(r.rank)||r.rank<1||r.rank>r.players))return null;
+  if(receipts.some(r=>!r||typeof r.id!=="string"||!/^[a-zA-Z0-9:_-]{8,160}$/.test(r.id)||!["uno","mercy","dos","detetives"].includes(r.game)||!Number.isInteger(r.players)||r.players<2||r.players>20||!Number.isInteger(r.rank)||r.rank<1||r.rank>r.players))return null;
   const seen=new Set(guest.offline_reward_receipts??[]),accepted=[];
   const wallet=publicWallet(guest);
   for(const r of receipts){
