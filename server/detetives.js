@@ -89,7 +89,12 @@ export function newCase(players,settings,now=Date.now(),rng=Math.random){
     playerNames:Object.fromEntries(players.map(p=>[p.id,p.name])),
     positions:Object.fromEntries(ids.map(id=>[id,OUTSIDE])),
     protection:Object.fromEntries(ids.map(id=>[id,false]))};
-  deal(g,rng);startTiming(g,now);return g;
+  deal(g,rng);
+  // Keep the original public remainder distinct from cards that may become
+  // public when someone leaves later. Older saved cases are not retroactively
+  // initialized, so the new notebook convenience never changes an old case.
+  g.initialPublicCards=[...g.publicCards];
+  startTiming(g,now);return g;
 }
 export const currentPlayer=g=>g.phase==="finished"?null:g.phase==="refute"?g.pending.responder:g.ids[g.turn];
 // Only guesses are public history. Recent movement is available separately
