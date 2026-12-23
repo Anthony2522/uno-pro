@@ -17,111 +17,136 @@ export function normalizeSettings(value=defaultSettings()){
 }
 const shuffle=(list,rng)=>{const a=[...list];for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
 const copy=x=>JSON.parse(JSON.stringify(x));
-// A bot gets one budget for its entire turn, not one per phase.
+export const OUTSIDE=-1;
 export const BOT_TURN_MS=10000;
-const BOT_MOVE_MS=4500,BOT_INVESTIGATE_MS=4000;
+const BOT_MOVE_MS=4500,BOT_GUESS_MS=4000;
 const clearTiming=g=>{g.deadline=null;g.botAt=null;};
 function startTiming(g,now){
   clearTiming(g);
   if(g.phase==="finished"||!g.botIds.includes(g.ids[g.turn]))return;
   g.deadline=now+BOT_TURN_MS;
-  g.botAt=now+(g.phase==="investigate"?BOT_INVESTIGATE_MS:BOT_MOVE_MS);
+  g.botAt=now+(g.phase==="investigate"?BOT_GUESS_MS:BOT_MOVE_MS);
 }
 function investigationTiming(g,now){
-  if(g.deadline!==null)g.botAt=Math.min(g.deadline,now+BOT_INVESTIGATE_MS);
+  if(g.deadline!==null)g.botAt=Math.min(g.deadline,now+BOT_GUESS_MS);
 }
-// Existing online/offline saves had 60-second deadlines for everybody.
-// Preserve all progress; only rebuild their timing metadata.
+// Preserve existing positions, dossiers, turn and saved notes. Only new cases
+// begin outside. Legacy completed cases retain their original known solution.
 export function restoreCaseTiming(g,players,now=Date.now()){
-  if(!g||Array.isArray(g.botIds))return g;
-  const next={...g,botIds:players.filter(p=>p.bot).map(p=>p.id)};
-  startTiming(next,now);
+  if(!g)return g;
+  let next=g;
+  if(g.caseVersion!==2){
+    next={...g,caseVersion:2,weaponSolution:g.phase==="finished"?null:Math.floor(Math.random()*8),
+      locationSolution:g.phase==="finished"?null:Math.floor(Math.random()*g.settings.locations.length),
+      history:g.history.filter(e=>e.type==="guess")};
+  }
+  if(!next.playerNames)next={...next,playerNames:Object.fromEntries(players.map(p=>[p.id,p.name]))};
+  if(!Array.isArray(next.botIds)){
+    next={...next,botIds:players.filter(p=>p.bot).map(p=>p.id)};
+    startTiming(next,now);
+  }
   return next;
 }
 export function newCase(players,settings,now=Date.now(),rng=Math.random){
   settings=normalizeSettings(settings);
   if(players.length<3||players.length>8||new Set(players.map(p=>p.id)).size!==players.length)throw Error("INVALID_PLAYERS");
-  const ids=shuffle(players.map(p=>p.id),rng),culprit=Math.floor(rng()*8);
-  const alibis=shuffle(settings.suspects.map((_,i)=>i).filter(i=>i!==culprit),rng);
-  const sites=shuffle(settings.locations.map((_,i)=>i),rng);
-  const witnesses=settings.locations.map(()=>null),traces=settings.locations.map(()=>Math.floor(rng()*8)),traceAlibis=settings.locations.map((_,i)=>alibis[(i+3)%7]);
-  sites.forEach((site,i)=>{witnesses[site]=i<7?alibis[i]:alibis[i%7];});
-  const g={id:now.toString(36)+"-"+Math.floor(rng()*1e12).toString(36),settings,ids,culprit,witnesses,traces,traceAlibis,turn:0,round:1,seq:0,phase:"move",deadline:null,botAt:null,botIds:players.filter(p=>p.bot).map(p=>p.id),winner:null,placement:[],history:[],last:null,
-    positions:Object.fromEntries(ids.map((id,i)=>[id,i%settings.locations.length])),
+  const ids=shuffle(players.map(p=>p.id),rng),culprit=Math.floor(rng()*8),
+    weaponSolution=Math.floor(rng()*8),locationSolution=Math.floor(rng()*settings.locations.length);
+  const g={caseVersion:2,id:now.toString(36)+"-"+Math.floor(rng()*1e12).toString(36),settings,ids,culprit,weaponSolution,locationSolution,
+    turn:0,round:1,seq:0,phase:"move",deadline:null,botAt:null,botIds:players.filter(p=>p.bot).map(p=>p.id),winner:null,placement:[],history:[],last:null,
+    playerNames:Object.fromEntries(players.map(p=>[p.id,p.name])),
+    positions:Object.fromEntries(ids.map(id=>[id,OUTSIDE])),
     protection:Object.fromEntries(ids.map(id=>[id,false])),
-    dossiers:Object.fromEntries(ids.map(id=>[id,[]])),
-    failed:Object.fromEntries(ids.map(id=>[id,[]])),
-    guessAt:Object.fromEntries(ids.map(id=>[id,-1]))};
+    dossiers:Object.fromEntries(ids.map(id=>[id,[]]))};
   startTiming(g,now);return g;
 }
 export const currentPlayer=g=>g.phase==="finished"?null:g.ids[g.turn];
-function note(g,event){g.last=event;g.history=[...g.history,event].slice(-60);}
+// Only guesses are public history. Recent movement is available separately
+// for dice feedback, without flooding the history.
+function note(g,event){g.last=event;if(event.type==="guess")g.history=[...g.history,event].slice(-500);}
 function advance(g,now){g.turn=(g.turn+1)%g.ids.length;if(g.turn===0)g.round++;g.phase="move";startTiming(g,now);}
 function rank(g){return [g.winner,...g.ids.filter(x=>x!==g.winner).sort((a,b)=>g.dossiers[b].length-g.dossiers[a].length)];}
-export function canAccuse(g,id){const d=g.dossiers[id]??[];return d.filter(x=>x.kind==="witness").length>=4&&d.filter(x=>x.kind==="trace").length>=2&&(d.length>g.guessAt[id]||d.length===g.settings.locations.length*2);}
+const valid=(v,max)=>Number.isInteger(v)&&v>=0&&v<max;
+function exclusions(g,id,category){
+  // Keep alibis earned in old versions meaningful, but legacy catalogued
+  // objects were not evidence about the new weapon solution.
+  const d=g.dossiers[id]??[];
+  return new Set(d.flatMap(e=>e.kind==="exclusion"&&e.category===category?[e.index]:
+    category==="suspect"&&e.kind==="witness"?[e.index]:
+    category==="suspect"&&e.kind==="trace"&&Number.isInteger(e.clears)?[e.clears]:[]));
+}
+function candidates(g,id,category){
+  const max=category==="location"?g.settings.locations.length:8,excluded=exclusions(g,id,category);
+  return Array.from({length:max},(_,i)=>i).filter(i=>!excluded.has(i));
+}
 export function actCase(state,id,action,now=Date.now(),rng=Math.random){
   if(currentPlayer(state)!==id)throw Error("NOT_YOUR_TURN");
   if(!action||typeof action.type!=="string")throw Error("INVALID_ACTION");
   const g=copy(state),pos=g.positions[id];
   switch(action.type){
     case "stay":
-      if(g.phase!=="move")throw Error("INVALID_ACTION");
+      if(g.phase!=="move"||pos===OUTSIDE)throw Error("INVALID_ACTION");
       g.protection[id]=false;g.phase="investigate";investigationTiming(g,now);note(g,{id,type:"stay",location:pos});break;
     case "move":{
       const target=action.location;
-      if(g.phase!=="move"||!Number.isInteger(target)||target<0||target>=g.settings.locations.length||target===pos)throw Error("INVALID_ACTION");
+      if(g.phase!=="move"||!valid(target,g.settings.locations.length)||target===pos)throw Error("INVALID_ACTION");
       const protectedTurn=g.protection[id],die=protectedTurn?null:Math.floor(rng()*6)+1;
       if(die!==null&&die<=2){g.protection[id]=true;note(g,{id,type:"blocked",location:pos,target,die});advance(g,now);}
       else{g.positions[id]=target;g.protection[id]=false;g.phase="investigate";investigationTiming(g,now);note(g,{id,type:"move",location:target,die});}
       break;
     }
-    case "investigate":{
-      if(g.phase!=="investigate"||!["witness","trace"].includes(action.kind))throw Error("INVALID_ACTION");
-      const kind=action.kind,d=g.dossiers[id];
-      if(d.some(x=>x.location===pos&&x.kind===kind))throw Error("ALREADY_INVESTIGATED");
-      const index=kind==="witness"?g.witnesses[pos]:g.traces[pos];
-      d.push({kind,location:pos,index,...(kind==="trace"?{clears:g.traceAlibis[pos]}:{})});note(g,{id,type:"investigate",location:pos,kind});advance(g,now);break;
-    }
-    case "accuse":{
-      if(!canAccuse(g,id)||!Number.isInteger(action.suspect)||action.suspect<0||action.suspect>=8||g.failed[id].includes(action.suspect))throw Error("INVALID_ACTION");
-      g.protection[id]=false;g.guessAt[id]=g.dossiers[id].length;
-      if(action.suspect===g.culprit){g.phase="finished";clearTiming(g);g.winner=id;g.placement=rank(g);note(g,{id,type:"solved"});}
-      else{g.failed[id].push(action.suspect);note(g,{id,type:"incorrect"});advance(g,now);}
+    case "guess":{
+      // The server derives the location from the player's actual position;
+      // the client only submits suspect and weapon.
+      if(!valid(pos,g.settings.locations.length)||!valid(action.suspect,8)||!valid(action.weapon,8)||"location" in action)throw Error("INVALID_ACTION");
+      const suspect=action.suspect,weapon=action.weapon;
+      const wrong=[["suspect",suspect,g.culprit],["weapon",weapon,g.weaponSolution],["location",pos,g.locationSolution]].filter(([,v,answer])=>v!==answer);
+      g.protection[id]=false;
+      note(g,{id,name:g.playerNames[id],type:"guess",suspect,weapon,location:pos,round:g.round,correct:wrong.length===0,seq:g.seq+1});
+      if(!wrong.length){
+        g.phase="finished";clearTiming(g);g.winner=id;g.placement=rank(g);
+      }else{
+        // A wrong guess can earn one new private elimination. Repeating
+        // already eliminated combinations never manufactures new evidence.
+        const fresh=wrong.filter(([category,index])=>!exclusions(g,id,category).has(index));
+        if(fresh.length){
+          const [category,index]=fresh[Math.floor(rng()*fresh.length)];
+          g.dossiers[id].push({kind:"exclusion",category,index,location:pos,guessSeq:g.seq+1});
+        }
+        advance(g,now);
+      }
       break;
     }
-    case "pass":g.protection[id]=false;note(g,{id,type:"pass"});advance(g,now);break;
+    case "pass":
+      if(pos===OUTSIDE)throw Error("INVALID_ACTION");
+      g.protection[id]=false;note(g,{id,type:"pass"});advance(g,now);break;
     default:throw Error("INVALID_ACTION");
   }
   g.seq++;return g;
 }
 export function viewCase(g,id){
   if(!g||!g.ids.includes(id))return null;
-  const {culprit,witnesses,traces,traceAlibis,dossiers,failed,guessAt,botAt,botIds,...visible}=g;
-  return {...copy(visible),dossier:copy(dossiers[id]),failed:[...failed[id]],canAccuse:canAccuse(g,id),
-    evidenceCounts:Object.fromEntries(g.ids.map(p=>[p,dossiers[p].length])),...(g.phase==="finished"?{solution:culprit}:{})};
+  const {culprit,weaponSolution,locationSolution,witnesses,traces,traceAlibis,dossiers,failed,guessAt,botAt,botIds,playerNames,...visible}=g;
+  return {...copy(visible),history:copy(visible.history.filter(e=>e.type==="guess")),dossier:copy(dossiers[id]),
+    evidenceCounts:Object.fromEntries(g.ids.map(p=>[p,dossiers[p].length])),
+    ...(g.phase==="finished"?{solution:culprit,...(Number.isInteger(weaponSolution)?{solutionWeapon:weaponSolution}:{}),...(Number.isInteger(locationSolution)?{solutionLocation:locationSolution}:{})}:{})};
 }
 export function botAction(g,id,hard,rng=Math.random){
-  const d=g.dossiers[id],pos=g.positions[id];
-  const cleared=new Set([...d.map(x=>x.kind==="witness"?x.index:x.clears).filter(x=>Number.isInteger(x)),...g.failed[id]]);
-  const candidates=g.settings.suspects.map((_,i)=>i).filter(i=>!cleared.has(i));
-  if(canAccuse(g,id)&&(candidates.length===1||!hard&&rng()<0.3))return {type:"accuse",suspect:candidates[Math.floor(rng()*candidates.length)]};
-  const fresh=(loc,kind)=>!d.some(x=>x.location===loc&&x.kind===kind);
-  if(g.phase==="move"){
-    if(fresh(pos,"witness")||fresh(pos,"trace"))return {type:"stay"};
-    const options=g.settings.locations.map((_,i)=>i).filter(i=>i!==pos&&(fresh(i,"witness")||fresh(i,"trace")));
-    return options.length?{type:"move",location:options[Math.floor(rng()*options.length)]}:{type:"pass"};
+  const pos=g.positions[id],locations=candidates(g,id,"location"),suspects=candidates(g,id,"suspect"),weapons=candidates(g,id,"weapon");
+  const choose=a=>a[Math.floor(rng()*a.length)];
+  if(g.phase==="move"&&(pos===OUTSIDE||!locations.includes(pos))){
+    const options=locations.filter(i=>i!==pos);
+    return {type:"move",location:choose(options)};
   }
-  const choices=["witness","trace"].filter(k=>fresh(pos,k));
-  return choices.length?{type:"investigate",kind:hard?choices[0]:choices[Math.floor(rng()*choices.length)]}:{type:"pass"};
+  const pick=list=>!hard&&list.length>1&&rng()<.15?Math.floor(rng()*8):choose(list);
+  return {type:"guess",suspect:pick(suspects),weapon:pick(weapons)};
 }
 export function tickCase(state,players,now=Date.now(),rng=Math.random){
   const g=restoreCaseTiming(state,players,now);
   if(!g||g.phase==="finished")return g;
   const id=currentPlayer(g),p=players.find(p=>p.id===id);
-  // Humans never auto-pass, in either phase or after resuming an old save.
   if(!p?.bot||g.botAt===null||now<g.botAt)return g;
   let next=actCase(g,id,botAction(g,id,p.hard!==false,rng),now,rng);
-  // If a delayed tick exhausted the budget, complete the bot's investigation immediately.
   if(currentPlayer(next)===id&&next.phase==="investigate"&&next.deadline!==null&&now>=next.deadline){
     next=actCase(next,id,botAction(next,id,p.hard!==false,rng),now,rng);
   }
