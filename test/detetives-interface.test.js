@@ -54,3 +54,16 @@ test("card tab separates private hand and public cards, and response evidence is
  assert.match(table,/g\.shownCards\.find/);assert.match(table,/Ninguém tinha uma carta para mostrar/);
  assert.ok(!table.includes("g.dossier"));
 });
+
+test("3D die animation maps all six real faces to the authoritative roll and does not replay polling updates",()=>{
+ const dice=readFileSync(new URL("../src/components/detetives/DetectiveDice.tsx",import.meta.url),"utf8");
+ for(const [value,side,pips,x,y] of [[1,"front",[4],0,0],[2,"top",[0,8],-90,0],[3,"right",[0,4,8],0,-90],[4,"left",[0,2,6,8],0,90],[5,"bottom",[0,2,4,6,8],90,0],[6,"back",[0,2,3,5,6,8],0,180]])assert.ok(dice.includes(`{value:${value},side:"${side}",pips:[${pips}],x:${x},y:${y}}`));
+ assert.match(dice,/f.value===roll.value/);
+ assert.match(dice,/roll.success/);
+ assert.ok(!dice.includes("Math.random"));
+ assert.match(css,/transform-style:preserve-3d/);assert.match(css,/@keyframes det-dice-tumble/);
+ assert.match(css,/prefers-reduced-motion:reduce/);
+ assert.match(table,/roll.seq<=seenRoll.current.seq/);
+ assert.match(table,/positions:\{\.\.\.g.positions,\[animatedRoll.id\]:animatedRoll.from\}/);
+ assert.match(table,/inert=\{!!animatedRoll\}/);
+});

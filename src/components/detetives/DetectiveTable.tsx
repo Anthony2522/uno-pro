@@ -1,9 +1,10 @@
-import {useEffect,useState} from "react";
+import {useCallback,useEffect,useLayoutEffect,useRef,useState} from "react";
 import {MapPin,BookOpen,FileSearch,ShieldCheck,Dices,Clock,Fingerprint,UserRound,Target,DoorOpen,ArrowRight,CheckCircle2} from "lucide-react";
 import {Button} from "@/components/ui/button";
 import {PlayerAvatar} from "@/components/uno/PlayerAvatar";
-import {BOT_TURN_MS,OUTSIDE,currentPlayer,type Participant,type Action,type Category,type Card,type View} from "../../../server/detetives.js";
+import {BOT_TURN_MS,OUTSIDE,currentPlayer,type Participant,type Action,type Category,type Card,type DiceRoll,type View} from "../../../server/detetives.js";
 import {DetectiveMap} from "./DetectiveMap";
+import {DetectiveDice} from "./DetectiveDice";
 import "./detetives.css";
 
 const TABS=[
@@ -25,6 +26,22 @@ function CardFace({card,game}:{card:Card;game:View}){
  return <div className="det-card-face" data-category={card.category}><span className="det-card-category">{CARD_TITLE[card.category]}</span><Icon aria-hidden="true"/><strong>{cardName(card,game)}</strong></div>;
 }
 export function DetectiveTable({game:g,players,me,busy,act,onRematch,host,sandboxSwitch}:{game:View;players:Participant[];me:string;busy:boolean;act:(a:Action)=>void;onRematch:()=>void;host:boolean;sandboxSwitch?: (id:string)=>void}){
+ const [animatedRoll,setAnimatedRoll]=useState<DiceRoll|null>(null);
+ const seenRoll=useRef({caseId:g.id,seq:g.diceRoll?.seq??0});
+ const rollQueue=useRef<DiceRoll[]>([]);
+ const finishRoll=useCallback(()=>{setAnimatedRoll(rollQueue.current.shift()??null)},[]);
+ // Ignore an old roll on initial mount/rematch; replay each fresh committed
+ // roll once even when polling delivers the same game several times.
+ useLayoutEffect(()=>{
+  if(seenRoll.current.caseId!==g.id){
+   seenRoll.current={caseId:g.id,seq:g.diceRoll?.seq??0};rollQueue.current=[];setAnimatedRoll(null);return;
+  }
+  const roll=g.diceRoll;
+  if(!roll||roll.seq<=seenRoll.current.seq)return;
+  seenRoll.current.seq=roll.seq;
+  if(animatedRoll)rollQueue.current.push(roll);else setAnimatedRoll(roll);
+ },[g.id,g.diceRoll?.seq,animatedRoll]);
+ const mapGame=animatedRoll?{...g,positions:{...g.positions,[animatedRoll.id]:animatedRoll.from}}:g;
  const current=currentPlayer(g),mine=current===me,isFinished=g.phase==="finished",pos=g.positions[me]??OUTSIDE;
  const botDeadline=!isFinished&&players.some(p=>p.id===current&&p.bot)&&typeof g.deadline==="number"?g.deadline:null;
  const [tab,setTab]=useState<Tab>("map"),[noteGroup,setNoteGroup]=useState<NoteGroup>("suspects");
@@ -52,17 +69,17 @@ export function DetectiveTable({game:g,players,me,busy,act,onRematch,host,sandbo
  const suspects=g.settings.suspects,weapons=g.settings.weapons;
  const guessed=(category:Category,i:number)=>[...g.hand,...g.publicCards,...g.shownCards.map(r=>r.card)].some(c=>c.category===category&&c.index===i);
  return <div className="det-case">
-   <div className="det-heading"><div><h1 className="det-title">{isFinished?"Caso encerrado":responding?mine?"Sua vez de mostrar uma carta":`${playerName(current)} está respondendo`:mine?"Sua vez de investigar":`Investigação de ${playerName(current)}`}</h1><p className="det-subtitle">{g.settings.theme==="mg"?"Minas Gerais":"Clássica"} · Rodada {g.round}</p></div>
+   <div className="det-heading" inert={!!animatedRoll}><div><h1 className="det-title">{isFinished?"Caso encerrado":responding?mine?"Sua vez de mostrar uma carta":`${playerName(current)} está respondendo`:mine?"Sua vez de investigar":`Investigação de ${playerName(current)}`}</h1><p className="det-subtitle">{g.settings.theme==="mg"?"Minas Gerais":"Clássica"} · Rodada {g.round}</p></div>
      {botDeadline!==null&&<div className="det-clock" aria-label="Tempo do bot"><Clock className="size-4"/> Bot · {Math.max(0,Math.min(BOT_TURN_MS/1000,Math.ceil((botDeadline-now)/1000)))}s</div>}
    </div>
-   <div className="det-players" aria-label="Investigadores">{seats.map(p=><button key={p.id} disabled={!sandboxSwitch} onClick={()=>sandboxSwitch?.(p.id)} className={"det-player "+(current===p.id?"det-active":"")}><PlayerAvatar id={p.id} name={p.name} size="sm" portrait={p}/><span className="text-left"><span className="block text-sm font-semibold">{p.name}{p.id===me?" (você)":""}</span><span className="block text-xs text-white/55">{g.positions[p.id]===OUTSIDE?"Na entrada":g.settings.locations[g.positions[p.id]??OUTSIDE]}{g.protection[p.id]?" · protegido":""}</span></span></button>)}</div>
+   <div className="det-players" inert={!!animatedRoll} aria-label="Investigadores">{seats.map(p=><button key={p.id} disabled={!sandboxSwitch} onClick={()=>sandboxSwitch?.(p.id)} className={"det-player "+(current===p.id?"det-active":"")}><PlayerAvatar id={p.id} name={p.name} size="sm" portrait={p}/><span className="text-left"><span className="block text-sm font-semibold">{p.name}{p.id===me?" (você)":""}</span><span className="block text-xs text-white/55">{g.positions[p.id]===OUTSIDE?"Na entrada":g.settings.locations[g.positions[p.id]??OUTSIDE]}{g.protection[p.id]?" · protegido":""}</span></span></button>)}</div>
    {recentGuess?.response==="none"&&!recentGuess.correct&&<p role="status" className="det-response-banner">Ninguém tinha uma carta para mostrar no palpite de {playerName(recentGuess.id)}.</p>}
-   <div key={tab} id={"det-panel-"+tab} role="tabpanel" aria-labelledby={"det-tab-"+tab} className="det-tab-content">
+   <div key={tab} id={"det-panel-"+tab} role="tabpanel" inert={!!animatedRoll} aria-labelledby={"det-tab-"+tab} className="det-tab-content">
    {tab==="map"&&isFinished&&<section className="det-panel space-y-3"><h2 className="text-xl font-bold text-amber-200">{playerName(g.winner)} venceu!</h2>{g.solution!==undefined&&<div className="det-solution"><span><UserRound/> {suspects[g.solution]}</span>{g.solutionWeapon!==undefined&&<span><Target/> {weapons[g.solutionWeapon]}</span>}{g.solutionLocation!==undefined&&<span><MapPin/> {g.settings.locations[g.solutionLocation]}</span>}</div>}<ol className="list-decimal pl-5 text-sm">{g.placement.map(id=><li key={id}>{playerName(id)}</li>)}</ol>{host&&<Button variant="hero" onClick={onRematch} disabled={busy}>Nova investigação</Button>}</section>}
    {tab==="map"&&<div className="det-map-layout">
      <section className="det-panel det-map-panel">
        <div className="det-map-heading"><h2 className="flex items-center gap-2 text-lg font-bold"><MapPin className="size-5 text-amber-200"/> Mapa</h2><span className="det-location-chip">{pos===OUTSIDE?<DoorOpen/>:<MapPin/>}{location}</span></div>
-       <DetectiveMap game={g} players={players} me={me} selected={selected} canSelect={mine&&g.phase==="move"&&!busy&&!isFinished} onSelect={setSelected}/>
+       <DetectiveMap game={mapGame} players={players} me={me} selected={selected} canSelect={mine&&g.phase==="move"&&!busy&&!isFinished&&!animatedRoll} onSelect={setSelected}/>
      </section>
      {!isFinished&&<section className="det-panel det-actions space-y-3">
        <div className="det-action-title"><Fingerprint className="size-6 text-amber-200"/><h2 className="font-bold">{responding?mustShow?"Mostre uma carta":"Aguardando resposta":!mine?"Aguarde sua vez":choosingDestination?"Escolha um destino":"Faça seu palpite"}</h2></div>
@@ -107,11 +124,12 @@ export function DetectiveTable({game:g,players,me,busy,act,onRematch,host,sandbo
       return <li key={e.seq??i} className="det-history-item"><div className="det-history-person"><PlayerAvatar id={e.id} name={p?.name??"Detetive"} size="sm" {...(p?{portrait:p}:{})}/><strong>{p?.name??e.name??"Detetive"}</strong><span>{e.round?"Rodada "+e.round:""}</span>{e.correct&&<span className="det-won">Acertou</span>}</div><div className="det-history-triple"><span><UserRound/> {g.settings.suspects[e.suspect??0]}</span><span><Target/> {g.settings.weapons[e.weapon??0]}</span><span><MapPin/> {g.settings.locations[e.location??0]}</span></div>{e.response&&<p className="det-guess-result">{e.response==="none"?"Ninguém tinha uma carta para mostrar.":e.response==="pending"?`Aguardando ${playerName(e.responder??null)}.`:e.response==="cancelled"?"Resposta cancelada.":reveal?<><ShieldCheck className="size-4"/> {playerName(reveal.from)} mostrou só para você: <strong>{cardName(reveal.card,g)}</strong> ({CARD_TITLE[reveal.card.category]}).</>:`${playerName(e.responder??null)} mostrou uma carta em particular.`}</p>}</li>
     })}</ul>}</section>}
    </div>
-   <nav className="det-tabs" role="tablist" aria-label="Interfaces da partida">
+   <nav className="det-tabs" inert={!!animatedRoll} role="tablist" aria-label="Interfaces da partida">
     {TABS.map(({id,label,Icon},index)=><button key={id} type="button" id={"det-tab-"+id} role="tab" aria-selected={tab===id} aria-controls={"det-panel-"+id} tabIndex={tab===id?0:-1} onClick={()=>setTab(id)} onKeyDown={e=>{
       const next=e.key==="ArrowRight"?(index+1)%TABS.length:e.key==="ArrowLeft"?(index+TABS.length-1)%TABS.length:e.key==="Home"?0:e.key==="End"?TABS.length-1:null;
       if(next!==null){e.preventDefault();const target=TABS[next]!.id;setTab(target);document.getElementById("det-tab-"+target)?.focus();}
     }}><Icon aria-hidden="true"/><span>{label}{id==="evidence"&&g.hand.length>0?" ("+g.hand.length+")":""}</span></button>)}
    </nav>
+   {animatedRoll&&<DetectiveDice key={animatedRoll.seq} roll={animatedRoll} me={me} destination={g.settings.locations[animatedRoll.target]??"Destino"} onDone={finishRoll}/>}
  </div>
 }

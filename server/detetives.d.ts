@@ -3,10 +3,11 @@ export type Participant={id:string;name:string;bot?:boolean;hard?:boolean;avatar
 export type Category="suspect"|"weapon"|"location";
 export type Card={category:Category;index:number};
 export type Reveal={guessSeq:number;from:string;to:string;card:Card};
+export type DiceRoll={seq:number;id:string;name:string;value:number;from:number;target:number;success:boolean};
 export type Pending={guessSeq:number;responder:string};
 export type Action={type:"stay"|"pass"}|{type:"move";location:number}|{type:"guess";suspect:number;weapon:number}|{type:"show";card:Card};
 export type Event={id:string;type:string;name?:string;location?:number;target?:number;die?:number|null;kind?:string;suspect?:number;weapon?:number;round?:number;correct?:boolean;seq?:number;response?:"pending"|"shown"|"none"|"cancelled";responder?:string|null};
-export type Common={caseVersion:3;id:string;settings:Settings;ids:string[];turn:number;round:number;seq:number;phase:"move"|"investigate"|"refute"|"finished";deadline:number|null;winner:string|null;placement:string[];history:Event[];last:Event|null;positions:Record<string,number>;protection:Record<string,boolean>;publicCards:Card[];pending:Pending|null};
+export type Common={caseVersion:3;id:string;settings:Settings;ids:string[];turn:number;round:number;seq:number;phase:"move"|"investigate"|"refute"|"finished";deadline:number|null;winner:string|null;placement:string[];history:Event[];last:Event|null;diceRoll?:DiceRoll|null;positions:Record<string,number>;protection:Record<string,boolean>;publicCards:Card[];pending:Pending|null};
 export type Case=Common&{culprit:number;weaponSolution:number|null;locationSolution:number|null;botAt:number|null;botIds:string[];playerNames:Record<string,string>;hands:Record<string,Card[]>;reveals:Reveal[]};
 export type View=Common&{hand:Card[];shownCards:Reveal[];cardCounts:Record<string,number>;responseOptions:Card[];solution?:number;solutionWeapon?:number;solutionLocation?:number};
 export const OUTSIDE:-1;
