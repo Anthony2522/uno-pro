@@ -88,3 +88,14 @@ test("separate final guess action appears last on map with explicit confirmation
  assert.ok(table.indexOf('className="det-final-footer"')<table.indexOf('className="det-tabs"'));
  assert.match(css,/\.det-final-cta/);assert.match(css,/data-eliminated="true"/);
 });
+test("native suspect and weapon dropdowns highlight only cards from the investigator's own hand",()=>{
+ assert.match(table,/const inHand=\(category:Category,i:number\)=>g\.hand\.some\(c=>c\.category===category&&c\.index===i\)/);
+ assert.match(table,/const own=inHand\(category,i\)/);
+ assert.match(table,/data-in-hand=\{own\}>\{own\?"◆ "\+name\+" — Você tem esta carta"/);
+ assert.match(table,/suspects\.map\(\(name,i\)=>guessOption\("suspect",name,i\)\)/);
+ assert.match(table,/weapons\.map\(\(name,i\)=>guessOption\("weapon",name,i\)\)/);
+ assert.match(table,/data-in-hand=\{suspect!==""&&inHand\("suspect",Number\(suspect\)\)\}/);
+ assert.match(table,/data-in-hand=\{weapon!==""&&inHand\("weapon",Number\(weapon\)\)\}/);
+ assert.match(css,/\.det-guess-fields select option\[data-in-hand="true"\].*font-weight:800/);
+ assert.match(css,/\.det-guess-fields select\[data-in-hand="true"\]/);
+});

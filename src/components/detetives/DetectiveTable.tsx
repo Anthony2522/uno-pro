@@ -89,6 +89,13 @@ export function DetectiveTable({game:g,players,me,busy,act,onRematch,host,sandbo
  const received=[...g.shownCards].reverse();
  const displayGuess=responding&&mine?pendingGuess:latestGuess;
  const guessed=(category:Category,i:number)=>[...g.hand,...g.publicCards,...g.shownCards.map(r=>r.card)].some(c=>c.category===category&&c.index===i);
+ const inHand=(category:Category,i:number)=>g.hand.some(c=>c.category===category&&c.index===i);
+ const guessOption=(category:"suspect"|"weapon",name:string,i:number)=>{
+  const own=inHand(category,i);
+  // A native option's colors/weight are controlled partly by the OS.
+  // The diamond and explicit label also distinguish the card on mobile.
+  return <option key={i} value={i} data-in-hand={own}>{own?"◆ "+name+" — Você tem esta carta":name+(guessed(category,i)?category==="suspect"?" — descartado":" — descartada":"")}</option>;
+ };
  return <div className="det-case">
    <div className="det-heading" inert={!!animatedRoll}><div><h1 className="det-title">{isEliminated?"Você foi eliminado":isFinished?g.winner===me?"Você venceu!":"Caso encerrado":responding?mustShow?"Sua vez de mostrar uma carta":`${mine?"Conferindo suas cartas":playerName(current)+" está pensando"}`:mine?"Sua vez de investigar":`Investigação de ${playerName(current)}`}</h1><p className="det-subtitle">{g.settings.theme==="mg"?"Minas Gerais":"Clássica"} · Rodada {g.round}</p></div>
      {botDeadline!==null&&<div className="det-clock" aria-label="Tempo do bot"><Clock className="size-4"/> Bot · {Math.max(0,Math.min(BOT_TURN_MS/1000,Math.ceil((botDeadline-now)/1000)))}s</div>}
@@ -117,8 +124,8 @@ export function DetectiveTable({game:g,players,me,busy,act,onRematch,host,sandbo
          <div className="det-destination"><MapPin className="size-5"/><div><span>Local automático</span><strong>{location}</strong></div></div>
          {lastRoll?.type==="move"&&<p className="det-roll-feedback"><CheckCircle2 className="size-4"/>{lastRoll.die===null?"Você chegou sem dado.":`Você tirou ${lastRoll.die} e chegou ao destino.`}</p>}
          <div className="det-guess-fields">
-          <label><span><UserRound/> Suspeito</span><select aria-label="Suspeito do palpite" value={suspect} onChange={e=>setSuspect(e.target.value)} disabled={busy}><option value="">Escolha o suspeito</option>{suspects.map((name,i)=><option key={i} value={i}>{name}{guessed("suspect",i)?" — descartado":""}</option>)}</select></label>
-          <label><span><Target/> Arma</span><select aria-label="Arma do palpite" value={weapon} onChange={e=>setWeapon(e.target.value)} disabled={busy}><option value="">Escolha a arma</option>{weapons.map((name,i)=><option key={i} value={i}>{name}{guessed("weapon",i)?" — descartada":""}</option>)}</select></label>
+          <label><span><UserRound/> Suspeito</span><select aria-label="Suspeito do palpite" data-in-hand={suspect!==""&&inHand("suspect",Number(suspect))} value={suspect} onChange={e=>setSuspect(e.target.value)} disabled={busy}><option value="">Escolha o suspeito</option>{suspects.map((name,i)=>guessOption("suspect",name,i))}</select></label>
+          <label><span><Target/> Arma</span><select aria-label="Arma do palpite" data-in-hand={weapon!==""&&inHand("weapon",Number(weapon))} value={weapon} onChange={e=>setWeapon(e.target.value)} disabled={busy}><option value="">Escolha a arma</option>{weapons.map((name,i)=>guessOption("weapon",name,i))}</select></label>
          </div>
          <Button variant="hero" className="det-main-action" disabled={busy||suspect===""||weapon===""} onClick={submitGuess}><Fingerprint/> Dar palpite</Button>
          <p className="det-action-hint">{g.phase==="move"?"Para mudar de local, toque em outro ponto do mapa.":"Investigue para receber pistas. Use o palpite final quando tiver certeza."}</p>

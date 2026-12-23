@@ -132,6 +132,9 @@
 .det-guess-fields label>span{display:flex;align-items:center;gap:.35rem;color:#e2cba5;font-size:.78rem;font-weight:700}
 .det-guess-fields label>span svg{width:.95rem;height:.95rem;color:#d9b46b}
 .det-guess-fields select{min-width:0;width:100%;height:2.7rem;padding:0 .6rem;border:1px solid #d9b87945;border-radius:.7rem;background:#302217;color:#fff4dc;font-size:.9rem}
+.det-guess-fields select option{color:#fff4dc;background-color:#302217;font-weight:400}
+.det-guess-fields select option[data-in-hand="true"]{color:#ffe099;background-color:#50391f;font-weight:800}
+.det-guess-fields select[data-in-hand="true"]{color:#ffe099;border-color:#f2c766;font-weight:750;box-shadow:inset 0 0 0 1px #e8b75030}
 .det-main-action{width:100%;min-height:2.8rem!important}
 .det-action-hint{font-size:.75rem;color:#c9b48e;line-height:1.4}
 .det-pass{color:#d2b991;font-size:.8rem;min-height:2rem!important}
