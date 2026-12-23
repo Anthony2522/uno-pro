@@ -19,8 +19,8 @@ const shuffle=(list,rng)=>{const a=[...list];for(let i=a.length-1;i>0;i--){const
 const copy=x=>JSON.parse(JSON.stringify(x));
 export const OUTSIDE=-1;
 export const BOT_TURN_MS=10000;
-const BOT_MOVE_MS=4500,BOT_GUESS_MS=4000,BOT_SHOW_MS=1100;
-const clearTiming=g=>{g.deadline=null;g.botAt=null;};
+const BOT_MOVE_MS=4500,BOT_GUESS_MS=4000,BOT_SHOW_MS=1450,CHECK_MS=1450;
+const clearTiming=g=>{g.deadline=null;g.botAt=null;g.responseAt=null;};
 function startTiming(g,now){
   clearTiming(g);
   if(g.phase==="finished"||!g.botIds.includes(currentPlayer(g)))return;
@@ -64,6 +64,16 @@ export function restoreCaseTiming(g,players,now=Date.now()){
     next={...next,botIds:players.filter(p=>p.bot).map(p=>p.id)};
     startTiming(next,now);
   }
+  // Upgrade in-progress responses from versions that skipped seats instantly.
+  if(next.phase==="refute"&&!pendingEvent(next)?.checks){
+    next=copy(next);const event=pendingEvent(next),checks=[];
+    for(let offset=1;offset<next.ids.length;offset++){
+      const id=next.ids[(next.turn+offset)%next.ids.length];
+      checks.push({id,name:next.playerNames[id],status:id===next.pending.responder?"thinking":"none"});
+      if(id===next.pending.responder)break;
+    }
+    updateGuess(next,event,{checks});startTiming(next,now);
+  }
   return next;
 }
 export function newCase(players,settings,now=Date.now(),rng=Math.random){
@@ -72,7 +82,7 @@ export function newCase(players,settings,now=Date.now(),rng=Math.random){
   const ids=shuffle(players.map(p=>p.id),rng),culprit=Math.floor(rng()*8),
     weaponSolution=Math.floor(rng()*8),locationSolution=Math.floor(rng()*settings.locations.length);
   const g={caseVersion:3,id:now.toString(36)+"-"+Math.floor(rng()*1e12).toString(36),settings,ids,culprit,weaponSolution,locationSolution,
-    turn:0,round:1,seq:0,phase:"move",deadline:null,botAt:null,botIds:players.filter(p=>p.bot).map(p=>p.id),winner:null,placement:[],history:[],last:null,diceRoll:null,
+    turn:0,round:1,seq:0,phase:"move",deadline:null,botAt:null,responseAt:null,botIds:players.filter(p=>p.bot).map(p=>p.id),winner:null,placement:[],history:[],last:null,diceRoll:null,
     playerNames:Object.fromEntries(players.map(p=>[p.id,p.name])),
     positions:Object.fromEntries(ids.map(id=>[id,OUTSIDE])),
     protection:Object.fromEntries(ids.map(id=>[id,false]))};
@@ -95,23 +105,34 @@ function updateGuess(g,event,fields){
   Object.assign(event,fields);
   g.last={...event};
 }
+function statusOf(event,id,status){
+  event.checks=event.checks.map(c=>c.id===id?{...c,status}:c);
+}
 function showCard(g,event,from,card,now){
-  g.reveals.push({guessSeq:event.seq,from,to:event.id,card});
+  g.reveals.push({guessSeq:event.seq,from,fromName:g.playerNames[from],to:event.id,card,round:event.round});
+  statusOf(event,from,"shown");
   updateGuess(g,event,{response:"shown",responder:from});
   g.pending=null;advance(g,now);
 }
-// Search in seat/turn order, starting at the immediate left of the guesser.
-// The first investigator with a match must answer; others never reveal.
+// Each seat is a real, observable consultation. A person without a matching
+// card is skipped automatically; a human with even one match must confirm.
 function findResponse(g,event,now){
+  const checked=new Set(event.checks.map(c=>c.id));
   for(let offset=1;offset<g.ids.length;offset++){
-    const id=g.ids[(g.turn+offset)%g.ids.length],options=matches(g,id,event);
-    if(!options.length)continue;
-    if(options.length===1){showCard(g,event,id,options[0],now);return;}
+    const id=g.ids[(g.turn+offset)%g.ids.length];
+    if(checked.has(id))continue;
     g.pending={guessSeq:event.seq,responder:id};g.phase="refute";
-    updateGuess(g,event,{response:"pending",responder:id});
-    startTiming(g,now);return;
+    updateGuess(g,event,{response:"pending",responder:id,checks:[...event.checks,{id,name:g.playerNames[id],status:"thinking"}]});
+    if(!matches(g,id,event).length){
+      clearTiming(g);g.responseAt=now+CHECK_MS;
+    }else startTiming(g,now);
+    return;
   }
-  updateGuess(g,event,{response:"none",responder:null});g.pending=null;advance(g,now);
+  const correct=event.suspect===g.culprit&&event.weapon===g.weaponSolution&&event.location===g.locationSolution;
+  updateGuess(g,event,{response:"none",responder:null,correct});
+  g.pending=null;
+  if(correct){g.phase="finished";clearTiming(g);g.winner=event.id;g.placement=rank(g);}
+  else advance(g,now);
 }
 function candidates(g,id,category){
   const max=category==="location"?g.settings.locations.length:8;
@@ -143,14 +164,10 @@ export function actCase(state,id,action,now=Date.now(),rng=Math.random){
       // the client only submits suspect and weapon.
       if(!valid(pos,g.settings.locations.length)||!valid(action.suspect,8)||!valid(action.weapon,8)||"location" in action)throw Error("INVALID_ACTION");
       const suspect=action.suspect,weapon=action.weapon;
-      const correct=suspect===g.culprit&&weapon===g.weaponSolution&&pos===g.locationSolution;
       g.protection[id]=false;
-      const event={id,name:g.playerNames[id],type:"guess",suspect,weapon,location:pos,round:g.round,correct,seq:g.seq+1};
+      const event={id,name:g.playerNames[id],type:"guess",suspect,weapon,location:pos,round:g.round,correct:false,seq:g.seq+1,checks:[]};
       note(g,event);
-      if(correct){
-        updateGuess(g,event,{response:"none",responder:null});
-        g.phase="finished";clearTiming(g);g.winner=id;g.placement=rank(g);
-      }else findResponse(g,event,now);
+      findResponse(g,event,now);
       break;
     }
     case "show":{
@@ -168,7 +185,7 @@ export function actCase(state,id,action,now=Date.now(),rng=Math.random){
 }
 export function viewCase(g,id){
   if(!g||!g.ids.includes(id))return null;
-  const {culprit,weaponSolution,locationSolution,witnesses,traces,traceAlibis,dossiers,hands,reveals,failed,guessAt,botAt,botIds,playerNames,...visible}=g;
+  const {culprit,weaponSolution,locationSolution,witnesses,traces,traceAlibis,dossiers,hands,reveals,failed,guessAt,botAt,responseAt,botIds,playerNames,...visible}=g;
   return {...copy(visible),history:copy(visible.history.filter(e=>e.type==="guess")),hand:copy(hands[id]),
     shownCards:copy(reveals.filter(r=>r.to===id)),
     cardCounts:Object.fromEntries(g.ids.map(p=>[p,hands[p].length])),
@@ -193,6 +210,10 @@ export function tickCase(state,players,now=Date.now(),rng=Math.random){
   const g=restoreCaseTiming(state,players,now);
   if(!g||g.phase==="finished")return g;
   const id=currentPlayer(g),p=players.find(p=>p.id===id);
+  if(g.phase==="refute"&&Number.isFinite(g.responseAt)&&now>=g.responseAt){
+    const next=copy(g),event=pendingEvent(next);
+    statusOf(event,id,"none");findResponse(next,event,now);next.seq++;return next;
+  }
   if(!p?.bot||g.botAt===null||now<g.botAt)return g;
   let next=actCase(g,id,botAction(g,id,p.hard!==false,rng),now,rng);
   if(currentPlayer(next)===id&&next.phase==="investigate"&&next.deadline!==null&&now>=next.deadline){
@@ -213,7 +234,7 @@ export function departCase(state,id,now=Date.now()){
     g.pending=null;g.turn=i%g.ids.length;g.phase="move";startTiming(g,now);
   }else{
     g.turn=g.ids.indexOf(guesser);
-    if(g.phase==="refute"&&g.pending.responder===id)findResponse(g,event,now);
+    if(g.phase==="refute"&&g.pending.responder===id){statusOf(event,id,"left");findResponse(g,event,now);}
   }
   g.seq++;return g;
 }

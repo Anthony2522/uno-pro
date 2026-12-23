@@ -7,7 +7,13 @@ const players=[{id:"a",name:"A"},{id:"b",name:"B"},{id:"c",name:"C"}];
 const fixed=()=>0.99;
 const move=(g,site,now=100,rng=fixed)=>actCase(g,currentPlayer(g),{type:"move",location:site},now,rng);
 const guess=(g,suspect=0,weapon=0,now=200,rng=()=>0)=>actCase(g,currentPlayer(g),{type:"guess",suspect,weapon},now,rng);
-const settle=g=>{if(g.phase!=="refute")return g;const id=currentPlayer(g);return actCase(g,id,{type:"show",card:viewCase(g,id).responseOptions[0]},300);};
+const settle=g=>{
+ while(g.phase==="refute"){
+  const id=currentPlayer(g),options=viewCase(g,id).responseOptions;
+  g=options.length?actCase(g,id,{type:"show",card:options[0]},Math.max(g.responseAt??0,300)):tickCase(g,players,g.responseAt,fixed);
+ }
+ return g;
+};
 const roundNext=(g,id)=>{
   g=settle(g);
   while(currentPlayer(g)!==id){
@@ -73,26 +79,38 @@ test("all categories enter one shuffled deck, equal hands and public remainders,
   }
  }
 });
-test("first matching player to the left answers; one matching card is shown privately, no other hand leaked",()=>{
+test("first matching player to the left must confirm even a single card; no other hand leaked",()=>{
  let g=newCase(players,defaultSettings(),10,fixed);const id=currentPlayer(g);
  g=move(g,2,11);assert.throws(()=>actCase(g,id,{type:"guess",suspect:0,weapon:0,location:1}),/INVALID_ACTION/);
  for(const action of [{type:"guess",suspect:8,weapon:0},{type:"guess",suspect:0,weapon:-1},{type:"accuse",suspect:g.culprit}])assert.throws(()=>actCase(g,id,action),/INVALID_ACTION/);
  g=guess(g,0,1,12);
  assert.equal(g.history.length,1);assert.equal(g.history[0].location,2);
- assert.equal(g.history[0].responder,"b");assert.equal(g.history[0].response,"shown");
+ assert.equal(g.history[0].responder,"b");assert.equal(g.history[0].response,"pending");
+ assert.equal(g.phase,"refute");assert.equal(g.deadline,null);assert.equal(g.responseAt,null);
+ assert.equal(viewCase(g,"b").responseOptions.length,1);
+ assert.strictEqual(tickCase(g,players,99999999),g);
+ assert.throws(()=>actCase(g,"b",{type:"pass"}),/INVALID_ACTION/);
+ g=settle(g);
+ assert.equal(g.history[0].response,"shown");
  const me=viewCase(g,id),other=viewCase(g,"c");
- assert.deepEqual(me.shownCards,[{guessSeq:2,from:"b",to:"a",card:{category:"weapon",index:1}}]);assert.deepEqual(other.shownCards,[]);
- assert.deepEqual(other.history[0],{id,name:"A",type:"guess",suspect:0,weapon:1,location:2,round:1,correct:false,seq:2,response:"shown",responder:"b"});
+ assert.deepEqual(me.shownCards,[{guessSeq:2,from:"b",fromName:"B",to:"a",card:{category:"weapon",index:1},round:1}]);assert.deepEqual(other.shownCards,[]);
+ assert.deepEqual(other.history[0],{id,name:"A",type:"guess",suspect:0,weapon:1,location:2,round:1,correct:false,seq:2,response:"shown",responder:"b",checks:[{id:"b",name:"B",status:"shown"}]});
  assert.throws(()=>actCase(g,id,{type:"guess",suspect:0,weapon:0}),/NOT_YOUR_TURN/);
  g=departCase(g,id,15);assert.equal(g.history[0].name,"A");
 });
 test("leftward search skips players without matching cards and wraps past the final seat",()=>{
  let g=newCase(players,defaultSettings(),10,fixed);
  g=move(g,2);g=guess(g,g.culprit,g.weaponSolution);
+ assert.equal(currentPlayer(g),"b");assert.deepEqual(g.history[0].checks,[{id:"b",name:"B",status:"thinking"}]);assert.equal(g.deadline,null);
+ assert.deepEqual(viewCase(g,"b").responseOptions,[]);assert.equal(viewCase(g,"a").responseAt,undefined);
+ assert.strictEqual(tickCase(g,players,g.responseAt-1),g);
+ g=tickCase(g,players,g.responseAt);assert.equal(currentPlayer(g),"c");
+ assert.deepEqual(g.history[0].checks,[{id:"b",name:"B",status:"none"},{id:"c",name:"C",status:"thinking"}]);
+ g=settle(g);
  assert.equal(g.history[0].responder,"c");assert.equal(g.history[0].response,"shown");
  assert.deepEqual(viewCase(g,"a").shownCards[0].card,{category:"location",index:2});
  // Guesser is now the last seat; first seat has the matching suspect.
- g=roundNext(g,"c");g=move(g,2);g=guess(g,0,g.weaponSolution);
+ g=roundNext(g,"c");g=move(g,2);g=settle(guess(g,0,g.weaponSolution));
  assert.equal(g.history.at(-1).responder,"a");assert.equal(g.history.at(-1).response,"shown");
 });
 test("multiple matches require the first responder to choose exactly one, no human clock",()=>{
@@ -127,23 +145,23 @@ test("public remainders do not count as another player's response; departure mak
  let g=newCase(players,setting,10,fixed);
  assert.equal(g.publicCards.length,2);
  const remainder=g.publicCards[0];assert.equal(remainder.category,"location");
- g=move(g,remainder.index);g=guess(g,g.culprit,g.weaponSolution);
+ g=move(g,remainder.index);g=settle(guess(g,g.culprit,g.weaponSolution));
  assert.equal(g.history.at(-1).response,"none");assert.equal(g.reveals.length,0);
  g=newCase(players,defaultSettings(),10,fixed);g=move(g,1);g=guess(g,0,1);
  assert.equal(g.phase,"refute");const cards=g.hands.b;
- g=departCase(g,"b");assert.equal(g.phase,"move");assert.equal(currentPlayer(g),"c");assert.deepEqual(g.publicCards,cards);assert.equal(g.history.at(-1).response,"none");
+ g=settle(departCase(g,"b"));assert.equal(g.phase,"move");assert.equal(currentPlayer(g),"c");assert.deepEqual(g.publicCards,cards);assert.equal(g.history.at(-1).response,"none");
 });
 test("no other hand matches: announce nobody had a card, but own/public cards never award a win",()=>{
  let g=newCase(players,defaultSettings(),10,fixed);
- g=move(g,g.locationSolution);g=guess(g,0,0);
+ g=move(g,g.locationSolution);g=settle(guess(g,0,0));
  assert.equal(g.history.at(-1).response,"none");assert.equal(g.history.at(-1).correct,false);
  assert.equal(g.phase,"move");assert.equal(g.reveals.length,0);
- g=roundNext(g,"a");g=guess(g,g.culprit,g.weaponSolution);
+ g=roundNext(g,"a");g=settle(guess(g,g.culprit,g.weaponSolution));
  assert.equal(g.phase,"finished");assert.equal(g.winner,"a");assert.equal(g.history.at(-1).correct,true);
  const v=viewCase(g,"a");assert.equal(v.solution,g.culprit);assert.equal(v.solutionWeapon,g.weaponSolution);assert.equal(v.solutionLocation,g.locationSolution);
 });
 test("only the actual location can win",()=>{
- let g=newCase(players,defaultSettings(),10,fixed);g=move(g,(g.locationSolution+1)%g.settings.locations.length);g=guess(g,g.culprit,g.weaponSolution);
+ let g=newCase(players,defaultSettings(),10,fixed);g=move(g,(g.locationSolution+1)%g.settings.locations.length);g=settle(guess(g,g.culprit,g.weaponSolution));
  assert.notEqual(g.phase,"finished");assert.equal(g.history.at(-1).correct,false);
 });
 test("humans never expire outside, while moving, or while guessing even hours later",()=>{
@@ -167,7 +185,8 @@ test("bot gets one 10-second budget, moves and guesses sooner, then hands an unt
  g=tickCase(g,mixed,g.botAt,()=>.5);
  assert.equal(g.last.type,"guess");assert.equal(g.history.length,1);assert.equal(currentPlayer(g),"b");
  assert.equal(g.deadline,null);assert.equal(g.botAt,null);assert.equal(viewCase(g,"b").deadline,null);
- assert.strictEqual(tickCase(g,mixed,deadline+600000,fixed),g);
+ if(g.responseAt!==null){g=tickCase(g,mixed,g.responseAt,fixed);}
+ if(g.phase==="refute"&&viewCase(g,currentPlayer(g)).responseOptions.length)assert.strictEqual(tickCase(g,mixed,deadline+600000,fixed),g);
 });
 test("delayed bot ticks complete a whole turn without restarting the deadline; failed dice ends early",()=>{
  const mixed=[{...players[0],bot:true,hard:true},players[1],players[2]];
@@ -261,4 +280,28 @@ test("dice animation payload is the actual public roll, persistent across action
    assert.deepEqual(g.diceRoll,last);assert.equal(g.last.die,null);
   }
  }
+});
+
+test("all nonmatching seats remain observable in order until nobody can answer, including an exact solution",()=>{
+ let g=newCase(players,defaultSettings(),10,fixed);g=move(g,g.locationSolution);g=guess(g,g.culprit,g.weaponSolution);
+ assert.equal(g.phase,"refute");assert.equal(g.history.at(-1).correct,false);
+ assert.equal(viewCase(g,"a").solution,undefined);
+ const first=g.responseAt;g=tickCase(g,players,first);assert.equal(currentPlayer(g),"c");
+ assert.deepEqual(g.history.at(-1).checks.map(c=>[c.id,c.status]),[["b","none"],["c","thinking"]]);
+ assert.ok(g.responseAt>first);g=tickCase(g,players,g.responseAt);
+ assert.equal(g.phase,"finished");assert.equal(g.history.at(-1).response,"none");assert.equal(g.history.at(-1).correct,true);
+ assert.deepEqual(g.history.at(-1).checks.map(c=>[c.id,c.status]),[["b","none"],["c","none"]]);
+});
+test("private clues survive subsequent guesses and persist with sender identity; old pending games migrate",()=>{
+ let g=newCase(players,defaultSettings(),10,fixed);g=move(g,2);g=guess(g,0,1);
+ delete g.history.at(-1).checks;delete g.last.checks;delete g.responseAt;
+ g=restoreCaseTiming(g,players,500);
+ assert.deepEqual(g.history.at(-1).checks,[{id:"b",name:"B",status:"thinking"}]);
+ g=settle(g);g=roundNext(g,"a");g=settle(guess(g,0,2));
+ const stored=JSON.parse(JSON.stringify(g));
+ const clues=viewCase(stored,"a").shownCards;
+ assert.equal(clues.length,2);assert.equal(clues[0].fromName,"B");assert.equal(clues[1].fromName,"B");
+ assert.ok(clues[1].guessSeq>clues[0].guessSeq);
+ assert.deepEqual(viewCase(stored,"c").shownCards,[]);
+ assert.ok(viewCase(stored,"a").history.every(e=>!Object.hasOwn(e,"card")));
 });
