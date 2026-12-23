@@ -37,6 +37,8 @@ function read(key:string):Saves{try{const s=JSON.parse(localStorage.getItem(key)
 const ERR:Record<string,string>={ROOM_NOT_FOUND:"Sala não encontrada.",ROOM_FULL:"Sala cheia.",GAME_STARTED:"A partida já começou.",INVALID_SETTINGS:"Confira os nomes e os locais.",INVALID_PLAYERS:"São necessários de 3 a 8 jogadores.",INVALID_ACTION:"Ação indisponível.",NOT_YOUR_TURN:"Não é sua vez.",NETWORK:"Sem conexão com o servidor.",ALREADY_INVESTIGATED:"Você já coletou essa pista.",NOT_MEMBER:"Você não está nesta sala.",UNKNOWN_FUNCTION:"O servidor ainda não está atualizado."};
 function DetectivePage(){
  const {guest,isDev}=useReadyGuest(),token=guest.token,navigate=Route.useNavigate(),{room:code}=Route.useSearch();
+ // Scope shared lobby components and portaled dialogs to the Detetives palette.
+ useEffect(()=>{document.documentElement.classList.add("detetives-theme");return()=>document.documentElement.classList.remove("detetives-theme")},[]);
  const storage="universe.detetives.v1:"+guest.guest_id;
  const [saves,setSaves]=useState<Saves>(()=>read(storage)),[mode,setMode]=useState<Mode|null>(null),[online,setOnline]=useState<Online|null>(null),[lists,setLists]=useState<Lists>({rooms:[],mine:[]});
  const [create,setCreate]=useState(false),[offlineCreate,setOfflineCreate]=useState(false),[editing,setEditing]=useState<Settings|null>(null),[manual,setManual]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState("");
@@ -72,13 +74,13 @@ function DetectivePage(){
  const waiting:RoomState|null=live&&!game?{me,server_now:new Date().toISOString(),room:{id:live.code,code:live.code,name:live.name,is_public:live.public,max_players:live.max,host_id:live.host,status:"waiting",rules:{repeat:false,sequence:false,nine:false,cut:false,stack:false},cards_enabled:DEFAULT_CARD_SETTINGS,initial_cards:0,winners_target:1,local_only:false},members,game:null}:null;
  const remove=async(c:string,name:string)=>{if(window.confirm("Excluir a sala "+name+"?"))await call("delete",{code:c})};
  const art=<div className="flex h-full items-center justify-center text-amber-200"><Fingerprint className="size-32 drop-shadow-[0_0_30px_rgba(243,199,105,.45)]" strokeWidth={1}/></div>;
- return <RoomAvatarProvider members={members}><div className="det-shell">
+ return <RoomAvatarProvider members={members}><div className={"det-shell"+(game?" det-playing":"")}>
  <AppHeader game="detetives" onHome={back} manual={<Button variant="glass" size="iconLg" title="Manual" aria-label="Manual" onClick={()=>setManual(true)}><BookOpen/></Button>}>
    {saved&&<span className="hidden items-center gap-1 text-xs text-amber-200 sm:flex"><WifiOff className="size-4"/> {mode==="sandbox"?"Sandbox":"Offline"}</span>}
    {live&&<CopyInviteButton code={live.code} invitePath={"/detetives?room="+live.code} compact/>}
    {(code||saved)&&<LeaveButton inGame={!!game&&game.phase!=="finished"} onConfirm={()=>{if(live)void call("leave",{code:live.code});else back()}}/>}
  </AppHeader>
- {error&&<p role="alert" className="mx-auto my-2 max-w-6xl rounded-xl border border-red-400/40 bg-red-950/80 p-3 text-sm">{ERR[error]??error}</p>}
+ {error&&<p role="alert" className="mx-auto my-2 max-w-6xl rounded-xl border border-amber-500/40 bg-[#392a16] p-3 text-sm">{ERR[error]??error}</p>}
  {game?<DetectiveTable game={game} players={players} me={me} busy={busy} act={action} host={!!saved||live?.host===me} onRematch={rematch} {...(mode==="sandbox"&&saved?{sandboxSwitch:(id:string)=>save("sandbox",{...saved,me:id})}:{})}/>:
  waiting&&live?<WaitingRoom state={waiting} busy={busy} onStart={rematch} onAddBot={d=>{void call("bot",{code:live.code,hard:d==="hard"})}} onRemoveBot={id=>{void call("bot",{code:live.code,remove:id})}} onUpdateSettings={async()=>{}} onUpdateWinners={async()=>{}} variant={{minPlayers:3,hideWinners:true,summary:`8 suspeitos · 8 armas · ${live.settings.locations.length} locais · mínimo de 3 jogadores`,invitePath:"/detetives?room="+live.code,settings:<Button variant="glass" onClick={()=>setEditing(live.settings)}><SlidersHorizontal className="size-4"/> Configurações avançadas</Button>}}/>:
  code?<div className="mx-auto max-w-md p-10 text-center"><p>Conectando à sala {code}…</p><Button variant="glass" className="mt-4" onClick={back}>Voltar</Button></div>:
