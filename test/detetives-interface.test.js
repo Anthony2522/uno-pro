@@ -34,3 +34,15 @@ test("the countdown is rendered only for the active bot, never a human investiga
   assert.match(table,/\{botDeadline!==null&&<div className="det-clock" aria-label="Tempo do bot"/);
   assert.match(table,/if\(botDeadline===null\)return;/);
 });
+
+test("map uses connected, irregular locations and entrance; guesses require only suspect and weapon",()=>{
+  const map=readFileSync(new URL("../src/components/detetives/DetectiveMap.tsx",import.meta.url),"utf8");
+  assert.match(map,/det-map-street/);
+  assert.match(map,/gridColumn:start\+"\/"\+end/);
+  assert.match(map,/avatars\(OUTSIDE\)/);
+  assert.match(table,/type:"guess",suspect:Number\(suspect\),weapon:Number\(weapon\)/);
+  assert.match(table,/Local automático/);
+  assert.match(table,/filter\(e=>e.type==="guess"\)/);
+  assert.ok(!table.includes('Registrar hipótese'));
+  assert.ok(!table.includes('Suspeito da acusação'));
+});
