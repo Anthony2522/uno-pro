@@ -33,7 +33,8 @@ export function detectiveRpc(fn,args,profile,dev=false){
     if(dev)r.host=id;r.updated=Date.now();return visible(r,id);
   }
   if(!member)fail("NOT_MEMBER",403);
-  if(fn==="detective_state")return visible(r,id);
+  // Polling counts as activity even when a human takes a long time to decide.
+  if(fn==="detective_state"){r.updated=Date.now();return visible(r,id);}
   r.updated=Date.now();
   switch(fn){
     case "detective_start":case "detective_rematch":

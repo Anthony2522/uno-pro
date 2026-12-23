@@ -3,6 +3,7 @@
 import {store} from "./game.js";
 import {dosRooms} from "./dosRooms.js";
 import {detectiveRooms} from "./detetivesRooms.js";
+import {restoreCaseTiming} from "./detetives.js";
 import {mercyRooms} from "./noMercyRooms.js";
 import {GOOGLE_SESSION_TTL} from "./googleAuth.js";
 import fs from "node:fs/promises";
@@ -62,7 +63,10 @@ export function hydrateState(snapshot){
   mercyRooms.clear();
   for(const r of snapshot.mercy_rooms??[])if(r&&typeof r.code==="string"&&Array.isArray(r.players))mercyRooms.set(r.code,r);
   detectiveRooms.clear();
-  for(const r of snapshot.detective_rooms??[])if(r&&typeof r.code==="string"&&Array.isArray(r.players))detectiveRooms.set(r.code,r);
+  for(const r of snapshot.detective_rooms??[])if(r&&typeof r.code==="string"&&Array.isArray(r.players)){
+    if(r.game)r.game=restoreCaseTiming(r.game,r.players);
+    detectiveRooms.set(r.code,r);
+  }
   store.guestsById=guests;store.guestsByHash=tokens;
   store.rooms=rooms;store.roomsByCode=codes;
 }

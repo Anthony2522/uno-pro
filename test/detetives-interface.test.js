@@ -28,3 +28,9 @@ test("Detetives palette is isolated from UNO and covers shared dialogs and lobby
   assert.match(css,/:root\.detetives-theme \.pro-stage-ring\s*\{/);
   assert.match(table,/marks\.includes\(key\+i\)\?"line-through/);
 });
+
+test("the countdown is rendered only for the active bot, never a human investigator",()=>{
+  assert.match(table,/const botDeadline=!isFinished&&players\.some\(p=>p\.id===current&&p\.bot\)/);
+  assert.match(table,/\{botDeadline!==null&&<div className="det-clock" aria-label="Tempo do bot"/);
+  assert.match(table,/if\(botDeadline===null\)return;/);
+});
