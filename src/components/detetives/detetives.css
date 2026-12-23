@@ -194,3 +194,19 @@
 .det-legacy-notes{border-top:1px solid #d9b87935;padding:.7rem 0 0;color:#cdb993;font-size:.8rem}
 .det-legacy-notes summary{cursor:pointer;font-weight:700}
 .det-legacy-notes p{margin-top:.4rem}
+.det-response-banner{padding:.45rem .75rem;border:1px solid #d9b87945;border-radius:.6rem;background:#d1a65614;color:#f3d59c;font-size:.78rem}
+.det-card-sections{display:grid;gap:.8rem}
+.det-card-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:.6rem}
+.det-card-face{display:flex;flex-direction:column;justify-content:space-between;align-items:center;gap:.55rem;min-height:124px;padding:.55rem .45rem;border:1px solid #ad864e;border-radius:.75rem;background:linear-gradient(150deg,#4d341c,#21170e);box-shadow:inset 0 0 0 3px #22170d70;color:#f6d28b;text-align:center}
+.det-card-face[data-category="weapon"]{background:linear-gradient(150deg,#593e24,#291b10)}
+.det-card-face[data-category="location"]{background:linear-gradient(150deg,#493d22,#201a0e)}
+.det-card-category{font-size:.66rem;font-weight:700;color:#d3b582;text-transform:uppercase;letter-spacing:.035em}
+.det-card-face>svg{width:1.75rem;height:1.75rem;color:#f1c87d;stroke-width:1.5}
+.det-card-face>strong{font-size:.82rem;line-height:1.2;overflow-wrap:anywhere}
+.det-show-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(85px,1fr));gap:.5rem}
+.det-show-card{display:grid;gap:.4rem;color:#f4d494;border:1px solid #d9b87955;border-radius:.8rem;background:#291b0e;text-align:center;cursor:pointer}
+.det-show-card:hover,.det-show-card:focus-visible{border-color:#f0bf60;outline:1px solid #f0bf60}
+.det-show-card>.det-card-face{min-height:112px;border:none}
+.det-show-card>span{font-size:.75rem;font-weight:700}
+.det-guess-result{display:flex;align-items:center;gap:.3rem;flex-wrap:wrap;margin-top:.6rem;color:#e7cb97;font-size:.77rem;line-height:1.4}
+@media(max-width:639px){.det-card-grid{grid-template-columns:repeat(auto-fill,minmax(85px,1fr));gap:.4rem}.det-card-face{min-height:106px;padding:.45rem .3rem}.det-card-face>strong{font-size:.72rem}.det-card-face>svg{width:1.45rem;height:1.45rem}.det-card-category{font-size:.59rem}}

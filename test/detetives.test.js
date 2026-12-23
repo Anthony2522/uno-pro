@@ -7,7 +7,9 @@ const players=[{id:"a",name:"A"},{id:"b",name:"B"},{id:"c",name:"C"}];
 const fixed=()=>0.99;
 const move=(g,site,now=100,rng=fixed)=>actCase(g,currentPlayer(g),{type:"move",location:site},now,rng);
 const guess=(g,suspect=0,weapon=0,now=200,rng=()=>0)=>actCase(g,currentPlayer(g),{type:"guess",suspect,weapon},now,rng);
+const settle=g=>{if(g.phase!=="refute")return g;const id=currentPlayer(g);return actCase(g,id,{type:"show",card:viewCase(g,id).responseOptions[0]},300);};
 const roundNext=(g,id)=>{
+  g=settle(g);
   while(currentPlayer(g)!==id){
     if(g.positions[currentPlayer(g)]===OUTSIDE)g=move(g,0);
     g=actCase(g,currentPlayer(g),{type:"pass"},300);
@@ -40,7 +42,7 @@ test("die 1 or 2 skips turn even at entrance; protected next move never rolls",(
   g=roundNext(g,id);
   g=move(g,3,103,()=>{throw Error("must not roll");});
   assert.equal(g.phase,"investigate");assert.equal(g.last.die,null);assert.equal(g.positions[id],3);assert.equal(g.protection[id],false);
-  g=guess(g,0,0,104);assert.equal(g.dossiers[id].length,1);
+  g=settle(guess(g,0,0,104));assert.equal(g.history.length,1);
   g=roundNext(g,id);
   g=guess(g,1,1,106,()=>0);
   assert.equal(g.positions[id],3);assert.equal(g.history.at(-1).location,3);
@@ -53,40 +55,96 @@ test("successful die results 3–6 change location and permit guessing",()=>{
   assert.equal(g.history.length,0);
  }
 });
-test("one public guess has suspect, weapon, actual location; private clues and secret never leak",()=>{
+test("all categories enter one shuffled deck, equal hands and public remainders, no solution leakage",()=>{
+ const key=c=>c.category+":"+c.index;
+ let seed=123;const rng=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+ for(let n=3;n<=8;n++)for(let l=8;l<=11;l++){
+  const pts=Array.from({length:n},(_,i)=>({id:"p"+i,name:"P"+i}));
+  const settings={...defaultSettings(),locations:CLASSIC_LOCATIONS.slice(0,l)};
+  const g=newCase(pts,settings,10,rng),total=16+l-3;
+  const deck=[...Object.values(g.hands).flat(),...g.publicCards];
+  assert.equal(deck.length,total);assert.equal(new Set(deck.map(key)).size,total);
+  for(const c of [{category:"suspect",index:g.culprit},{category:"weapon",index:g.weaponSolution},{category:"location",index:g.locationSolution}])assert.ok(!deck.some(x=>key(x)===key(c)));
+  assert.equal(g.publicCards.length,total%n);
+  for(const p of pts){
+   const v=viewCase(g,p.id);assert.equal(v.hand.length,Math.floor(total/n));assert.deepEqual(v.hand,g.hands[p.id]);assert.deepEqual(v.publicCards,g.publicCards);
+   for(const k of ["culprit","weaponSolution","locationSolution","hands","reveals","solution","solutionWeapon","solutionLocation","dossiers","botIds","playerNames"])assert.ok(!(k in v),k);
+   assert.deepEqual(v.shownCards,[]);assert.deepEqual(v.responseOptions,[]);
+  }
+ }
+});
+test("first matching player to the left answers; one matching card is shown privately, no other hand leaked",()=>{
  let g=newCase(players,defaultSettings(),10,fixed);const id=currentPlayer(g);
  g=move(g,2,11);assert.throws(()=>actCase(g,id,{type:"guess",suspect:0,weapon:0,location:1}),/INVALID_ACTION/);
  for(const action of [{type:"guess",suspect:8,weapon:0},{type:"guess",suspect:0,weapon:-1},{type:"accuse",suspect:g.culprit}])assert.throws(()=>actCase(g,id,action),/INVALID_ACTION/);
- g=guess(g,0,0,12);
- const me=viewCase(g,id),other=viewCase(g,currentPlayer(g));
- assert.equal(me.dossier.length,1);assert.equal(me.dossier[0].kind,"exclusion");assert.equal(other.dossier.length,0);
- assert.equal(other.history.length,1);assert.deepEqual(other.history[0],{id,name:"A",type:"guess",suspect:0,weapon:0,location:2,round:1,correct:false,seq:2});
- for(const k of ["culprit","weaponSolution","locationSolution","solution","solutionWeapon","solutionLocation","dossiers","botIds","playerNames"])assert.ok(!(k in other),k);
+ g=guess(g,0,1,12);
+ assert.equal(g.history.length,1);assert.equal(g.history[0].location,2);
+ assert.equal(g.history[0].responder,"b");assert.equal(g.history[0].response,"shown");
+ const me=viewCase(g,id),other=viewCase(g,"c");
+ assert.deepEqual(me.shownCards,[{guessSeq:2,from:"b",to:"a",card:{category:"weapon",index:1}}]);assert.deepEqual(other.shownCards,[]);
+ assert.deepEqual(other.history[0],{id,name:"A",type:"guess",suspect:0,weapon:1,location:2,round:1,correct:false,seq:2,response:"shown",responder:"b"});
  assert.throws(()=>actCase(g,id,{type:"guess",suspect:0,weapon:0}),/NOT_YOUR_TURN/);
  g=departCase(g,id,15);assert.equal(g.history[0].name,"A");
 });
-test("case requires the exact triple; wrong guesses never exclude the correct answer or repeat clues",()=>{
- let g=newCase(players,defaultSettings(),10,fixed),id=currentPlayer(g);
- // Actual site is not player-selected inside the guess payload.
- g=move(g,g.locationSolution,11);
- const wrong=(g.culprit+1)%8,wrongWeapon=(g.weaponSolution+1)%8;
- g=guess(g,wrong,g.weaponSolution,12);
- assert.equal(g.history.at(-1).correct,false);
- assert.deepEqual(g.dossiers[id].map(e=>[e.category,e.index]),[["suspect",wrong]]);
- g=roundNext(g,id);g=guess(g,wrong,g.weaponSolution,20);
- assert.equal(g.dossiers[id].length,1);
- g=roundNext(g,id);g=guess(g,g.culprit,wrongWeapon,21);
- assert.deepEqual(g.dossiers[id].map(e=>[e.category,e.index]),[["suspect",wrong],["weapon",wrongWeapon]]);
- g=roundNext(g,id);g=guess(g,g.culprit,g.weaponSolution,22);
- assert.equal(g.phase,"finished");assert.equal(g.winner,id);assert.equal(g.history.at(-1).correct,true);
- const view=viewCase(g,id);assert.equal(view.solution,g.culprit);assert.equal(view.solutionWeapon,g.weaponSolution);assert.equal(view.solutionLocation,g.locationSolution);assert.equal(g.deadline,null);
+test("leftward search skips players without matching cards and wraps past the final seat",()=>{
+ let g=newCase(players,defaultSettings(),10,fixed);
+ g=move(g,2);g=guess(g,g.culprit,g.weaponSolution);
+ assert.equal(g.history[0].responder,"c");assert.equal(g.history[0].response,"shown");
+ assert.deepEqual(viewCase(g,"a").shownCards[0].card,{category:"location",index:2});
+ // Guesser is now the last seat; first seat has the matching suspect.
+ g=roundNext(g,"c");g=move(g,2);g=guess(g,0,g.weaponSolution);
+ assert.equal(g.history.at(-1).responder,"a");assert.equal(g.history.at(-1).response,"shown");
 });
-test("the correct suspect and weapon at the wrong location cannot win",()=>{
- let g=newCase(players,defaultSettings(),10,fixed),id=currentPlayer(g);
- g=move(g,(g.locationSolution+1)%g.settings.locations.length);
- g=guess(g,g.culprit,g.weaponSolution);
- assert.notEqual(g.phase,"finished");assert.equal(g.dossiers[id][0].category,"location");
- assert.notEqual(g.dossiers[id][0].index,g.locationSolution);
+test("multiple matches require the first responder to choose exactly one, no human clock",()=>{
+ // Fixture: alternate hand arrangement gives B weapon 0 and location 1.
+ // Use an independently controlled valid deck to exercise multiple options.
+ let h=newCase(players,defaultSettings(),10,fixed);
+ const aCard=h.hands.a.find(c=>c.category==="weapon"&&c.index===0),bCard=h.hands.b.find(c=>c.category==="weapon"&&c.index===1);
+ h.hands.a=h.hands.a.map(c=>c===aCard?bCard:c);h.hands.b=h.hands.b.map(c=>c===bCard?aCard:c);
+ // Now B holds weapon 0 and location 1 (the latter originally in B).
+ h=move(h,1);h=guess(h,0,0);
+ assert.equal(h.phase,"refute");assert.equal(currentPlayer(h),"b");assert.equal(h.deadline,null);
+ const options=viewCase(h,"b").responseOptions;assert.equal(options.length,2);assert.deepEqual(viewCase(h,"a").responseOptions,[]);assert.deepEqual(viewCase(h,"c").responseOptions,[]);
+ assert.strictEqual(tickCase(h,players,99999999),h);
+ assert.throws(()=>actCase(h,"a",{type:"show",card:options[0]}),/NOT_YOUR_TURN/);
+ assert.throws(()=>actCase(h,"b",{type:"pass"}),/INVALID_ACTION/);
+ assert.throws(()=>actCase(h,"b",{type:"show",card:{category:"suspect",index:7}}),/INVALID_ACTION/);
+ h=actCase(h,"b",{type:"show",card:options[1]});assert.equal(h.phase,"move");assert.equal(currentPlayer(h),"b");
+ assert.equal(viewCase(h,"a").shownCards.length,1);assert.deepEqual(viewCase(h,"a").shownCards[0].card,options[1]);assert.deepEqual(viewCase(h,"c").shownCards,[]);
+});
+test("bot responder shows one quickly and gives the next human an untimed turn",()=>{
+ const mixed=[players[0],{...players[1],bot:true},players[2]];
+ let g=newCase(mixed,defaultSettings(),10,fixed);g=move(g,1);g=guess(g,0,1,200);
+ assert.equal(g.phase,"refute");assert.equal(currentPlayer(g),"b");
+ assert.ok(g.botAt<=200+BOT_TURN_MS);assert.strictEqual(tickCase(g,mixed,g.botAt-1,fixed),g);
+ const options=viewCase(g,"b").responseOptions;
+ g=tickCase(g,mixed,g.botAt,fixed);assert.equal(g.phase,"move");assert.equal(g.reveals.length,1);
+ assert.ok(options.some(c=>JSON.stringify(c)===JSON.stringify(g.reveals[0].card)));
+ assert.equal(currentPlayer(g),"b");
+});
+test("public remainders do not count as another player's response; departure makes hand public and rechecks response",()=>{
+ const setting={...defaultSettings(),locations:CLASSIC_LOCATIONS.slice(0,10)};
+ let g=newCase(players,setting,10,fixed);
+ assert.equal(g.publicCards.length,2);
+ const remainder=g.publicCards[0];assert.equal(remainder.category,"location");
+ g=move(g,remainder.index);g=guess(g,g.culprit,g.weaponSolution);
+ assert.equal(g.history.at(-1).response,"none");assert.equal(g.reveals.length,0);
+ g=newCase(players,defaultSettings(),10,fixed);g=move(g,1);g=guess(g,0,1);
+ assert.equal(g.phase,"refute");const cards=g.hands.b;
+ g=departCase(g,"b");assert.equal(g.phase,"move");assert.equal(currentPlayer(g),"c");assert.deepEqual(g.publicCards,cards);assert.equal(g.history.at(-1).response,"none");
+});
+test("no other hand matches: announce nobody had a card, but own/public cards never award a win",()=>{
+ let g=newCase(players,defaultSettings(),10,fixed);
+ g=move(g,g.locationSolution);g=guess(g,0,0);
+ assert.equal(g.history.at(-1).response,"none");assert.equal(g.history.at(-1).correct,false);
+ assert.equal(g.phase,"move");assert.equal(g.reveals.length,0);
+ g=roundNext(g,"a");g=guess(g,g.culprit,g.weaponSolution);
+ assert.equal(g.phase,"finished");assert.equal(g.winner,"a");assert.equal(g.history.at(-1).correct,true);
+ const v=viewCase(g,"a");assert.equal(v.solution,g.culprit);assert.equal(v.solutionWeapon,g.weaponSolution);assert.equal(v.solutionLocation,g.locationSolution);
+});
+test("only the actual location can win",()=>{
+ let g=newCase(players,defaultSettings(),10,fixed);g=move(g,(g.locationSolution+1)%g.settings.locations.length);g=guess(g,g.culprit,g.weaponSolution);
+ assert.notEqual(g.phase,"finished");assert.equal(g.history.at(-1).correct,false);
 });
 test("humans never expire outside, while moving, or while guessing even hours later",()=>{
  let g=newCase(players,defaultSettings(),100,fixed);
@@ -96,7 +154,7 @@ test("humans never expire outside, while moving, or while guessing even hours la
  g=move(g,0,later);
  assert.equal(g.deadline,null);assert.equal(g.botAt,null);assert.strictEqual(tickCase(g,players,later+600000),g);
  g=guess(g,0,0,later+600001);
- assert.equal(g.dossiers[id].length,1);assert.notEqual(currentPlayer(g),id);assert.equal(g.deadline,null);
+ assert.equal(g.history.length,1);assert.notEqual(currentPlayer(g),id);assert.equal(g.deadline,null);
 });
 test("bot gets one 10-second budget, moves and guesses sooner, then hands an untimed turn to human",()=>{
  const mixed=[{...players[0],bot:true,hard:true},players[1],players[2]];
@@ -107,7 +165,7 @@ test("bot gets one 10-second budget, moves and guesses sooner, then hands an unt
  g=tickCase(g,mixed,g.botAt,()=>.5);
  assert.equal(g.phase,"investigate");assert.equal(g.deadline,deadline);assert.ok(g.botAt<deadline);
  g=tickCase(g,mixed,g.botAt,()=>.5);
- assert.equal(g.last.type,"guess");assert.equal(g.dossiers[id].length,1);assert.equal(currentPlayer(g),"b");
+ assert.equal(g.last.type,"guess");assert.equal(g.history.length,1);assert.equal(currentPlayer(g),"b");
  assert.equal(g.deadline,null);assert.equal(g.botAt,null);assert.equal(viewCase(g,"b").deadline,null);
  assert.strictEqual(tickCase(g,mixed,deadline+600000,fixed),g);
 });
@@ -115,23 +173,23 @@ test("delayed bot ticks complete a whole turn without restarting the deadline; f
  const mixed=[{...players[0],bot:true,hard:true},players[1],players[2]];
  let g=newCase(mixed,defaultSettings(),100,fixed);
  const id=currentPlayer(g);g=tickCase(g,mixed,g.deadline,()=>.5);
- assert.equal(g.dossiers[id].length,1);assert.equal(currentPlayer(g),"b");assert.equal(g.deadline,null);
+ assert.equal(g.history.length,1);assert.equal(currentPlayer(g),"b");assert.equal(g.deadline,null);
  g=newCase(mixed,defaultSettings(),100,fixed);g=tickCase(g,mixed,g.botAt,()=>0);
  assert.equal(g.last.type,"blocked");assert.equal(currentPlayer(g),"b");assert.equal(g.deadline,null);assert.equal(g.positions[id],OUTSIDE);
 });
-test("legacy saves keep positions, alibis and current turn; migrate only the new secrets and history",()=>{
+test("legacy saves preserve positions and turn, replacing old clues with dealt cards",()=>{
  const mixed=[players[0],{...players[1],bot:true},players[2]];
  let g=newCase(mixed,defaultSettings(),100,fixed);g=move(g,2,200);
  delete g.caseVersion;delete g.weaponSolution;delete g.locationSolution;delete g.playerNames;delete g.botIds;
- g.deadline=300;g.botAt=250;g.dossiers.a=[{kind:"witness",location:2,index:0}];g.history=[{id:"a",type:"move",location:2}];
+ g.deadline=300;g.botAt=250;g.dossiers={a:[{kind:"witness",location:2,index:0}],b:[],c:[]};g.history=[{id:"a",type:"move",location:2}];
  const restored=restoreCaseTiming(g,mixed,500000);
  assert.equal(restored.phase,"investigate");assert.equal(restored.seq,g.seq);assert.equal(restored.deadline,null);
- assert.deepEqual(restored.positions,g.positions);assert.deepEqual(restored.dossiers,g.dossiers);assert.equal(restored.history.length,0);
+ assert.deepEqual(restored.positions,g.positions);assert.ok(!("dossiers" in restored));assert.equal(restored.hands.a.length,8);assert.equal(restored.history.length,0);
  assert.ok(restored.weaponSolution>=0&&restored.weaponSolution<8);assert.ok(restored.locationSolution>=0&&restored.locationSolution<11);
  assert.strictEqual(tickCase(restored,mixed,1000000),restored);
- g=guess(restored,0,0,1000001);
+ g=settle(guess(restored,0,0,1000001));
  assert.equal(currentPlayer(g),"b");delete g.botIds;g.deadline=300;g.botAt=250;
- const bot=restoreCaseTiming(g,mixed,1000002);assert.equal(bot.deadline,1000002+BOT_TURN_MS);assert.deepEqual(bot.dossiers,g.dossiers);
+ const bot=restoreCaseTiming(g,mixed,1000002);assert.equal(bot.deadline,1000002+BOT_TURN_MS);assert.deepEqual(bot.hands,g.hands);
 });
 test("online human polling and state sweeps do not advance a human turn",()=>{
  detectiveRooms.clear();
@@ -148,7 +206,7 @@ test("online human polling and state sweeps do not advance a human turn",()=>{
 test("bots deduce all three elements and leave does not trap a turn",()=>{
  const bots=players.map(p=>({...p,bot:true,hard:true}));let g=newCase(bots,defaultSettings(),0,fixed);
  let seed=123456;const rng=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
- for(let t=1;t<=1000&&g.phase!=="finished";t++)g=tickCase(g,bots,t*1000,rng);
+ for(let t=1;t<=4000&&g.phase!=="finished";t++)g=tickCase(g,bots,t*1000,rng);
  assert.equal(g.phase,"finished");assert.equal(g.history.at(-1).correct,true);assert.ok(g.history.every(e=>e.type==="guess"));
  let g2=newCase(players,defaultSettings(),0,fixed),a=currentPlayer(g2);g2=departCase(g2,a,1);assert.notEqual(currentPlayer(g2),a);
 });
@@ -182,7 +240,7 @@ test("HTTP path resolves the original game and authenticates online invite and s
   await call("detective_bot",{p_token:a.token,code:c.code,hard:true});
   const game=await call("detective_start",{p_token:a.token,code:c.code});
   assert.equal(game.game.ids.length,3);assert.ok(!("culprit" in game.game));assert.ok(!("weaponSolution" in game.game));assert.ok(!("locationSolution" in game.game));
-  assert.equal((await call("detective_state",{p_token:b.token,code:c.code})).game.dossier.length,0);
+  assert.equal((await call("detective_state",{p_token:b.token,code:c.code})).game.hand.length,8);
   await call("detective_delete",{p_token:a.token,code:c.code});
  }finally{await new Promise(resolve=>server.close(resolve))}
 });
