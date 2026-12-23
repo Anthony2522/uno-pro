@@ -1,6 +1,6 @@
 import {createFileRoute,Link} from "@tanstack/react-router";
 import {useEffect,useRef,useState,useCallback} from "react";
-import {ArrowLeft,Fingerprint,FileSearch,BookOpen,SlidersHorizontal,WifiOff} from "lucide-react";
+import {ArrowLeft,FileSearch,BookOpen,SlidersHorizontal,WifiOff} from "lucide-react";
 import {useReadyGuest,guestPortrait} from "@/lib/uno/guest";
 import {AppHeader} from "@/components/uno/AppHeader";
 import {LobbyHero} from "@/components/uno/LobbyHero";
@@ -80,7 +80,7 @@ function DetectivePage(){
  const members:RoomState["members"]=players.map(p=>({id:p.id,nickname:p.name,online:true,is_host:p.id===(live?.host??guest.guest_id),card_count:0,uno_called:false,bot:!!p.bot,spectator:false,...(p.avatar_index===undefined?{}:{avatar_index:p.avatar_index}),...(p.avatar_url===undefined?{}:{avatar_url:p.avatar_url}),...(p.online_stats?{online_stats:p.online_stats}:{}),...(p.wallet?{wallet:p.wallet}:{}),...(p.bot?{difficulty:p.hard===false?"easy":"hard"}:{})}));
  const waiting:RoomState|null=live&&!game?{me,server_now:new Date().toISOString(),room:{id:live.code,code:live.code,name:live.name,is_public:live.public,max_players:live.max,host_id:live.host,status:"waiting",rules:{repeat:false,sequence:false,nine:false,cut:false,stack:false},cards_enabled:DEFAULT_CARD_SETTINGS,initial_cards:0,winners_target:1,local_only:false},members,game:null}:null;
  const remove=async(c:string,name:string)=>{if(window.confirm("Excluir a sala "+name+"?"))await call("delete",{code:c})};
- const art=<div className="flex h-full items-center justify-center text-amber-200"><Fingerprint className="size-32 drop-shadow-[0_0_30px_rgba(243,199,105,.45)]" strokeWidth={1}/></div>;
+ const art=<div className="flex h-full items-center justify-center"><img src="/logo-detetives.webp" alt="Detetives" className="h-auto w-full object-contain drop-shadow-[0_12px_25px_rgba(0,0,0,.55)]" draggable={false}/></div>;
  return <RoomAvatarProvider members={members}><div className={"det-shell"+(game?" det-playing":"")}>
  <AppHeader game="detetives" onHome={back} manual={<Button variant="glass" size="iconLg" title="Manual" aria-label="Manual" onClick={()=>setManual(true)}><BookOpen/></Button>}>
    {saved&&<span className="hidden items-center gap-1 text-xs text-amber-200 sm:flex"><WifiOff className="size-4"/> {mode==="sandbox"?"Sandbox":"Offline"}</span>}

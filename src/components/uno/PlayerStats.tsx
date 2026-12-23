@@ -10,7 +10,7 @@ const games = [
   { key: "uno", logo: () => <Logo size="sm" className="!h-12 !w-full" /> },
   { key: "dos", logo: () => <DosLogo className="h-12 w-full" /> },
   { key: "mercy", logo: () => <img src="/logo-uno-no-mercy.webp" alt="UNO No Mercy" className="h-12 w-full rounded object-contain"/> },
-  { key: "detetives", logo: () => <span className="flex h-12 items-center justify-center font-display font-bold tracking-wider text-amber-200">DETETIVES</span> },
+  { key: "detetives", logo: () => <img src="/logo-detetives.webp" alt="Detetives" className="h-12 w-full object-contain"/> },
 ];
 
 export function RewardBalances({ wallet }: { wallet?: Wallet | null | undefined }) {
