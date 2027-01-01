@@ -88,3 +88,6 @@
   .universe-hall a, .universe-card, .universe-card * { transition:none; }
   .universe-stars, .universe-black-hole, .universe-mark, .universe-chrome, .universe-rise { animation:none; }
 }
+
+/* Keep the action clear of the wide lettering at the base of the logo. */
+.universe-card-stage:has(.universe-logo-az) .universe-cta { top:1rem; bottom:auto; }

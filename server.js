@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { RpcError, store } from "./server/game.js";
 import { publicStats, publicWallet, startTracking, recordFinished, claimOfflineRewards } from "./server/onlineStats.js";
 import { DOS_RPC, dosRpc, sweepDos, dosRooms } from "./server/dosRooms.js";
+import { AZ_RPC, azRpc, sweepApocalipse } from "./server/apocalipseRooms.js";
 import { DETECTIVE_RPC, detectiveRpc, sweepDetectives } from "./server/detetivesRooms.js";
 import { MERCY_RPC, mercyRpc, sweepMercy } from "./server/noMercyRooms.js";
 import { proRpc as rpc, RPC_NAMES, onBumpPro as onBump, proSweep as sweep } from "./server/pro.js";
@@ -199,14 +200,14 @@ async function handleRpc(req, res, url) {
   // Accept POST /api/rpc/<fn> {args} or POST /api/rpc {fn, args}
   const fn = fromPath || (body && typeof body.fn === "string" ? body.fn : "");
   const args = (fromPath ? body : body?.args) ?? {};
-  if (!RPC_NAMES.includes(fn) && !DOS_RPC.includes(fn) && !MERCY_RPC.includes(fn) && !DETECTIVE_RPC.includes(fn) && fromPath !== "update_profile" && fn !== "claim_offline_rewards") return json(res, 404, { error: { code: "UNKNOWN_FUNCTION", message: "UNKNOWN_FUNCTION" } });
+  if (!RPC_NAMES.includes(fn) && !DOS_RPC.includes(fn) && !MERCY_RPC.includes(fn) && !AZ_RPC.includes(fn) && !DETECTIVE_RPC.includes(fn) && fromPath !== "update_profile" && fn !== "claim_offline_rewards") return json(res, 404, { error: { code: "UNKNOWN_FUNCTION", message: "UNKNOWN_FUNCTION" } });
   if (fn === "register_guest" && !registerLimiter.take(ip)) {
     return json(res, 429, { error: { code: "RATE_LIMITED", message: "Muitos apelidos criados. Tente de novo em alguns minutos." } });
   }
   if (["google_login", "google_challenge"].includes(fn) && !googleLimiter.take(accountIp(req))) {
     return json(res, 429, { error: { code: "RATE_LIMITED", message: "RATE_LIMITED" } });
   }
-  if (["create_room","dos_create","mercy_create","detective_create"].includes(fn) && !createLimiter.take(ip)) {
+  if (["create_room","dos_create","mercy_create","detective_create","az_create"].includes(fn) && !createLimiter.take(ip)) {
     return json(res, 429, { error: { code: "RATE_LIMITED", message: "Muitas salas criadas. Aguarde um minuto." } });
   }
   try {
@@ -216,6 +217,13 @@ async function handleRpc(req, res, url) {
       if(!result)throw new RpcError("INVALID_ACTION",400);
       scheduleSave();await flushState();
       return json(res,200,{data:result});
+    }
+    if (AZ_RPC.includes(fn)) {
+      const profile=await rpc("whoami",{p_token:args.p_token});
+      const {is_dev}=await rpc("dev_status",{p_token:args.p_token});
+      const data=azRpc(fn,args,profile,is_dev);
+      if(!["az_list","az_state"].includes(fn))scheduleSave();
+      return json(res,200,{data});
     }
     if (DETECTIVE_RPC.includes(fn)) {
       const profile=await rpc("whoami",{p_token:args.p_token});
@@ -357,6 +365,7 @@ if (isMain) {
     sweep();
     if(sweepDos())scheduleSave();
     if(sweepMercy())scheduleSave();
+    if(sweepApocalipse())scheduleSave();
     if(sweepDetectives())scheduleSave();
     recordResults(before);
   }, 250);

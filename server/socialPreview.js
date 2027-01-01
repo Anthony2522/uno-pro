@@ -21,6 +21,13 @@ export const SOCIAL_PREVIEWS = {
     "alt": "DOS Pro com cartas e chamas vermelhas e laranjas",
     "name": "DOS Pro"
   },
+  apocalipse: {
+    title:"Apocalipse Z — UNO Universe",
+    description:"Sobreviva à infecção, reúna suprimentos e escape da cidade.",
+    image:"apocalipse-share-v2.jpg",
+    alt:"Apocalipse Z sobre a cidade abandonada",
+    name:"Apocalipse Z"
+  },
   "detetives": {
     "title": "Detetives — UNO Universe",
     "description": "Reúna pistas, investigue locais e desvende o caso com seus amigos.",
@@ -48,6 +55,11 @@ export const INVITE_PREVIEWS = {
     title: "Você foi convidado para jogar DOS Pro!",
     description: "Entre na sala e mostre sua estratégia nas cartas."
   },
+  azInvite: {
+    ...SOCIAL_PREVIEWS.apocalipse,
+    title:"Você foi convidado para jogar Apocalipse Z!",
+    description:"Entre na sala e encontre uma rota de fuga com seus amigos."
+  },
   detectiveInvite: {
     ...SOCIAL_PREVIEWS.detetives,
     title: "Você foi convidado para jogar Detetives!",
@@ -59,10 +71,12 @@ export const INVITE_PREVIEWS = {
     description: "Entre na sala e prepare-se para a discórdia. Aqui, amizade não garante misericórdia."
   }
 };
+const validAzRoom = room => typeof room === "string" && /^Z[A-F0-9]{6}$/i.test(room);
 const validDetectiveRoom = room => typeof room === "string" && /^I[A-F0-9]{6}$/i.test(room);
 const validDosRoom = room => typeof room === "string" && /^D[A-F0-9]{6}$/i.test(room);
 const validMercyRoom = room => typeof room === "string" && /^M[A-F0-9]{6}$/i.test(room);
 export function previewForPath(pathname, searchParams = new URLSearchParams()) {
+  if (/^\/apocalipse(?:\/|$)/.test(pathname)) return validAzRoom(searchParams.get("room")) ? INVITE_PREVIEWS.azInvite : SOCIAL_PREVIEWS.apocalipse;
   if (/^\/detetives(?:\/|$)/.test(pathname)) return validDetectiveRoom(searchParams.get("room")) ? INVITE_PREVIEWS.detectiveInvite : SOCIAL_PREVIEWS.detetives;
   if (/^\/no-mercy(?:\/|$)/.test(pathname)) {
     return validMercyRoom(searchParams.get("room")) ? INVITE_PREVIEWS.mercyInvite : SOCIAL_PREVIEWS.mercy;
@@ -82,12 +96,13 @@ export function renderSocialPreview(html, url, origin) {
   const page = new URL(origin);
   page.pathname = url.pathname;
   const room = url.searchParams.get("room");
+  if (preview.name === "Apocalipse Z" && validAzRoom(room)) page.searchParams.set("room",room);
   if (preview.name === "Detetives" && validDetectiveRoom(room)) page.searchParams.set("room", room);
   if (preview.name === "DOS Pro" && validDosRoom(room)) page.searchParams.set("room", room);
   if (preview.name === "UNO No Mercy" && validMercyRoom(room)) page.searchParams.set("room", room);
   const values = {
     description: preview.description,
-    "theme-color": preview === SOCIAL_PREVIEWS.universe ? "#08080a" : preview.name === "DOS Pro" ? "#281111" : preview.name === "UNO No Mercy" ? "#24090d" : preview.name === "Detetives" ? "#191209" : "#080F2C",
+    "theme-color": preview === SOCIAL_PREVIEWS.universe ? "#08080a" : preview.name === "DOS Pro" ? "#281111" : preview.name === "UNO No Mercy" ? "#24090d" : preview.name === "Apocalipse Z" ? "#0a110e" : preview.name === "Detetives" ? "#191209" : "#080F2C",
     "og:site_name": preview.name,
     "og:title": preview.title,
     "og:description": preview.description,

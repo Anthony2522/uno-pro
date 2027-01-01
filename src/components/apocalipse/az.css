@@ -1,0 +1,721 @@
+:root.apocalipse-theme {
+  --brand: #b8ed52;
+  --brand-soft: #ddffa0;
+  --navy: #0a110e;
+  --navy-2: #17221a;
+  --cyan: #b4ec68;
+  --cyan-soft: #d6ffab;
+  --glass: #1c2c23a8;
+  --glass-strong: #101d17fa;
+  --glass-border: #bfebbc30;
+  --foreground: #f2faed;
+  --background: #0a110e;
+  --muted-foreground: #b0c5b5;
+  --primary: #b8ed52;
+  --primary-foreground: #14220e;
+  --ring: #ace462;
+  --popover: #15221b;
+  --secondary: #233726;
+  --accent: #264531;
+  --muted: #253628;
+  --gradient-brand: linear-gradient(115deg, #a1de4c, #daff76);
+  --gradient-text: linear-gradient(95deg, #f4ffd7, #c1f672);
+  --gradient-app: linear-gradient(#13231a, #07100b);
+  --sandbox-accent: #a4d272;
+  --sandbox-bg: #85ba3814;
+  --sandbox-text: #cef392;
+  --shadow-glow: 0 6px 24px #78ba3026;
+}
+.az-shell {
+  background:
+    radial-gradient(ellipse at 65% 0, #1e3929, transparent 70%), #09100d;
+  color: #f3f8ee;
+  min-height: 100dvh;
+  --acid: #c0f666;
+  --dim: #b2c9b8;
+  --line: 1px solid #ceffcb23;
+}
+.az-shell .pro-hero {
+  background: #111f18;
+  box-shadow: 0 20px 54px #0005;
+  border: var(--line);
+}
+.az-shell .pro-hero-bg {
+  background:
+    linear-gradient(100deg, #122117 15%, #122117a6 51%, #0b180976),
+    url("/az-city.webp") center/cover;
+}
+.az-shell .pro-stage-ring {
+  background: conic-gradient(#39743f, #d1f876, #507c35, #9eb66c, #39743f);
+}
+.az-shell .pro-stage-ring:after {
+  background: #142514;
+}
+.az-shell .pro-eyebrow,
+.az-shell .pro-resume {
+  color: #d2f69d;
+  border-color: #cbef8738;
+  background: #a7df4e14;
+}
+.az-shell .pro-primary,
+.apocalipse-theme .bg-brand {
+  color: #122010;
+}
+.az-settings {
+  display: grid;
+  gap: 10px;
+}
+.az-settings legend {
+  font-weight: 700;
+  padding-bottom: 8px;
+}
+.az-settings > div {
+  display: flex;
+  gap: 8px;
+}
+.az-settings button {
+  border-radius: 13px;
+  padding: 12px;
+  border: 1px solid #c9edb633;
+  flex: 1;
+  text-align: left;
+  font-weight: 700;
+  cursor: pointer;
+}
+.az-settings button[aria-pressed="true"] {
+  color: #c0f666;
+  border-color: #c0f666;
+  background: #c0f66612;
+}
+.az-settings small {
+  display: block;
+  font-weight: 400;
+}
+.az-settings label {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: 36px;
+  font-size: 14px;
+}
+.az-settings input {
+  accent-color: #b8ed52;
+  width: 19px;
+  height: 19px;
+}
+.az-manual {
+  font-size: 14px;
+  color: #ceddcf;
+}
+.az-manual summary {
+  padding: 13px 0;
+  cursor: pointer;
+  border-top: 1px solid #ffffff26;
+  font-weight: bold;
+  color: #c0f666;
+}
+.az-manual p {
+  margin: 0 0 14px;
+}
+.az-game {
+  max-width: 1140px;
+  margin: auto;
+  padding: 12px 22px 70px;
+  font-size: 14px;
+}
+.az-bar,
+.az-weather,
+.az-map-head,
+.az-map-head strong,
+.az-player,
+.az-stats,
+.az-stats span,
+.az-toggle,
+.az-details nav,
+.az-details nav button,
+.az-actions button,
+.az-note,
+.az-end > div,
+.az-bar strong {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.az-bar {
+  height: 44px;
+  gap: 14px;
+  margin-bottom: 8px;
+  color: #cbdece;
+  font-size: 13px;
+}
+.az-bar strong {
+  color: var(--acid);
+  letter-spacing: 0.09em;
+}
+.az-bar span + span {
+  border-left: var(--line);
+  padding-left: 12px;
+}
+.az-bar select {
+  margin-left: auto;
+  min-width: 0;
+  max-width: 35%;
+  padding: 7px;
+  background: #15271e;
+  border: var(--line);
+  border-radius: 8px;
+}
+.az-weather,
+.az-warn {
+  font-size: 13px;
+  color: #ffd28a;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: #efad4d13;
+  margin-bottom: 10px;
+}
+.az-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(300px, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.az-panel,
+.az-map {
+  background: #132019;
+  border: var(--line);
+  border-radius: 22px;
+  overflow: hidden;
+  box-shadow: 0 16px 36px #0002;
+}
+.az-game button,
+.az-end button {
+  cursor: pointer;
+  transition:
+    background 0.16s,
+    border-color 0.16s;
+}
+.az-game button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+.az-map {
+  background:
+    linear-gradient(#08170dc2, #0b1d1070 40%, #0d1b11a1 80%, #0a130d),
+    url("/az-city.webp") center center/cover;
+}
+.az-map-head {
+  justify-content: space-between;
+  padding: 10px 17px;
+  background: #061209a6;
+  border-bottom: var(--line);
+}
+.az-map-head button {
+  height: 34px;
+  min-width: 35px;
+  font-weight: 700;
+  border-radius: 9px;
+  background: #e9ffe910;
+  font-variant-numeric: tabular-nums;
+}
+.az-map-head button:nth-child(2) {
+  font-size: 12px;
+  margin-inline: 4px;
+  padding-inline: 8px;
+}
+.az-map-head strong svg,
+.az-note svg,
+.az-toggle svg {
+  color: var(--acid);
+  flex: none;
+}
+.az-path {
+  height: clamp(290px, 26vw, 370px);
+  position: relative;
+  margin: 5px 2%;
+}
+.az-path button {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  width: clamp(44px, 4vw, 61px);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border: 2px solid #93b6a0;
+  color: #eaffea;
+  background: #17291f;
+  box-shadow:
+    0 3px 0 #09120a,
+    0 5px 10px #041008cc;
+  font-weight: 800;
+}
+.az-path
+  button:is(
+    [data-tile="hit"],
+    [data-tile="boss"],
+    [data-tile="bite"],
+    [data-tile="band"],
+    [data-tile="back"],
+    [data-tile="severe"]
+  ) {
+  color: #ff9d8d;
+  border-color: #fb866d;
+  background: #441e1b;
+}
+.az-path button:is([data-tile="act"], [data-tile="pair"], [data-tile="sewer"]) {
+  background: #102b48;
+  color: #a2d9ff;
+  border-color: #89c8fc;
+}
+.az-path
+  button:is(
+    [data-tile="pv"],
+    [data-tile="box"],
+    [data-tile="gate"],
+    [data-tile="city"],
+    [data-tile="stop"],
+    [data-tile="end"]
+  ) {
+  background: #443418;
+  color: #ffdb80;
+  border-color: #ffd57b;
+}
+.az-path
+  button:is([data-tile="heal"], [data-tile="food"], [data-tile="hospital"]) {
+  background: #183f2a;
+  color: #90fba3;
+  border-color: #95faab;
+}
+.az-path button small,
+.az-path button em,
+.az-path button b {
+  position: absolute;
+  font-size: 11px;
+  line-height: 16px;
+  padding-inline: 4px;
+  bottom: -6px;
+  right: -6px;
+  border-radius: 7px;
+  color: #eef7e6;
+  background: #121d16;
+  font-variant-numeric: tabular-nums;
+}
+.az-path button em {
+  background: #ffcc6b;
+  color: #182006;
+  bottom: auto;
+  top: -6px;
+}
+.az-path button b {
+  background: #eb7450;
+  left: -5px;
+  right: auto;
+}
+.az-path button[aria-current] {
+  border: 3px solid var(--acid);
+  box-shadow:
+    0 0 0 5px #bcff6e38,
+    0 0 22px #aeff548c;
+  z-index: 1;
+  scale: 1.08;
+  transform-origin: 0 0;
+}
+.az-path button.inspect,
+.az-path button:hover {
+  outline: 2px solid white;
+  outline-offset: 3px;
+}
+.az-face {
+  background: white url("/az-roles.webp") no-repeat;
+  background-size: 800% 100%;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  flex: none;
+}
+.az-note {
+  min-height: 79px;
+  padding: 14px 20px;
+  background: #0b170fec;
+  align-items: start;
+  border-top: var(--line);
+}
+.az-note p,
+.az-list p,
+.az-log {
+  font-size: 13px;
+  color: var(--dim);
+  line-height: 1.5;
+}
+.az-controls {
+  padding: 22px;
+  min-width: 0;
+}
+.az-player {
+  gap: 14px;
+}
+.az-player .az-face {
+  width: 60px;
+  border: 2px solid #cbefa3;
+}
+.az-player > div {
+  min-width: 0;
+}
+.az-player h2 {
+  font-size: 21px;
+  line-height: 1.24;
+  font-weight: 850;
+  overflow-wrap: anywhere;
+}
+.az-player small,
+.az-end > small {
+  color: var(--acid);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-weight: 750;
+  font-size: 11px;
+}
+.az-player div > span {
+  font-size: 13px;
+  color: var(--dim);
+}
+.az-roll {
+  margin-left: auto;
+  background: #07110a;
+  border-radius: 12px;
+  display: flex;
+  gap: 6px;
+  padding: 9px;
+  align-items: center;
+  color: #d8ff9a;
+  font-size: 18px;
+}
+.az-stats {
+  gap: 14px;
+  padding: 16px 0;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+.az-stats span {
+  gap: 5px;
+}
+.az-stats svg {
+  width: 17px;
+  height: 17px;
+  color: #ff8c87;
+}
+.az-stats span:nth-child(2) svg {
+  color: #a7ed81;
+}
+.az-stats span:nth-child(3) svg {
+  color: #ffcd67;
+}
+.az-stats small {
+  color: #afc5b5;
+  font-weight: 500;
+}
+.az-summary {
+  border-top: var(--line);
+  color: #cee0d1;
+  padding: 14px 0;
+  overflow-wrap: anywhere;
+}
+.az-actions {
+  display: grid;
+  gap: 8px;
+}
+.az-actions button,
+.az-toggle,
+.az-end button {
+  border: var(--line);
+  background: #23382a;
+  border-radius: 13px;
+  text-align: left;
+  padding: 13px 15px;
+  min-height: 48px;
+  font-weight: 760;
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+.az-actions button small {
+  display: block;
+  font-weight: 500;
+}
+.az-actions button svg:last-child,
+.az-toggle span {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+.az-actions:not(.az-extra) button:first-child,
+.az-end button {
+  background: var(--gradient-brand);
+  color: #14210d;
+  font-size: 16px;
+}
+.az-toggle {
+  margin-top: 10px;
+  background: transparent;
+  color: var(--acid);
+}
+.az-extra {
+  margin-top: 10px;
+  max-height: 310px;
+  overflow: auto;
+}
+.az-actions button:hover,
+.az-toggle:hover,
+.az-map-head button:hover {
+  filter: brightness(1.13);
+  border-color: #c8ec9e;
+}
+.az-details {
+  margin-top: 16px;
+  padding: 0 20px 18px;
+}
+.az-details nav {
+  border-bottom: var(--line);
+  margin-bottom: 15px;
+}
+.az-details nav button {
+  min-height: 52px;
+  padding: 0 14px;
+  font-weight: 670;
+  color: var(--dim);
+  border-bottom: 2px solid transparent;
+}
+.az-details nav button[aria-pressed="true"] {
+  color: var(--acid);
+  border-color: var(--acid);
+}
+.az-details i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #d5ff8b;
+}
+.az-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(225px, 100%), 1fr));
+  gap: 10px;
+}
+.az-list > div {
+  background: #ffffff06;
+  border: var(--line);
+  padding: 12px;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.az-list b,
+.az-log b {
+  color: #ddf3c4;
+}
+.az-list .az-stats {
+  padding: 6px 0 0;
+}
+.az-log {
+  max-height: 280px;
+  overflow: auto;
+}
+.az-log p {
+  padding: 8px;
+  border-bottom: var(--line);
+}
+.az-end {
+  width: min(92%, 520px);
+  margin: 40px auto;
+  padding: 26px;
+}
+.az-end h1 {
+  font-size: 28px;
+  font-weight: 900;
+}
+.az-end > svg {
+  color: #ffda71;
+  margin-bottom: 14px;
+}
+.az-end > div {
+  margin: 18px 0;
+  overflow-wrap: anywhere;
+}
+.az-end .az-face {
+  width: 40px;
+}
+.az-end > div span:last-child {
+  margin-left: auto;
+  color: var(--dim);
+}
+.az-end button {
+  text-align: center;
+}
+@media (max-width: 800px) {
+  .az-game {
+    max-width: 630px;
+    padding: 4px 10px 50px;
+  }
+  .az-grid {
+    grid-template-columns: 100%;
+    gap: 10px;
+  }
+  .az-bar {
+    font-size: 11px;
+    height: 36px;
+    gap: 7px;
+    margin-bottom: 3px;
+  }
+  .az-bar span + span {
+    padding-left: 6px;
+  }
+  .az-bar strong {
+    gap: 4px;
+    letter-spacing: 0;
+  }
+  .az-map-head {
+    padding: 6px 10px;
+    gap: 3px;
+    font-size: 13px;
+  }
+  .az-map-head button {
+    min-width: 30px;
+  }
+  .az-path {
+    height: clamp(191px, 54vw, 280px);
+    margin: 3px 1% 6px;
+  }
+  .az-path button {
+    width: clamp(40px, 11.5vw, 54px);
+  }
+  .az-path button svg {
+    width: 20px;
+  }
+  .az-note {
+    padding: 10px 12px;
+    min-height: 58px;
+    font-size: 13px;
+  }
+  .az-note p {
+    font-size: 12px;
+  }
+  .az-controls {
+    padding: 13px 15px;
+  }
+  .az-player .az-face {
+    width: 45px;
+  }
+  .az-player h2 {
+    font-size: 17px;
+  }
+  .az-player small {
+    font-size: 10px;
+  }
+  .az-player {
+    gap: 9px;
+  }
+  .az-stats {
+    padding: 9px 0;
+    gap: 15px;
+  }
+  .az-summary {
+    font-size: 13px;
+    padding: 9px 0;
+  }
+  .az-details {
+    padding: 0 10px 12px;
+    margin-top: 10px;
+  }
+  .az-details nav {
+    gap: 1px;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+  .az-details nav button {
+    padding: 6px 3px;
+    flex: 1;
+    flex-direction: column;
+    font-size: 11px;
+    gap: 3px;
+    position: relative;
+  }
+  .az-details i {
+    position: absolute;
+    right: 5px;
+    top: 9px;
+  }
+  .az-actions button,
+  .az-toggle {
+    padding: 10px 13px;
+    min-height: 44px;
+  }
+  .az-extra {
+    max-height: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .az-roll {
+    animation: az-roll 0.35s ease-out;
+  }
+  @keyframes az-roll {
+    from {
+      transform: rotate(-18deg) scale(0.82);
+    }
+  }
+}
+.az-shell .pro-primary {
+  box-shadow:
+    inset 0 1px 0 #ffffff4d,
+    0 12px 32px -10px #9ed63a6b;
+}
+.az-shell .pro-hero-bg {
+  background-image:
+    linear-gradient(105deg, #0d1f14ea 18%, #0c1b12b3 60%, #0a1a0e66),
+    url("/az-city.webp");
+}
+.az-shell .pro-hero p {
+  color: #d0ddcd;
+}
+.az-shell .pro-hero .pro-eyebrow {
+  color: var(--acid);
+}
+.az-guide {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  font-size: 13px;
+  color: #c3f699;
+  background: #142b1f;
+  border: 1px solid #b8e3b434;
+  border-radius: 10px;
+  padding: 7px 10px;
+}
+.az-bar .az-guide {
+  margin-left: auto;
+}
+.az-board-scroll {
+  max-height: 62dvh;
+  overflow: auto;
+  border-radius: 10px;
+  overscroll-behavior: contain;
+}
+@media (max-width: 540px) {
+  .az-bar {
+    height: auto;
+    flex-wrap: wrap;
+    padding: 4px 0;
+  }
+  .az-bar .az-guide {
+    font-size: 11px;
+    padding: 6px;
+  }
+  .az-bar:has(select) span + span {
+    display: none;
+  }
+}
+@media (max-width: 767px) {
+  .az-shell .pro-hero .pro-eyebrow { display: none; }
+  .az-shell .pro-hero .pro-stage { display:block; order:-1; height:clamp(96px,26vw,140px); margin-bottom:-1rem; }
+  .az-shell .pro-stage-cards img { height:100%; }
+  .az-shell .pro-hero .pro-stage-ring, .az-shell .pro-hero .pro-stage-floor { display:none; }
+}

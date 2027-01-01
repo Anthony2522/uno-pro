@@ -11,6 +11,7 @@ const games = [
   { key: "dos", logo: () => <DosLogo className="h-12 w-full" /> },
   { key: "mercy", logo: () => <img src="/logo-uno-no-mercy.webp" alt="UNO No Mercy" className="h-12 w-full rounded object-contain"/> },
   { key: "detetives", logo: () => <img src="/logo-detetives.webp" alt="Detetives" className="h-12 w-full object-contain"/> },
+  { key: "apocalipse", logo: () => <img src="/logo-apocalipse.webp" alt="Apocalipse Z" className="h-12 w-full object-contain"/> },
 ];
 
 export function RewardBalances({ wallet }: { wallet?: Wallet | null | undefined }) {
