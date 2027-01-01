@@ -447,7 +447,7 @@ function combatOptions(g, t, add) {
     if (alive(to) || (to === owner && t.monster && to.state === "butcher"))
       return false;
     if (from?.state === "butcher") from.pv += 2;
-    if (from === rival && owner.state !== "spent") mission(g, from, 7);
+    if (rival && from === rival && !t.monster) mission(g, from, 7);
     stop((from?.name ?? t.name) + " venceu a luta.");
     return true;
   }
@@ -640,11 +640,28 @@ function lose(g, p, key) {
   if (key === "lostItem" && p.gear.length) take(p, pick(p.gear));
   log(g, p, "Saque dos bandidos.");
 }
+// Spent supply cards re-enter the common reserve. A merged pawn already
+// includes both players' supplies, so never count the retired pawn twice.
+function supply(g, p, count = 1) {
+  const held = g.people.reduce(
+    (total, q) => total + (["left", "merged"].includes(q.state) ? 0 : q.food),
+    0,
+  );
+  const received = Math.max(0, Math.min(count, 290 - held));
+  p.food += received;
+  log(
+    g,
+    p,
+    received
+      ? "+" + received + " suprimento" + (received === 1 ? "" : "s") + "."
+      : "Reserva de suprimentos esgotada.",
+  );
+}
 function explore(g, p) {
   const r = die();
   log(g, p, "Exploração · dado " + r);
   if (r === 1) offer(g, p);
-  if (r === 3) p.food++;
+  if (r === 3) supply(g, p);
   if (r === 5) medicine(g, p);
   if (r === 6 && !has(p, "Drone")) hurt(g, p, +draw(g, "hit"));
 }
@@ -690,7 +707,7 @@ function resolve(g, p, key, depth = 0) {
       medicine(g, p);
       hurt(g, p, +draw(g, "hit"));
       if (key === "mix" && alive(p)) {
-        p.food++;
+        supply(g, p);
         resolve(g, p, "act", depth + 1);
       }
       break;
@@ -702,8 +719,7 @@ function resolve(g, p, key, depth = 0) {
       medicine(g, p);
       break;
     case "food":
-      p.food++;
-      log(g, p, "+1 suprimento");
+      supply(g, p);
       break;
     case "hit":
       if (!has(p, "Bola oito")) hurt(g, p, +draw(g, "hit"));
@@ -781,7 +797,8 @@ function resolve(g, p, key, depth = 0) {
       pending(g, "floor", { floor: 2 });
       break;
     case "market":
-      p.food = Math.max(0, p.food + (r === 6 ? -1 : 3));
+      if (r === 6) p.food = Math.max(0, p.food - 1);
+      else supply(g, p, 3);
       break;
     case "hospital":
       if (r === 1) apply(g, p, "Doente");
@@ -808,9 +825,9 @@ function resolve(g, p, key, depth = 0) {
       break;
     case "city":
       if (!p.city) {
-        p.food += 10;
         p.city = true;
-        log(g, p, "Entrou na cidade. +10 suprimentos.");
+        log(g, p, "Entrou na cidade.");
+        supply(g, p, 10);
       }
       p.outside = true;
       break;
@@ -1288,6 +1305,7 @@ function choices(g) {
     }
   } else if (
     g.second &&
+    !(g.settings.board === "quick" && cell(g, p) === "gate") &&
     !(cell(g, p) === "boss" && !g.cleared.includes(locate(p)))
   )
     add(
@@ -1381,7 +1399,7 @@ function choices(g) {
   item("Granada", () => (p.grenade = true), t ? 7 : 0);
   item("Bomba de fumaça", () => (p.smoke = true), t ? 7 : 0);
 
-  if (p.food <= 10) item("Kit de caça", () => (p.food += die()), 7);
+  if (p.food <= 10) item("Kit de caça", () => supply(g, p, die()), 7);
   item("Cartola", () => {
     const r = die();
     if (r === 2 || r === 3) medicine(g, p);
@@ -1392,13 +1410,14 @@ function choices(g) {
     () => others.forEach((q) => hurt(g, q, 8)),
     others.length ? 6 : 0,
   );
-  for (let n = 1; n <= 4; n++)
-    item(
-      "Overboard",
-      () => move(g, p, n),
-      n === 4 ? 6 : 0,
-      "Overboard · +" + n,
-    );
+  if (cell(g, p) !== "boss" || g.cleared.includes(locate(p)))
+    for (let n = 1; n <= 4; n++)
+      item(
+        "Overboard",
+        () => move(g, p, n),
+        n === 4 ? 6 : 0,
+        "Overboard · +" + n,
+      );
   if (skill(p, 7) && !offLimits(g, p))
     for (const i of [p.i, p.i - 1]) {
       const pos = p.track + ":" + i;
@@ -1536,8 +1555,8 @@ function choices(g) {
           q.i = p.i;
           q.city = p.city;
           q.outside = p.outside;
-          q.food += 3;
-          p.food += 3;
+          supply(g, q, 3);
+          supply(g, p, 3);
         },
         0,
         "Chamar " + q.name,

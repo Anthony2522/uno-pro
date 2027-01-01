@@ -66,8 +66,8 @@ test("AZ: gate and city stop excess movement, first city entry grants ten suppli
     [1, 2],
   );
   g = play(g, "Deixar os itens");
-  assert.ok(available(g,"Encerrar vez"));
-  g.moved=false;
+  assert.ok(available(g, "Encerrar vez"));
+  g.moved = false;
   assert.ok(
     viewGame(g, currentPlayer(g)).options.some((o) => o.label === "Via norte"),
   );
@@ -281,4 +281,41 @@ test("AZ: leaving during a counterattack releases the turn", () => {
   assert.equal(g.tasks.length, 0);
   assert.equal(currentPlayer(g), g.ids[0]);
   assert.ok(available(g, "Encerrar vez"));
+});
+test("AZ: failed escape against a card can kill without awarding a duel mission", () => {
+  const g = newGame(players);
+  Object.assign(g.people[0], { hp: 1, gear: [] });
+  g.tasks = [
+    {
+      type: "fight",
+      name: "Carniceiros",
+      hp: 25,
+      attack: 10,
+      boss: true,
+      z: true,
+      h: true,
+    },
+  ];
+  const original = Math.random;
+  try {
+    Math.random = () => 0;
+    const h = play(g, "Tentar fugir");
+    assert.equal(h.people[0].state, "dead");
+    assert.equal(currentPlayer(h), g.ids[1]);
+    assert.equal(h.tasks.length, 0);
+    assert.ok(!h.people.some((a) => a.done.includes(7)));
+  } finally {
+    Math.random = original;
+  }
+});
+test("AZ: the shared supply reserve has 290 cards", () => {
+  let g = newGame(players, { board: "quick" });
+  g.people[0].food += 38;
+  g.people[0].i = 19;
+  g = play(g, "Jogar dado");
+  assert.equal(
+    g.people.reduce((sum, q) => sum + q.food, 0),
+    290,
+  );
+  assert.equal(g.people[0].food, 70);
 });
