@@ -32,3 +32,11 @@ for(const quality of [94,92,90,88,86,84,82,80]){
 if(detectiveBytes.length>maxBytes)throw Error("Social preview exceeds byte budget: detetives");
 await writeFile(new URL("detetives-share-v2.jpg",root),detectiveBytes);
 console.log("detetives: "+width+"x"+height+", "+detectiveBytes.length+" bytes");
+
+const azLogo=await sharp(fileURLToPath(new URL("logo-apocalipse.webp",root)))
+  .resize({width:920,height:480,fit:"inside"}).png().toBuffer();
+const azImage=await sharp(fileURLToPath(new URL("az-city.webp",root))).resize(width,height)
+  .modulate({brightness:.44}).composite([{input:azLogo,gravity:"centre"}])
+  .jpeg({quality:82,mozjpeg:true}).toBuffer();
+if(azImage.length>maxBytes)throw Error("Social preview exceeds byte budget: apocalipse");
+await writeFile(new URL("apocalipse-share-v2.jpg",root),azImage);

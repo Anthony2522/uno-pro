@@ -21,15 +21,19 @@ import {DEFAULT_RULES as DOS_DEFAULTS,type DosRules} from "../../../server/dos.j
 import {DetectiveSettings} from "@/components/detetives/DetectiveSettings";
 import {defaultSettings,normalizeSettings,type Settings as DetectiveRules} from "../../../server/detetives.js";
 
+import {AzSettings} from "@/components/apocalipse/AzSettings";
+import {defaultSettings as defaultAz,type Settings as AzRules} from "../../../server/apocalipse/game.js";
+export type AzCreateSettings=BaseCreateSettings & {settings:AzRules};
 type BaseCreateSettings={name:string;max:number;isPublic:boolean;easyBots:number;hardBots:number;offline:boolean};
 export type DosCreateSettings=BaseCreateSettings & {rules:DosRules;winners:number};
 export type DetectiveCreateSettings=BaseCreateSettings & {settings:DetectiveRules};
 export type MercyCreateSettings=BaseCreateSettings & {rules:MercyRules;winners:number};
-export function CreateRoomDialog({ open, onOpenChange, offline=false, dosCreate, mercyCreate, detectiveCreate }: { open: boolean; onOpenChange: (o: boolean) => void; offline?:boolean;dosCreate?:(settings:DosCreateSettings)=>Promise<void>;mercyCreate?:(settings:MercyCreateSettings)=>Promise<void>;detectiveCreate?:(settings:DetectiveCreateSettings)=>Promise<void> }) {
+export function CreateRoomDialog({ open, onOpenChange, offline=false, dosCreate, mercyCreate, azCreate, detectiveCreate }: { open: boolean; onOpenChange: (o: boolean) => void; offline?:boolean;dosCreate?:(settings:DosCreateSettings)=>Promise<void>;mercyCreate?:(settings:MercyCreateSettings)=>Promise<void>;azCreate?:(settings:AzCreateSettings)=>Promise<void>;detectiveCreate?:(settings:DetectiveCreateSettings)=>Promise<void> }) {
   const { guest, resetSession } = useReadyGuest();
   const {language}=useLanguage();
   const navigate = useNavigate();
-  const capacity=detectiveCreate?8:dosCreate?10:20;
+  const [azSettings,setAzSettings]=useState<AzRules>(defaultAz);
+  const capacity=azCreate||detectiveCreate?8:dosCreate?10:20;
   const [detectiveSettings,setDetectiveSettings]=useState<DetectiveRules>(defaultSettings);
   const [name, setName] = useState("");
   const [isPublic, setIsPublic] = useState(true);
@@ -55,7 +59,7 @@ export function CreateRoomDialog({ open, onOpenChange, offline=false, dosCreate,
       setMercyRules({...MERCY_DEFAULTS});
       setDosRules({...DOS_DEFAULTS});
       setMax(dosCreate?4:6);
-      setDetectiveSettings(defaultSettings());
+      setDetectiveSettings(defaultSettings());setAzSettings(defaultAz());
       setEasyBots(offline?0:1);
       setHardBots(offline?2:1);
       if(dosCreate&&offline)setHardBots(3);
@@ -83,6 +87,7 @@ export function CreateRoomDialog({ open, onOpenChange, offline=false, dosCreate,
     setBusy(true);
     setError(null);
     try {
+      if(azCreate){await azCreate({name:clean,max:totalPlayers,isPublic,easyBots,hardBots,offline,settings:azSettings});onOpenChange(false);return;}
       if(detectiveCreate){let settings:DetectiveRules;try{settings=normalizeSettings(detectiveSettings)}catch{setError("Use nomes únicos e não vazios para os 8 suspeitos e 8 armas.");return;}await detectiveCreate({name:clean,max:totalPlayers,isPublic,easyBots,hardBots,offline,settings});onOpenChange(false);return;}
       if(mercyCreate){await mercyCreate({name:clean,max:totalPlayers,isPublic,easyBots,hardBots,offline,rules:mercyRules,winners});onOpenChange(false);return;}
       if(dosCreate){await dosCreate({name:clean,max:totalPlayers,isPublic,easyBots,hardBots,offline,rules:dosRules,winners:Math.min(winners,Math.max(1,totalPlayers-1))});onOpenChange(false);return;}
@@ -103,7 +108,7 @@ export function CreateRoomDialog({ open, onOpenChange, offline=false, dosCreate,
       <DialogContent onOpenAutoFocus={(event)=>event.preventDefault()} className={`glass-strong max-h-[90dvh] overflow-y-auto overscroll-contain touch-pan-y rounded-3xl border-glass-border sm:max-w-md ${mercyCreate?"mercy-theme":dosCreate?"dos-theme":""}`}>
         <DialogHeader>
           <DialogTitle className="font-display text-2xl">{offline?"Criar sala offline":"Criar sala"}</DialogTitle>
-          <DialogDescription>{offline?(detectiveCreate?"Escolha pelo menos dois bots. A partida funciona sem internet.":dosCreate?"Escolha separadamente bots fáceis e difíceis. Sem Wi-Fi durante a partida.":"Escolha separadamente bots fáceis e difíceis, além das regras, cartas e vencedores. Sem Wi-Fi durante a partida."):"Você será o anfitrião e poderá iniciar a partida."}</DialogDescription>
+          <DialogDescription>{offline?(azCreate?"Escolha de 1 a 7 bots e o tabuleiro da partida.":detectiveCreate?"Escolha pelo menos dois bots. A partida funciona sem internet.":dosCreate?"Escolha separadamente bots fáceis e difíceis. Sem Wi-Fi durante a partida.":"Escolha separadamente bots fáceis e difíceis, além das regras, cartas e vencedores. Sem Wi-Fi durante a partida."):"Você será o anfitrião e poderá iniciar a partida."}</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-5" noValidate>
           <div className="space-y-2">
@@ -222,7 +227,7 @@ export function CreateRoomDialog({ open, onOpenChange, offline=false, dosCreate,
             <button type="button" className="flex w-full items-center justify-between gap-3 rounded-xl px-2 py-2 font-semibold text-cyan" onClick={()=>setAdvanced(v=>!v)} aria-expanded={advanced}><span className="flex items-center gap-2"><SlidersHorizontal className="size-5"/> Configurações avançadas</span>{advanced?<ChevronUp className="size-4"/>:<ChevronDown className="size-4"/>}</button>
             {advanced&&<div className="mt-3 border-t border-glass-border pt-3"><DosRulesFields rules={dosRules} onChange={setDosRules}/></div>}
           </div>}
-          {!detectiveCreate&&<fieldset className="space-y-2">
+          {!azCreate&&!detectiveCreate&&<fieldset className="space-y-2">
             <legend className="text-sm font-medium">Quantidade de vencedores</legend>
             <select value={winners} onChange={e=>setWinners(Number(e.target.value))}
               className="h-11 w-full rounded-xl border border-glass-border bg-navy px-3 text-foreground"
@@ -234,11 +239,12 @@ export function CreateRoomDialog({ open, onOpenChange, offline=false, dosCreate,
               No início da partida, o limite é ajustado para N − 1, conforme o número de participantes.
             </p>
           </fieldset>}
+          {azCreate&&<AzSettings settings={azSettings} onChange={setAzSettings}/>}
           {detectiveCreate&&<div className="rounded-2xl border border-glass-border bg-navy/40 p-3">
             <button type="button" className="flex w-full items-center justify-between gap-3 rounded-xl px-2 py-2 font-semibold text-cyan" onClick={()=>setAdvanced(v=>!v)} aria-expanded={advanced}><span className="flex items-center gap-2"><SlidersHorizontal className="size-5"/> Configurações avançadas</span>{advanced?<ChevronUp className="size-4"/>:<ChevronDown className="size-4"/>}</button>
             {advanced&&<div className="mt-3 border-t border-glass-border pt-3"><DetectiveSettings settings={detectiveSettings} onChange={setDetectiveSettings}/></div>}
           </div>}
-          {!detectiveCreate&&!dosCreate&&!mercyCreate&&<><div className="rounded-2xl border border-glass-border bg-navy/40 p-3">
+          {!azCreate&&!detectiveCreate&&!dosCreate&&!mercyCreate&&<><div className="rounded-2xl border border-glass-border bg-navy/40 p-3">
             <button type="button" className="flex w-full items-center justify-between gap-3 rounded-xl px-2 py-2 font-semibold text-cyan" onClick={() => setAdvanced(v => !v)} aria-expanded={advanced}>
               <span className="flex items-center gap-2"><SlidersHorizontal className="size-5" /> Configurações avançadas</span>
               {advanced ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}

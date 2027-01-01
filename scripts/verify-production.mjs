@@ -19,7 +19,7 @@ async function check(){
   const health=await (await request("/api/health")).json();
   assert.equal(health.ok,true);
   assert.equal(health.version,expected,"Render has not published the expected commit");
-  for(const [route,key] of [["/","universe"],["/uno","uno"],["/dos","dos"],["/sala/ABC123","unoInvite"],["/dos?room=DABC123","dosInvite"],["/no-mercy","mercy"],["/no-mercy?room=MABC123","mercyInvite"]]){
+  for(const [route,key] of [["/","universe"],["/uno","uno"],["/dos","dos"],["/apocalipse","apocalipse"],["/apocalipse?room=ZABC123","azInvite"],["/sala/ABC123","unoInvite"],["/dos?room=DABC123","dosInvite"],["/no-mercy","mercy"],["/no-mercy?room=MABC123","mercyInvite"]]){
     const p=INVITE_PREVIEWS[key]??SOCIAL_PREVIEWS[key],html=await (await request(route)).text();
     assert.equal(meta(html,"og:title"),p.title,route);
     assert.equal(meta(html,"og:description"),p.description,route);
@@ -41,6 +41,10 @@ async function check(){
     assert.equal(hash(bytes),hash(readFileSync(new URL("../public/"+p.image,import.meta.url))),p.image+" differs from repository");
     const info=await sharp(bytes).metadata();
     assert.equal(info.width,1200);assert.equal(info.height,630);
+  }
+  for(const asset of ["logo-apocalipse.webp","az-normal.webp","az-quick.webp"]) {
+    const res=await request("/"+asset);
+    assert.equal(hash(Buffer.from(await res.arrayBuffer())),hash(readFileSync(new URL("../public/"+asset,import.meta.url))),asset+" differs from repository");
   }
   const svg=await (await request("/universe-black-hole.svg")).text();
   assert.equal(hash(svg),hash(readFileSync(new URL("../public/universe-black-hole.svg",import.meta.url),"utf8")));

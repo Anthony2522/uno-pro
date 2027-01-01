@@ -59,6 +59,9 @@ function GamePicker(){
         <Link to="/detetives" search={{}} aria-label="Detetives" className="universe-card universe-rise group" style={cardStyle("212 168 75",460)}>
           <GameCardBody art={<img src="/logo-detetives.webp" alt="Detetives" className="universe-card-logo" draggable={false}/>}/>
         </Link>
+        <Link to="/apocalipse" search={{}} aria-label="Apocalipse Z" className="universe-card universe-rise group" style={cardStyle("162 230 66",520)}>
+          <GameCardBody art={<img src="/logo-apocalipse.webp" alt="Apocalipse Z" className="universe-card-logo universe-logo-az" draggable={false}/>}/>
+        </Link>
       </div>
       <p className="mt-14 flex items-center justify-center gap-3 text-center text-[0.68rem] font-semibold uppercase tracking-[0.3em] text-white/40"><span className="h-px w-8 bg-white/15" aria-hidden/>{en?"More games coming":"Mais jogos futuramente"}<span className="h-px w-8 bg-white/15" aria-hidden/></p>
     </main>

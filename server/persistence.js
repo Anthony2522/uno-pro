@@ -2,6 +2,8 @@
 // Configure UPSTASH_REDIS_REST_URL/TOKEN on Render; NEVER send the token to the browser.
 import {store} from "./game.js";
 import {dosRooms} from "./dosRooms.js";
+import {azRooms} from "./apocalipseRooms.js";
+import {restoreTiming} from "./apocalipse/game.js";
 import {detectiveRooms} from "./detetivesRooms.js";
 import {restoreCaseTiming} from "./detetives.js";
 import {mercyRooms} from "./noMercyRooms.js";
@@ -18,6 +20,7 @@ export function serializeState(){
   return {version:1,saved_at:Date.now(),
     dos_rooms:[...dosRooms.values()],
     mercy_rooms:[...mercyRooms.values()],
+    az_rooms:[...azRooms.values()],
     detective_rooms:[...detectiveRooms.values()],
     guests:[...store.guestsById.values()].map(g=>({...g})),
     tokens:[...store.guestsByHash].map(([hash,guest])=>[hash,guest.id]),
@@ -62,6 +65,11 @@ export function hydrateState(snapshot){
   for(const r of snapshot.dos_rooms??[])if(r&&typeof r.code==="string"&&Array.isArray(r.players))dosRooms.set(r.code,r);
   mercyRooms.clear();
   for(const r of snapshot.mercy_rooms??[])if(r&&typeof r.code==="string"&&Array.isArray(r.players))mercyRooms.set(r.code,r);
+  azRooms.clear();
+  for(const r of snapshot.az_rooms??[])if(r&&typeof r.code==="string"&&Array.isArray(r.players)){
+    if(r.game)r.game=restoreTiming(r.game,r.players);
+    azRooms.set(r.code,r);
+  }
   detectiveRooms.clear();
   for(const r of snapshot.detective_rooms??[])if(r&&typeof r.code==="string"&&Array.isArray(r.players)){
     if(r.game)r.game=restoreCaseTiming(r.game,r.players);

@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ApocalipseRouteImport } from './routes/apocalipse'
 import { Route as DetetivesRouteImport } from './routes/detetives'
 import { Route as DosRouteImport } from './routes/dos'
 import { Route as NoMercyRouteImport } from './routes/no-mercy'
@@ -19,6 +20,11 @@ import { Route as SalaCodeRouteImport } from './routes/sala.$code'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApocalipseRoute = ApocalipseRouteImport.update({
+  id: '/apocalipse',
+  path: '/apocalipse',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DetetivesRoute = DetetivesRouteImport.update({
@@ -49,6 +55,7 @@ const SalaCodeRoute = SalaCodeRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/apocalipse': typeof ApocalipseRoute
   '/detetives': typeof DetetivesRoute
   '/dos': typeof DosRoute
   '/no-mercy': typeof NoMercyRoute
@@ -57,6 +64,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/apocalipse': typeof ApocalipseRoute
   '/detetives': typeof DetetivesRoute
   '/dos': typeof DosRoute
   '/no-mercy': typeof NoMercyRoute
@@ -66,6 +74,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/apocalipse': typeof ApocalipseRoute
   '/detetives': typeof DetetivesRoute
   '/dos': typeof DosRoute
   '/no-mercy': typeof NoMercyRoute
@@ -74,12 +83,27 @@ export interface FileRoutesById {
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/detetives' | '/dos' | '/no-mercy' | '/uno' | '/sala/$code'
+  fullPaths:
+    | '/'
+    | '/apocalipse'
+    | '/detetives'
+    | '/dos'
+    | '/no-mercy'
+    | '/uno'
+    | '/sala/$code'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/detetives' | '/dos' | '/no-mercy' | '/uno' | '/sala/$code'
+  to:
+    | '/'
+    | '/apocalipse'
+    | '/detetives'
+    | '/dos'
+    | '/no-mercy'
+    | '/uno'
+    | '/sala/$code'
   id:
     | '__root__'
     | '/'
+    | '/apocalipse'
     | '/detetives'
     | '/dos'
     | '/no-mercy'
@@ -89,6 +113,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ApocalipseRoute: typeof ApocalipseRoute
   DetetivesRoute: typeof DetetivesRoute
   DosRoute: typeof DosRoute
   NoMercyRoute: typeof NoMercyRoute
@@ -103,6 +128,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/apocalipse': {
+      id: '/apocalipse'
+      path: '/apocalipse'
+      fullPath: '/apocalipse'
+      preLoaderRoute: typeof ApocalipseRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/detetives': {
@@ -145,6 +177,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ApocalipseRoute: ApocalipseRoute,
   DetetivesRoute: DetetivesRoute,
   DosRoute: DosRoute,
   NoMercyRoute: NoMercyRoute,
